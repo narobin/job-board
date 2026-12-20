@@ -1,8 +1,29 @@
 import { APP_CONFIG } from "../../config/app.config.ts";
 import type { CompanyConfig } from "../../config/companies/schema.ts";
-import type { RawJobDetail, RawJobSummary } from "../../types/domain.ts";
+import { extractJsonLdJobPostings } from "../../extract/html.ts";
+import type { PayPeriod, RawJobDetail, RawJobSummary } from "../../types/domain.ts";
 import { HttpError } from "../http.ts";
 import type { JobBoardAdapter, ListJobsResult, ScrapeContext } from "../types.ts";
+
+export function pickNewestDate(a?: string, b?: string): string | undefined {
+  const ta = a ? Date.parse(a) : Number.NaN;
+  const tb = b ? Date.parse(b) : Number.NaN;
+  const validA = !Number.isNaN(ta);
+  const validB = !Number.isNaN(tb);
+  if (validA && validB) return tb > ta ? b : a;
+  if (validA) return a;
+  if (validB) return b;
+  return a ?? b;
+}
+
+function mapUnitText(unit: string | undefined): PayPeriod {
+  if (!unit) return "unspecified";
+  const u = unit.toLowerCase();
+  if (u.includes("hour")) return "hourly";
+  if (u.includes("month")) return "monthly";
+  if (u.includes("year") || u.includes("ann")) return "annual";
+  return "unspecified";
+}
 
 interface PhenomJob {
   jobId?: string;
@@ -138,7 +159,8 @@ export const phenomAdapter: JobBoardAdapter = {
           applyUrl: job.applyUrl ? new URL(job.applyUrl, cfg.origin).toString() : relOrAbs,
           department: job.department ?? job.category,
           locationHints: [...locationHints],
-          postedAt: job.postedDate ?? job.dateCreated,
+          // Some Phenom boards (e.g. Battelle) carry legacy 2018 postedDate on evergreen reqs.
+          postedAt: pickNewestDate(job.postedDate, job.dateCreated),
           employmentType: job.type,
           workModeHint: job.workLocation,
           raw: job,
@@ -159,15 +181,71 @@ export const phenomAdapter: JobBoardAdapter = {
   },
 
   async fetchJobDetail(
-    _ctx: ScrapeContext,
-    _company: CompanyConfig,
+    ctx: ScrapeContext,
+    company: CompanyConfig,
     summary: RawJobSummary
   ): Promise<RawJobDetail> {
+    if (company.adapter.type !== "phenom") {
+      throw new Error(`Invalid adapter config for ${company.slug}`);
+    }
     const raw = summary.raw as PhenomJob;
     const skillsNote = raw.ml_skills?.length ? `\n\nSkills: ${raw.ml_skills.join(", ")}` : "";
+    const teaserText = `${raw.descriptionTeaser ?? ""}${skillsNote}`.trim();
+
+    if (!company.adapter.fetchDetails) {
+      return {
+        ...summary,
+        descriptionText: teaserText,
+      };
+    }
+
+    const html = await ctx.fetchText(summary.sourceUrl);
+    const postings = extractJsonLdJobPostings(html);
+    const p = postings[0];
+    if (!p) {
+      return {
+        ...summary,
+        descriptionText: teaserText,
+        rawDetail: { fallback: "teaser_no_jsonld" },
+      };
+    }
+
+    const locHints = new Set<string>(summary.locationHints ?? []);
+    for (const l of p.jobLocation ?? []) {
+      const joined = [
+        l.address?.addressLocality,
+        l.address?.addressRegion,
+        typeof l.address?.addressCountry === "string"
+          ? l.address.addressCountry
+          : l.address?.addressCountry?.name,
+      ]
+        .filter(Boolean)
+        .join(", ");
+      if (joined) locHints.add(joined);
+    }
+
+    const empType = Array.isArray(p.employmentType)
+      ? p.employmentType.join(", ")
+      : p.employmentType;
+
     return {
       ...summary,
-      descriptionText: `${raw.descriptionTeaser ?? ""}${skillsNote}`.trim(),
+      title: p.title ?? summary.title,
+      locationHints: [...locHints],
+      postedAt: pickNewestDate(summary.postedAt, p.datePosted),
+      expiresAt: p.validThrough ?? summary.expiresAt,
+      employmentType: summary.employmentType ?? empType,
+      workModeHint:
+        summary.workModeHint ??
+        (p.jobLocationType === "TELECOMMUTE" ? "remote" : undefined),
+      descriptionHtml: p.description,
+      descriptionText: p.description ? undefined : teaserText,
+      qualificationsHtml: p.qualifications,
+      payMin: p.baseSalary?.value?.minValue ?? p.baseSalary?.value?.value,
+      payMax: p.baseSalary?.value?.maxValue ?? p.baseSalary?.value?.value,
+      payCurrency: p.baseSalary?.currency,
+      payPeriod: mapUnitText(p.baseSalary?.value?.unitText),
+      rawDetail: { jsonLd: p },
     };
   },
 };

@@ -12,6 +12,7 @@ export const PRIMES_COMPANIES: CompanyConfig[] = [
     description:
       "Jet engine and aerospace propulsion leader headquartered in Evendale (Greater Cincinnati) with test sites in Ohio.",
     fetchMode: "http",
+    maxDetailFetches: 200,
     adapter: {
       type: "phenom",
       origin: "https://careers.geaerospace.com",
@@ -25,6 +26,7 @@ export const PRIMES_COMPANIES: CompanyConfig[] = [
       maxPages: 25,
       selectedFields: { country: ["United States of America"] },
       jobPathPrefix: "/global/en/job/",
+      fetchDetails: true,
     },
   },
   {
@@ -38,6 +40,7 @@ export const PRIMES_COMPANIES: CompanyConfig[] = [
     description:
       "Global aerospace supplier with avionics, mechanical systems, and manufacturing sites across Ohio.",
     fetchMode: "http",
+    maxDetailFetches: 200,
     adapter: {
       type: "oracle_hcm",
       host: "icfcjb.fa.ocs.oraclecloud.com",
@@ -45,7 +48,7 @@ export const PRIMES_COMPANIES: CompanyConfig[] = [
       lang: "en",
       pageSize: 50,
       maxPages: 25,
-      fetchDetails: false,
+      fetchDetails: true,
     },
   },
   {
@@ -59,6 +62,7 @@ export const PRIMES_COMPANIES: CompanyConfig[] = [
     description:
       "Aerospace and national security contractor with major aircraft integration and engineering operations near Dayton.",
     fetchMode: "http",
+    maxDetailFetches: 400,
     adapter: {
       type: "workday",
       host: "snc.wd1.myworkdayjobs.com",
@@ -137,6 +141,7 @@ export const PRIMES_COMPANIES: CompanyConfig[] = [
       maxPages: 50,
       selectedFields: { country: ["United States"] },
       jobPathPrefix: "/global/en/job/",
+      fetchDetails: false,
     },
   },
   {

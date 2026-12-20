@@ -17,7 +17,12 @@ import { htmlToText } from "./html.ts";
 import { normalizeLocations } from "./locations.ts";
 
 export const MAJOR_PATTERNS: Array<{ slug: MajorSlug; label: string; regex: RegExp }> = [
-  { slug: "aerospace", label: "Aerospace", regex: /\b(aerospace|aeronautical|astronautical|aero\/astro|flight\s+sciences?)\b/i },
+  {
+    slug: "aerospace",
+    label: "Aerospace",
+    regex:
+      /\b(aerospace\s+(?:eng(?:ineer(?:ing)?)?|sci(?:ences?)?|degree|major|studies|program|or\s+(?:mechanical|electrical|civil|industrial|materials)|and\s+(?:mechanical|electrical)|related)|degree\s+in\s+(?:[\w,\s/]+)?aerospace|aeronautical|astronautical|aero\/astro|flight\s+sciences?)\b/i,
+  },
   { slug: "mechanical", label: "Mechanical", regex: /\b(mechanical(?:\s+eng(?:ineer(?:ing)?)?)?|mech\s*e)\b/i },
   { slug: "electrical", label: "Electrical", regex: /\b(electrical(?:\s+eng(?:ineer(?:ing)?)?)?|ece|avionics|electronics?\s+eng)\b/i },
   { slug: "computer_science", label: "Computer Science", regex: /\b(computer\s+science|computer\s+eng(?:ineer(?:ing)?)?|cs\/ce)\b/i },
@@ -114,7 +119,7 @@ export function extractRoleType(
   if (/\b(rotational|rotation\s+program|ldp|edp|leadership\s+development\s+program|edison\s+engineering|early\s+career\s+development)\b/i.test(titleLower)) {
     return { value: "rotational", confidence: 0.85 };
   }
-  if (/\b(new\s+grad(?:uate)?|university\s+grad(?:uate)?|entry[- ]level|campus\s+hire|college\s+grad)\b/i.test(titleLower)) {
+  if (/\b(new\s+grad(?:uate)?|university\s+grad(?:uate)?|entry[- ]level|campus\s+hire|college\s+grad|early[- ]career)\b/i.test(titleLower)) {
     return { value: "new_grad", confidence: 0.85 };
   }
   if (/\b(intern|internship)\b/i.test(empLower)) {
@@ -241,7 +246,19 @@ export function extractPay(body: string): {
     }
   }
 
-  // Annual salary range e.g. "$75,000 - $110,000"
+  // Hourly range with bare USD suffix (e.g. Anduril "$24 — $40 USD")
+  const hourlyUsd = body.match(
+    /\$\s*(\d{2,3}(?:\.\d{1,2})?)\s*(?:-|–|—|to)\s*\$?\s*(\d{2,3}(?:\.\d{1,2})?)\s*USD\b(?!\s*(?:per\s+year|\/\s*yr|\/\s*year|annually|a\s+year|per\s+month|\/\s*mo|monthly))/i
+  );
+  if (hourlyUsd?.[1] && hourlyUsd[2]) {
+    const min = Number.parseFloat(hourlyUsd[1]);
+    const max = Number.parseFloat(hourlyUsd[2]);
+    if (min >= 10 && max <= 200 && max >= min) {
+      return { min, max, currency: "USD", period: "hourly" };
+    }
+  }
+
+  // Annual salary range with commas e.g. "$75,000 - $110,000"
   const annual = body.match(
     /\$\s*(\d{2,3},\d{3}(?:\.\d{2})?)\s*(?:-|–|—|to)\s*\$?\s*(\d{2,3},\d{3}(?:\.\d{2})?)/
   );
@@ -253,9 +270,21 @@ export function extractPay(body: string): {
     }
   }
 
-  // Monthly range e.g. "$4,500 - $6,000 per month"
+  // Annual salary range without commas (e.g. Eaton "$130000 - $190000 a year")
+  const annualNoComma = body.match(
+    /\$\s*(\d{5,6}(?:\.\d{1,2})?)\s*(?:-|–|—|to)\s*\$?\s*(\d{5,6}(?:\.\d{1,2})?)\s*(?:USD\s+)?(?:\/\s*(?:yr|year)|per\s+year|a\s+year|annually)/i
+  );
+  if (annualNoComma?.[1] && annualNoComma[2]) {
+    const min = Number.parseFloat(annualNoComma[1]);
+    const max = Number.parseFloat(annualNoComma[2]);
+    if (min >= 20_000 && max <= 600_000 && max >= min) {
+      return { min, max, currency: "USD", period: "annual" };
+    }
+  }
+
+  // Monthly range e.g. "$4,500 - $6,000 per month" or "$4500 - $6000 a month"
   const monthly = body.match(
-    /\$\s*(\d{1,2},\d{3})\s*(?:-|–|—|to)\s*\$?\s*(\d{1,2},\d{3})\s*(?:\/\s*mo(?:nth)?|per\s+month|monthly)/i
+    /\$\s*(\d{1,2},?\d{3})\s*(?:-|–|—|to)\s*\$?\s*(\d{1,2},?\d{3})\s*(?:\/\s*mo(?:nth)?|per\s+month|a\s+month|monthly)/i
   );
   if (monthly?.[1] && monthly[2]) {
     const min = Number.parseFloat(monthly[1].replace(/,/g, ""));
@@ -268,45 +297,50 @@ export function extractPay(body: string): {
   return { min: null, max: null, currency: null, period: "unspecified" };
 }
 
-export function extractExportAndCitizenship(body: string): {
+export function extractExportAndCitizenship(
+  body: string,
+  title?: string
+): {
   usCitizenshipRequired: boolean | null;
   exportControl: ExportControl;
   clearanceLevel: ClearanceLevel;
 } {
+  const combined = title ? `${title}\n${body}` : body;
+
   let exportControl: ExportControl = "unspecified";
-  if (/\bITAR\b|International\s+Traffic\s+in\s+Arms/i.test(body)) {
+  if (/\bITAR\b|International\s+Traffic\s+in\s+Arms/i.test(combined)) {
     exportControl = "itar";
-  } else if (/\bEAR\b|Export\s+Administration\s+Regulations/i.test(body)) {
+  } else if (/\bEAR\b|Export\s+Administration\s+Regulations/i.test(combined)) {
     exportControl = "ear";
-  } else if (/\bU\.?S\.?\s+Person\b/i.test(body)) {
+  } else if (/\bU\.?S\.?\s+Person\b/i.test(combined)) {
     exportControl = "us_person";
   }
 
   let clearanceLevel: ClearanceLevel = "unspecified";
-  if (/\b(?:ability|eligible|eligibility)\s+to\s+obtain\s+(?:and\s+maintain\s+)?(?:a\s+)?(?:U\.?S\.?\s+)?(?:DoD\s+)?(?:TS\/SCI|Top\s+Secret|Secret)?\s*(?:security\s+)?clearance/i.test(body)) {
+  if (/\b(?:ability|eligible|eligibility)\s+to\s+obtain\s+(?:and\s+maintain\s+)?(?:a\s+)?(?:U\.?S\.?\s+)?(?:DoD\s+)?(?:TS\/SCI|Top\s+Secret|Secret)?\s*(?:security\s+)?clearance/i.test(combined)) {
     clearanceLevel = "eligible";
-  } else if (/\bTS\/SCI\b|Top\s+Secret\s*\/\s*Sensitive\s+Compartmented/i.test(body)) {
+  } else if (/\bTS\/SCI\b|Top\s+Secret\s*\/\s*Sensitive\s+Compartmented/i.test(combined)) {
     clearanceLevel = "ts_sci";
-  } else if (/\bTop\s+Secret\b/i.test(body)) {
+  } else if (/\bTop\s+Secret\b/i.test(combined)) {
     clearanceLevel = "top_secret";
-  } else if (/\bSecret\s+(?:security\s+)?clearance|active\s+Secret\b/i.test(body)) {
+  } else if (/\bSecret\s+(?:security\s+)?clearance|active\s+Secret\b/i.test(combined)) {
     clearanceLevel = "secret";
-  } else if (/\bPublic\s+Trust\b/i.test(body)) {
+  } else if (/\bPublic\s+Trust\b/i.test(combined)) {
     clearanceLevel = "public_trust";
-  } else if (/\bno\s+(?:security\s+)?clearance\s+required\b/i.test(body)) {
+  } else if (/\bno\s+(?:security\s+)?clearance\s+required\b/i.test(combined)) {
     clearanceLevel = "none";
   }
 
   let usCitizenshipRequired: boolean | null = null;
   if (
     /\b(must\s+be\s+a\s+U\.?S\.?\s+citizen|U\.?S\.?\s+citizenship\s+(?:is\s+)?required|requires?\s+U\.?S\.?\s+citizenship|U\.?S\.?\s+Citizen\s+only)\b/i.test(
-      body
+      combined
     )
   ) {
     usCitizenshipRequired = true;
   } else if (clearanceLevel === "secret" || clearanceLevel === "top_secret" || clearanceLevel === "ts_sci") {
     usCitizenshipRequired = true;
-  } else if (/\b(visa\s+sponsorship\s+(?:is\s+)?available|will\s+sponsor)\b/i.test(body)) {
+  } else if (/\b(visa\s+sponsorship\s+(?:is\s+)?available|will\s+sponsor)\b/i.test(combined)) {
     usCitizenshipRequired = false;
   }
 
@@ -333,27 +367,71 @@ export function extractDegrees(title: string, body: string): DegreeLevel[] {
   return [...degrees];
 }
 
-export function extractMajors(title: string, body: string): MajorSlug[] {
-  const combined = `${title}\n${body}`;
+export function extractMajors(
+  title: string,
+  body: string,
+  qualificationsText?: string
+): MajorSlug[] {
+  const quals = qualificationsText?.trim() ?? "";
+  const primary = quals.length >= 40 ? `${title}\n${quals}` : `${title}\n${body}`;
   const found: MajorSlug[] = [];
-  for (const entry of MAJOR_PATTERNS) {
-    if (entry.regex.test(combined)) {
-      found.push(entry.slug);
+  const seen = new Set<MajorSlug>();
+
+  const scan = (text: string, allowBareTitleAero: boolean) => {
+    for (const entry of MAJOR_PATTERNS) {
+      if (seen.has(entry.slug)) continue;
+      if (entry.regex.test(text)) {
+        seen.add(entry.slug);
+        found.push(entry.slug);
+      } else if (allowBareTitleAero && entry.slug === "aerospace" && /\baerospace\b/i.test(title)) {
+        seen.add(entry.slug);
+        found.push(entry.slug);
+      }
     }
+  };
+
+  scan(primary, true);
+  // If qualifications section had no major mentions, fall back to full body
+  if (found.length === 0 && quals.length >= 40) {
+    scan(`${title}\n${body}`, true);
   }
   return found;
 }
 
-export function extractGradAndClassYears(body: string): {
+const STUDENT_ROLE_TYPES = new Set<RoleType>(["internship", "coop", "fellowship"]);
+
+export function extractGradAndClassYears(
+  body: string,
+  roleType?: RoleType
+): {
   gradYearMin: number | null;
   gradYearMax: number | null;
   classYears: ClassYear[];
 } {
   const classYears = new Set<ClassYear>();
-  if (/\bfreshm[ae]n|first[- ]year\b/i.test(body)) classYears.add("freshman");
-  if (/\bsophomores?|second[- ]year\b/i.test(body)) classYears.add("sophomore");
-  if (/\bjuniors?|rising\s+junior|third[- ]year\b/i.test(body)) classYears.add("junior");
-  if (/\bseniors?|rising\s+senior|fourth[- ]year\b/i.test(body)) classYears.add("senior");
+  const isStudentRole = roleType ? STUDENT_ROLE_TYPES.has(roleType) : false;
+
+  if (isStudentRole) {
+    if (/\bfreshm[ae]n|first[- ]year\b/i.test(body)) classYears.add("freshman");
+    if (/\bsophomores?|second[- ]year\b/i.test(body)) classYears.add("sophomore");
+    if (/\bjuniors?|rising\s+junior|third[- ]year\b/i.test(body)) classYears.add("junior");
+    if (/\bseniors?|rising\s+senior|fourth[- ]year\b/i.test(body)) classYears.add("senior");
+  } else {
+    // On non-student or unknown roles, require explicit academic/student phrasing
+    // so "Senior Engineer" or "mentor junior engineers" never false-positive.
+    if (/\b(?:rising|college|undergrad(?:uate)?|current(?:ly\s+a)?)\s+freshm[ae]n|\bfreshm[ae]n\s+(?:standing|year|student|or\s+sophomore)\b/i.test(body)) {
+      classYears.add("freshman");
+    }
+    if (/\b(?:rising|college|undergrad(?:uate)?|current(?:ly\s+a)?)\s+sophomore|\bsophomore\s+(?:standing|year|student|or\s+junior|,\s*junior)\b/i.test(body)) {
+      classYears.add("sophomore");
+    }
+    if (/\b(?:rising|college|undergrad(?:uate)?|current(?:ly\s+a)?)\s+junior|\bjunior\s+(?:standing|year|student|or\s+senior)\b/i.test(body)) {
+      classYears.add("junior");
+    }
+    if (/\b(?:rising|college|undergrad(?:uate)?|current(?:ly\s+a)?)\s+senior|\bsenior\s+(?:standing|year|student)\b/i.test(body)) {
+      classYears.add("senior");
+    }
+  }
   if (/\bgraduate\s+students?|master'?s\s+students?|Ph\.?D\.?\s+candidates?\b/i.test(body)) {
     classYears.add("grad");
   }
@@ -391,7 +469,7 @@ export function extractSkills(body: string): string[] {
 
 export function extractQualificationsSection(descriptionText: string): string {
   const match = descriptionText.match(
-    /(?:basic|minimum|required)\s+qualifications[:\s]*\n([\s\S]{40,2500}?)(?:\n(?:preferred|desired|bonus|additional|about\s+us|benefits|compensation|equal\s+opportunity)|$)/i
+    /(?:(?:basic|minimum|required)\s+(?:qualifications|requirements|skills)|qualifications\s+you\s+must\s+have|you\s+must\s+have|what\s+you(?:'ll|\s+will)\s+need)[:\s]*\n([\s\S]{40,2500}?)(?:\n(?:preferred|desired|bonus|additional|qualifications\s+we\s+(?:prefer|value)|we\s+value|essential\s+functions|important\s+notice|about\s+us|benefits|compensation|pay\s+range|salary|what\s+we\s+offer|equal\s+opportunity|eeo)|$)/i
   );
   if (match?.[1]) return match[1].trim();
   const fallback = descriptionText.match(
@@ -447,6 +525,9 @@ export async function extractJobDeterministically(detail: RawJobDetail): Promise
   const descriptionText = detail.descriptionText?.trim() || htmlToText(detail.descriptionHtml);
   const explicitQuals = detail.qualificationsText?.trim() || htmlToText(detail.qualificationsHtml);
   const qualificationsText = explicitQuals || extractQualificationsSection(descriptionText);
+  // Include separate ATS qualifications (e.g. Oracle HCM ExternalQualificationsStr)
+  // when extracting degrees, grad years, skills, pay, and compliance fields.
+  const fullText = explicitQuals ? `${descriptionText}\n\n${explicitQuals}` : descriptionText;
   const locations = normalizeLocations(detail.locationHints ?? []);
   const isUs = locations.length === 0 ? false : locations.some((l) => l.isUs);
 
@@ -455,9 +536,9 @@ export async function extractJobDeterministically(detail: RawJobDetail): Promise
     detail.title,
     detail.locationHints ?? [],
     detail.workModeHint,
-    descriptionText
+    fullText
   );
-  const payExtracted = extractPay(descriptionText);
+  const payExtracted = extractPay(fullText);
   const payMin = detail.payMin ?? payExtracted.min;
   const payMax = detail.payMax ?? payExtracted.max;
   const payCurrency = detail.payCurrency ?? payExtracted.currency;
@@ -466,12 +547,15 @@ export async function extractJobDeterministically(detail: RawJobDetail): Promise
     : payExtracted.period;
 
   const { usCitizenshipRequired, exportControl, clearanceLevel } =
-    extractExportAndCitizenship(descriptionText);
-  const degreeLevels = extractDegrees(detail.title, descriptionText);
-  const majors = extractMajors(detail.title, descriptionText);
-  const terms = extractTerms(detail.title, descriptionText);
-  const { gradYearMin, gradYearMax, classYears } = extractGradAndClassYears(descriptionText);
-  const skills = extractSkills(descriptionText);
+    extractExportAndCitizenship(fullText, detail.title);
+  const degreeLevels = extractDegrees(detail.title, fullText);
+  const majors = extractMajors(detail.title, descriptionText, qualificationsText);
+  const terms = extractTerms(detail.title, fullText);
+  const { gradYearMin, gradYearMax, classYears } = extractGradAndClassYears(
+    fullText,
+    roleResult.value
+  );
+  const skills = extractSkills(fullText);
 
   const postedAt = normalizePostedDate(detail.postedAt);
   const expiresAt = normalizePostedDate(detail.expiresAt);

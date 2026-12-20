@@ -59,6 +59,7 @@ export const AUTONOMY_ADJACENT_COMPANIES: CompanyConfig[] = [
       maxPages: 25,
       selectedFields: {},
       jobPathPrefix: "/us/en/job/",
+      fetchDetails: false,
     },
   },
   {

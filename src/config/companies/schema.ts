@@ -82,6 +82,8 @@ export const PhenomAdapterConfigSchema = z.object({
   selectedFields: z.record(z.array(z.string())).default({}),
   /** Base URL for job detail links when job.jobUrl is relative. */
   jobPathPrefix: z.string().default("/global/en/job/"),
+  /** Fetch full job detail HTML pages to extract JSON-LD JobPosting descriptions. */
+  fetchDetails: z.boolean().default(false),
 });
 
 export const EightfoldAdapterConfigSchema = z.object({

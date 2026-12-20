@@ -10,11 +10,15 @@ interface OracleReq {
   PrimaryLocation?: string;
   PrimaryLocationCountry?: string;
   PostedDate?: string;
+  ExternalPostedStartDate?: string;
+  ExternalPostedEndDate?: string;
   ShortDescriptionStr?: string;
   ExternalDescriptionStr?: string;
   ExternalQualificationsStr?: string;
   WorkplaceType?: string;
   JobFamily?: string;
+  JobSchedule?: string;
+  RequisitionType?: string;
   secondaryLocations?: Array<{ Name?: string }>;
 }
 
@@ -102,7 +106,8 @@ export const oracleHcmAdapter: JobBoardAdapter = {
           applyUrl: sourceUrl,
           department: req.JobFamily,
           locationHints: [...locationHints],
-          postedAt: req.PostedDate,
+          postedAt: req.PostedDate ?? req.ExternalPostedStartDate,
+          employmentType: req.JobSchedule,
           workModeHint: req.WorkplaceType,
           raw: req,
         });
@@ -145,6 +150,9 @@ export const oracleHcmAdapter: JobBoardAdapter = {
 
     return {
       ...summary,
+      postedAt: detail.ExternalPostedStartDate ?? summary.postedAt,
+      expiresAt: detail.ExternalPostedEndDate ?? summary.expiresAt,
+      employmentType: detail.JobSchedule ?? summary.employmentType,
       descriptionHtml: detail.ExternalDescriptionStr ?? raw.ShortDescriptionStr,
       qualificationsHtml: detail.ExternalQualificationsStr,
       rawDetail: detail,

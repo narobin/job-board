@@ -5,6 +5,7 @@ import {
 } from "../src/extract/deterministic.ts";
 import { extractJsonLdJobPostings, htmlToText } from "../src/extract/html.ts";
 import { normalizeLocation, normalizeLocations } from "../src/extract/locations.ts";
+import { pickNewestDate } from "../src/scrapers/adapters/phenom.ts";
 
 describe("location normalization", () => {
   it("normalizes Ohio cities and resolves Ohio metro areas", () => {
@@ -135,5 +136,109 @@ describe("deterministic job extraction", () => {
     expect(normalizePostedDate("Posted Today", now)).toBe("2026-12-20T00:00:00.000Z");
     expect(normalizePostedDate("Posted 10 Days Ago", now)).toBe("2026-12-10T00:00:00.000Z");
     expect(normalizePostedDate("1766188800", now)).toBe("2025-12-20T00:00:00.000Z");
+  });
+
+  it("extracts Anduril hourly USD pay, Eaton no-comma salary, and Early Career role type", async () => {
+    const anduril = await extractJobDeterministically({
+      externalId: "A1",
+      title: "2027 Electrical Engineer Intern",
+      sourceUrl: "https://boards.greenhouse.io/andurilindustries/jobs/1",
+      locationHints: ["Ashville, OH"],
+      descriptionText: "Compensation range: $30 — $45 USD\nThe salary range for this role is an estimate.",
+      raw: {},
+    });
+    expect(anduril.payMin).toBe(30);
+    expect(anduril.payMax).toBe(45);
+    expect(anduril.payCurrency).toBe("USD");
+    expect(anduril.payPeriod).toBe("hourly");
+
+    const eaton = await extractJobDeterministically({
+      externalId: "E1",
+      title: "Program Manager II",
+      sourceUrl: "https://eaton.eightfold.ai/careers/job/1",
+      locationHints: ["Beachwood, OH, US"],
+      descriptionText: "The expected annual salary range for this role is $130000 - $190000 a year.",
+      raw: {},
+    });
+    expect(eaton.payMin).toBe(130000);
+    expect(eaton.payMax).toBe(190000);
+    expect(eaton.payPeriod).toBe("annual");
+
+    const earlyCareer = await extractJobDeterministically({
+      externalId: "A2",
+      title: "2027 Early Career Mechanical Engineer",
+      sourceUrl: "https://boards.greenhouse.io/andurilindustries/jobs/2",
+      locationHints: ["Costa Mesa, CA"],
+      descriptionText: "Full-time mechanical design role.",
+      raw: {},
+    });
+    expect(earlyCareer.roleType).toBe("new_grad");
+  });
+
+  it("scans titles for U.S. Person / export control and handles SNC headings", async () => {
+    const honeywell = await extractJobDeterministically({
+      externalId: "H1",
+      title: "Electrical Engineering - Summer 2027 Intern (U.S. Person Required)",
+      sourceUrl: "https://icfcjb.fa.ocs.oraclecloud.com/job/H1",
+      locationHints: ["United States"],
+      descriptionText: "Join Honeywell Aerospace this summer.",
+      raw: {},
+    });
+    expect(honeywell.exportControl).toBe("us_person");
+    expect(honeywell.majors).not.toContain("aerospace");
+
+    const snc = await extractJobDeterministically({
+      externalId: "S1",
+      title: "IT Service Desk Intern (Summer 2027)",
+      sourceUrl: "https://snc.wd1.myworkdayjobs.com/job/S1",
+      locationHints: ["Dayton, OH"],
+      descriptionText:
+        "Sierra Nevada Corporation is an aerospace and national security contractor.\n\nQualifications You Must Have:\n\n- Must be a Sophomore, Junior, or Senior pursuing IT or Computer Science.\n- At least 6 months until graduation after end of internship.\n\nQualifications We Prefer:\n\n- Prior internship experience in aerospace and defense.\n\nEssential Functions:\n\n- Sit at computer.",
+      raw: {},
+    });
+    expect(snc.qualificationsText).toContain("Sophomore, Junior, or Senior");
+    expect(snc.qualificationsText).not.toContain("Essential Functions");
+    expect(snc.classYears).toEqual(expect.arrayContaining(["sophomore", "junior", "senior"]));
+    expect(snc.majors).not.toContain("aerospace");
+    expect(snc.majors).toContain("computer_science");
+
+    const honeywellExplicitQuals = await extractJobDeterministically({
+      externalId: "H2",
+      title: "Electrical Engineering - Summer 2027 Intern",
+      sourceUrl: "https://icfcjb.fa.ocs.oraclecloud.com/job/H2",
+      locationHints: ["United States"],
+      descriptionText: "Join Honeywell Aerospace this summer.",
+      qualificationsText:
+        "MINIMUM QUALIFICATIONS:\n- Currently pursuing a bachelor's degree in Electrical Engineering.\n- Must graduate December 2027 or later.",
+      raw: {},
+    });
+    expect(honeywellExplicitQuals.gradYearMin).toBe(2027);
+    expect(honeywellExplicitQuals.degreeLevels).toContain("bachelors");
+    expect(honeywellExplicitQuals.majors).toContain("electrical");
+  });
+
+  it("avoids class-year false positives on full-time roles", async () => {
+    const ft = await extractJobDeterministically({
+      externalId: "FT1",
+      title: "Systems Engineer III",
+      employmentType: "Full time",
+      sourceUrl: "https://example.com/jobs/FT1",
+      locationHints: ["Lone Tree, CO"],
+      descriptionText:
+        "Work with senior leadership and mentor junior engineers across aerospace and defense programs.",
+      raw: {},
+    });
+    expect(ft.roleType).toBe("full_time");
+    expect(ft.classYears).toEqual([]);
+    expect(ft.majors).not.toContain("aerospace");
+  });
+
+  it("picks the newer valid date for Phenom postings with legacy postedDate", () => {
+    expect(
+      pickNewestDate("2018-04-22T17:57:54.000+0000", "2026-05-13T14:36:07.243+0000")
+    ).toBe("2026-05-13T14:36:07.243+0000");
+    expect(
+      pickNewestDate("2026-12-10T00:00:00.000Z", "2026-05-13T00:00:00.000Z")
+    ).toBe("2026-12-10T00:00:00.000Z");
   });
 });

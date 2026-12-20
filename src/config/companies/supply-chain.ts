@@ -12,15 +12,16 @@ export const SUPPLY_CHAIN_COMPANIES: CompanyConfig[] = [
     description:
       "Power management and aerospace hydraulics/fuel/motion systems company with US HQ in Beachwood, OH.",
     fetchMode: "http",
+    maxDetailFetches: 100,
     adapter: {
       type: "eightfold",
       origin: "https://eaton.eightfold.ai",
       domain: "eaton.com",
       location: "United States",
       pageSize: 10,
-      maxPages: 30,
-      pageDelayMs: 1200,
-      fetchDetails: false,
+      maxPages: 120,
+      pageDelayMs: 2000,
+      fetchDetails: true,
     },
   },
   {
@@ -68,6 +69,7 @@ export const SUPPLY_CHAIN_COMPANIES: CompanyConfig[] = [
       maxPages: 20,
       selectedFields: {},
       jobPathPrefix: "/us/en/job/",
+      fetchDetails: false,
     },
   },
   {

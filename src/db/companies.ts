@@ -19,8 +19,55 @@ export interface CompanyDirectoryRow {
   ohio_count: number;
 }
 
+function buildCompanyUpsertStatement(
+  db: D1Database,
+  c: CompanyConfig,
+  now: string
+): D1PreparedStatement {
+  return db
+    .prepare(
+      `INSERT INTO companies (
+        slug, name, enabled, website_url, careers_url,
+        ohio_locations_json, sectors_json, adapter_type, description, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(slug) DO UPDATE SET
+        name = excluded.name,
+        enabled = excluded.enabled,
+        website_url = excluded.website_url,
+        careers_url = excluded.careers_url,
+        ohio_locations_json = excluded.ohio_locations_json,
+        sectors_json = excluded.sectors_json,
+        adapter_type = excluded.adapter_type,
+        description = excluded.description,
+        updated_at = excluded.updated_at`
+    )
+    .bind(
+      c.slug,
+      c.name,
+      c.enabled ? 1 : 0,
+      c.websiteUrl,
+      c.careersUrl,
+      JSON.stringify(c.ohioLocations),
+      JSON.stringify(c.sectors),
+      c.adapter.type,
+      c.description ?? null,
+      now
+    );
+}
+
 /**
- * Idempotently syncs the TypeScript company catalog into D1.
+ * Upserts a single company into D1 without modifying any other company's
+ * `enabled` flag. Use this during single-company scrapes (dev or queue).
+ */
+export async function upsertCompanyToDb(
+  db: D1Database,
+  company: CompanyConfig
+): Promise<void> {
+  await buildCompanyUpsertStatement(db, company, new Date().toISOString()).run();
+}
+
+/**
+ * Idempotently syncs the full TypeScript company catalog into D1.
  * Companies removed from config are disabled (preserving history).
  */
 export async function syncCompaniesToDb(
@@ -28,41 +75,9 @@ export async function syncCompaniesToDb(
   companies: readonly CompanyConfig[]
 ): Promise<void> {
   const now = new Date().toISOString();
-  const statements: D1PreparedStatement[] = [];
-
-  for (const c of companies) {
-    statements.push(
-      db
-        .prepare(
-          `INSERT INTO companies (
-            slug, name, enabled, website_url, careers_url,
-            ohio_locations_json, sectors_json, adapter_type, description, updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-          ON CONFLICT(slug) DO UPDATE SET
-            name = excluded.name,
-            enabled = excluded.enabled,
-            website_url = excluded.website_url,
-            careers_url = excluded.careers_url,
-            ohio_locations_json = excluded.ohio_locations_json,
-            sectors_json = excluded.sectors_json,
-            adapter_type = excluded.adapter_type,
-            description = excluded.description,
-            updated_at = excluded.updated_at`
-        )
-        .bind(
-          c.slug,
-          c.name,
-          c.enabled ? 1 : 0,
-          c.websiteUrl,
-          c.careersUrl,
-          JSON.stringify(c.ohioLocations),
-          JSON.stringify(c.sectors),
-          c.adapter.type,
-          c.description ?? null,
-          now
-        )
-    );
-  }
+  const statements: D1PreparedStatement[] = companies.map((c) =>
+    buildCompanyUpsertStatement(db, c, now)
+  );
 
   if (companies.length > 0) {
     const placeholders = companies.map(() => "?").join(", ");

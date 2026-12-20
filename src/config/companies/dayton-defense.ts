@@ -12,6 +12,7 @@ export const DAYTON_DEFENSE_COMPANIES: CompanyConfig[] = [
     description:
       "Defense technology company building Arsenal-1 hyperspectral autonomous manufacturing facility in Central Ohio.",
     fetchMode: "http",
+    maxDetailFetches: 400,
     adapter: {
       type: "greenhouse",
       boardToken: "andurilindustries",
@@ -139,6 +140,7 @@ export const DAYTON_DEFENSE_COMPANIES: CompanyConfig[] = [
     description:
       "Nonprofit applied science & technology R&D institute headquartered in Columbus, OH (major aerospace/defense programs).",
     fetchMode: "http",
+    maxDetailFetches: 200,
     adapter: {
       type: "phenom",
       origin: "https://jobs.battelle.org",
@@ -152,6 +154,7 @@ export const DAYTON_DEFENSE_COMPANIES: CompanyConfig[] = [
       maxPages: 20,
       selectedFields: {},
       jobPathPrefix: "/us/en/job/",
+      fetchDetails: true,
     },
   },
   {

@@ -26,6 +26,11 @@ interface EightfoldResponse {
   };
 }
 
+interface EightfoldDetailResponse {
+  status?: number;
+  data?: EightfoldPosition;
+}
+
 export const eightfoldAdapter: JobBoardAdapter = {
   type: "eightfold",
 
@@ -125,14 +130,53 @@ export const eightfoldAdapter: JobBoardAdapter = {
   },
 
   async fetchJobDetail(
-    _ctx: ScrapeContext,
-    _company: CompanyConfig,
+    ctx: ScrapeContext,
+    company: CompanyConfig,
     summary: RawJobSummary
   ): Promise<RawJobDetail> {
+    if (company.adapter.type !== "eightfold") {
+      throw new Error(`Invalid adapter config for ${company.slug}`);
+    }
     const raw = summary.raw as EightfoldPosition;
+    if (!company.adapter.fetchDetails || raw.jobDescription) {
+      return {
+        ...summary,
+        descriptionHtml: raw.jobDescription,
+      };
+    }
+
+    const { origin, domain } = company.adapter;
+    const params = new URLSearchParams({
+      position_id: String(raw.id),
+      domain,
+      hl: "en",
+    });
+    const detailUrl = `${origin}/api/pcsx/position_details?${params.toString()}`;
+    await ctx.sleep(300);
+    const data = await ctx.fetchJson<EightfoldDetailResponse>(detailUrl);
+    const d = data.data;
+    if (!d) return summary;
+
+    const locationHints =
+      d.standardizedLocations && d.standardizedLocations.length > 0
+        ? d.standardizedLocations
+        : d.locations && d.locations.length > 0
+          ? d.locations
+          : summary.locationHints;
+
     return {
       ...summary,
-      descriptionHtml: raw.jobDescription,
+      title: d.name ?? summary.title,
+      department: d.department ?? summary.department,
+      locationHints,
+      postedAt: d.postedTs
+        ? String(d.postedTs)
+        : d.creationTs
+          ? String(d.creationTs)
+          : summary.postedAt,
+      workModeHint: d.workLocationOption ?? summary.workModeHint,
+      descriptionHtml: d.jobDescription,
+      rawDetail: data,
     };
   },
 };

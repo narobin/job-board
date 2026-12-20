@@ -1,6 +1,6 @@
 import { APP_CONFIG } from "../config/app.config.ts";
 import type { CompanyConfig } from "../config/companies/schema.ts";
-import { syncCompaniesToDb, updateCompanyScrapeStatus } from "../db/companies.ts";
+import { updateCompanyScrapeStatus, upsertCompanyToDb } from "../db/companies.ts";
 import {
   applyMissedRunsAndArchive,
   getCompanyJobsMap,
@@ -81,7 +81,7 @@ export async function scrapeCompany(
   trigger: ScrapeTrigger,
   options?: { maxDetails?: number }
 ): Promise<ScrapeCompanyResult> {
-  await syncCompaniesToDb(env.DB, [company]);
+  await upsertCompanyToDb(env.DB, company);
   const runId = await createScrapeRun(env.DB, company.slug, trigger);
   const ctx = createScrapeContext(env, company.slug);
   const adapter = getAdapter(company.adapter.type);
@@ -141,7 +141,9 @@ export async function scrapeCompany(
         company.adapter.type === "radancy" ||
         company.adapter.type === "icims" ||
         (company.adapter.type === "greenhouse" && !company.adapter.includeContent) ||
-        (company.adapter.type === "oracle_hcm" && company.adapter.fetchDetails));
+        (company.adapter.type === "oracle_hcm" && company.adapter.fetchDetails) ||
+        (company.adapter.type === "phenom" && company.adapter.fetchDetails) ||
+        (company.adapter.type === "eightfold" && company.adapter.fetchDetails));
 
     const processSummary = async (summary: RawJobSummary) => {
       const existing = existingMap.get(summary.externalId);
