@@ -1,0 +1,71 @@
+import { Hono } from "hono";
+import { getCompanyDirectoryRow, listCompaniesDirectory } from "../db/companies.ts";
+import { getJobDetailById, getSearchFacets, searchJobs } from "../db/jobs.ts";
+import { getRecentScrapeRuns } from "../db/runs.ts";
+import type { AppEnv } from "../types/env.ts";
+import { parseSearchFiltersFromParams } from "../utils/format.ts";
+import { CompaniesDirectoryPage, CompanyProfilePage } from "../views/companies.tsx";
+import { JobDetailPage } from "../views/job-detail.tsx";
+import { SearchPage } from "../views/search.tsx";
+import { StatusPage } from "../views/status.tsx";
+
+export const pageRoutes = new Hono<{ Bindings: AppEnv }>();
+
+pageRoutes.get("/", async (c) => {
+  const url = new URL(c.req.url);
+  const filters = parseSearchFiltersFromParams(url);
+  const [results, facets] = await Promise.all([
+    searchJobs(c.env.DB, filters),
+    getSearchFacets(c.env.DB),
+  ]);
+
+  return c.html(
+    <SearchPage
+      url={url}
+      filters={filters}
+      items={results.items}
+      total={results.total}
+      page={results.page}
+      pageSize={results.pageSize}
+      facets={facets}
+    />
+  );
+});
+
+pageRoutes.get("/jobs/:id", async (c) => {
+  const id = Number.parseInt(c.req.param("id"), 10);
+  if (!Number.isFinite(id) || id <= 0) {
+    return c.text("Invalid job ID", 400);
+  }
+  const job = await getJobDetailById(c.env.DB, id);
+  if (!job) return c.text("Posting not found", 404);
+  return c.html(<JobDetailPage job={job} />);
+});
+
+pageRoutes.get("/companies", async (c) => {
+  const q = c.req.query("q");
+  const sector = c.req.query("sector");
+  const companies = await listCompaniesDirectory(c.env.DB, { q, sector });
+  return c.html(<CompaniesDirectoryPage companies={companies} q={q} sector={sector} />);
+});
+
+pageRoutes.get("/companies/:slug", async (c) => {
+  const slug = c.req.param("slug");
+  const company = await getCompanyDirectoryRow(c.env.DB, slug);
+  if (!company) return c.text("Company not found", 404);
+  const jobsRes = await searchJobs(c.env.DB, {
+    company: slug,
+    allRoles: true,
+    pageSize: 50,
+    sort: "newest",
+  });
+  return c.html(<CompanyProfilePage company={company} jobs={jobsRes.items} />);
+});
+
+pageRoutes.get("/status", async (c) => {
+  const [companies, runs] = await Promise.all([
+    listCompaniesDirectory(c.env.DB),
+    getRecentScrapeRuns(c.env.DB, 50),
+  ]);
+  return c.html(<StatusPage companies={companies} runs={runs} />);
+});

@@ -1,0 +1,21 @@
+# Dependencies
+node_modules/
+
+# Cloudflare / local dev state
+.wrangler/
+.cf/
+.cloudflare/
+.dev.vars
+dist/
+build/
+
+# devenv / direnv
+.devenv*
+.direnv/
+devenv.local.nix
+
+# OS / Editor
+.DS_Store
+*.log
+.vscode/
+.idea/

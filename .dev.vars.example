@@ -1,0 +1,4 @@
+# Local development secrets (copy to .dev.vars; never commit .dev.vars)
+# Request a free API key at https://developer.usajobs.gov/ when enabling afrl-usajobs
+USAJOBS_API_KEY=
+USAJOBS_USER_AGENT=

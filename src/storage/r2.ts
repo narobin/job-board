@@ -1,0 +1,95 @@
+import { APP_CONFIG } from "../config/app.config.ts";
+
+export interface StoredRawPayload {
+  companySlug: string;
+  externalId: string;
+  fetchedAt: string;
+  sourceUrl: string;
+  summary: unknown;
+  detail?: unknown;
+}
+
+/**
+ * Deterministic key per active job so re-scrapes overwrite in place
+ * instead of accumulating timestamped duplicates.
+ */
+export function buildRawObjectKey(companySlug: string, externalId: string): string {
+  const safeCompany = companySlug.replace(/[^a-zA-Z0-9._-]/g, "_");
+  const safeId = externalId.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 140);
+  return `${APP_CONFIG.r2.rawPrefix}${safeCompany}/${safeId}.json.gz`;
+}
+
+export async function gzipString(input: string): Promise<ArrayBuffer> {
+  const stream = new Blob([input]).stream().pipeThrough(new CompressionStream("gzip"));
+  return new Response(stream).arrayBuffer();
+}
+
+export async function gunzipToString(data: ArrayBuffer | ReadableStream): Promise<string> {
+  const source =
+    data instanceof ReadableStream
+      ? data
+      : new Blob([data]).stream();
+  const stream = source.pipeThrough(new DecompressionStream("gzip"));
+  return new Response(stream).text();
+}
+
+export async function putRawPayload(
+  bucket: R2Bucket,
+  payload: StoredRawPayload
+): Promise<string | null> {
+  const json = JSON.stringify(payload);
+  if (json.length > APP_CONFIG.r2.maxPayloadBytes) {
+    // Store a truncated shell so oversized blobs don't blow storage quota.
+    const trimmed = JSON.stringify({
+      ...payload,
+      detail: { truncated: true, originalLength: json.length },
+      summary: { truncated: true },
+    });
+    const key = buildRawObjectKey(payload.companySlug, payload.externalId);
+    const gz = await gzipString(trimmed);
+    await bucket.put(key, gz, {
+      httpMetadata: {
+        contentType: "application/json",
+        contentEncoding: "gzip",
+      },
+      customMetadata: {
+        companySlug: payload.companySlug,
+        fetchedAt: payload.fetchedAt,
+        truncated: "true",
+      },
+    });
+    return key;
+  }
+
+  const key = buildRawObjectKey(payload.companySlug, payload.externalId);
+  const gz = await gzipString(json);
+  await bucket.put(key, gz, {
+    httpMetadata: {
+      contentType: "application/json",
+      contentEncoding: "gzip",
+    },
+    customMetadata: {
+      companySlug: payload.companySlug,
+      fetchedAt: payload.fetchedAt,
+    },
+  });
+  return key;
+}
+
+export async function getRawPayload(
+  bucket: R2Bucket,
+  key: string
+): Promise<StoredRawPayload | null> {
+  const obj = await bucket.get(key);
+  if (!obj) return null;
+  const text = await gunzipToString(obj.body);
+  return JSON.parse(text) as StoredRawPayload;
+}
+
+export async function deleteRawPayload(
+  bucket: R2Bucket,
+  key: string | null | undefined
+): Promise<void> {
+  if (!key) return;
+  await bucket.delete(key);
+}

@@ -1,0 +1,138 @@
+import type { CompanyConfig } from "../../config/companies/schema.ts";
+import type { RawJobDetail, RawJobSummary } from "../../types/domain.ts";
+import { HttpError } from "../http.ts";
+import type { JobBoardAdapter, ListJobsResult, ScrapeContext } from "../types.ts";
+
+interface EightfoldPosition {
+  id: number | string;
+  displayJobId?: string;
+  atsJobId?: string;
+  name: string;
+  locations?: string[];
+  standardizedLocations?: string[];
+  postedTs?: number;
+  creationTs?: number;
+  department?: string;
+  workLocationOption?: string;
+  positionUrl?: string;
+  jobDescription?: string;
+}
+
+interface EightfoldResponse {
+  status?: number;
+  data?: {
+    positions?: EightfoldPosition[];
+    count?: number;
+  };
+}
+
+export const eightfoldAdapter: JobBoardAdapter = {
+  type: "eightfold",
+
+  async listJobs(ctx: ScrapeContext, company: CompanyConfig): Promise<ListJobsResult> {
+    if (company.adapter.type !== "eightfold") {
+      throw new Error(`Invalid adapter config for ${company.slug}`);
+    }
+    const cfg = company.adapter;
+    const delayMs = cfg.pageDelayMs ?? 1200;
+    const summaries: RawJobSummary[] = [];
+    const seenIds = new Set<string>();
+    let total = Number.POSITIVE_INFINITY;
+    let rawCount = 0;
+    let truncated = false;
+    let truncationReason: string | undefined;
+
+    for (let page = 0; page < cfg.maxPages; page++) {
+      const start = page * cfg.pageSize;
+      if (start >= total) break;
+
+      const params = new URLSearchParams({
+        domain: cfg.domain,
+        query: "",
+        location: cfg.location,
+        start: String(start),
+        sort_by: "timestamp",
+      });
+      const url = `${cfg.origin}/api/pcsx/search?${params.toString()}`;
+
+      let data: EightfoldResponse;
+      try {
+        data = await ctx.fetchJson<EightfoldResponse>(url);
+      } catch (err) {
+        if (summaries.length > 0) {
+          truncated = true;
+          truncationReason =
+            err instanceof HttpError
+              ? `Rate-limited/stopped at offset ${start} (HTTP ${err.status})`
+              : `Stopped at offset ${start}: ${err instanceof Error ? err.message : String(err)}`;
+          ctx.log("warn", "eightfold partial fetch preserved", {
+            fetched: summaries.length,
+            total,
+            reason: truncationReason,
+          });
+          break;
+        }
+        throw err;
+      }
+
+      if (typeof data.data?.count === "number") total = data.data.count;
+
+      const positions = data.data?.positions ?? [];
+      if (positions.length === 0) break;
+      rawCount += positions.length;
+
+      for (const pos of positions) {
+        const externalId = String(pos.atsJobId ?? pos.displayJobId ?? pos.id);
+        if (seenIds.has(externalId)) continue;
+        seenIds.add(externalId);
+
+        const sourceUrl = pos.positionUrl
+          ? new URL(pos.positionUrl, cfg.origin).toString()
+          : `${cfg.origin}/careers?pid=${encodeURIComponent(String(pos.id))}`;
+        const locationHints =
+          pos.standardizedLocations && pos.standardizedLocations.length > 0
+            ? pos.standardizedLocations
+            : pos.locations ?? [];
+
+        summaries.push({
+          externalId,
+          title: pos.name,
+          sourceUrl,
+          applyUrl: sourceUrl,
+          department: pos.department,
+          locationHints,
+          postedAt: pos.postedTs
+            ? String(pos.postedTs)
+            : pos.creationTs
+              ? String(pos.creationTs)
+              : undefined,
+          workModeHint: pos.workLocationOption,
+          raw: pos,
+        });
+      }
+
+      if (positions.length < cfg.pageSize) break;
+      await ctx.sleep(delayMs);
+    }
+
+    if (!truncated && rawCount < total && total < Number.POSITIVE_INFINITY) {
+      truncated = true;
+      truncationReason = `Reached maxPages (${cfg.maxPages}); fetched ${rawCount} of ${total}`;
+    }
+
+    ctx.log("info", "eightfold fetched", { count: summaries.length, total, truncated });
+    return { jobs: summaries, truncated, truncationReason };
+  },
+
+  async fetchJobDetail(
+    _ctx: ScrapeContext,
+    _company: CompanyConfig,
+    summary: RawJobSummary
+  ): Promise<RawJobDetail> {
+    const raw = summary.raw as EightfoldPosition;
+    return {
+      ...summary,
+      descriptionHtml: raw.jobDescription,
+    };
+  },
+};

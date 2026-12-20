@@ -1,0 +1,148 @@
+import type { CompanyConfig } from "../config/companies/schema.ts";
+
+export interface CompanyDirectoryRow {
+  slug: string;
+  name: string;
+  enabled: number;
+  website_url: string;
+  careers_url: string;
+  ohio_locations_json: string;
+  sectors_json: string;
+  adapter_type: string;
+  description: string | null;
+  last_scraped_at: string | null;
+  last_status: string | null;
+  last_job_count: number | null;
+  last_error: string | null;
+  active_count: number;
+  intern_count: number;
+  ohio_count: number;
+}
+
+/**
+ * Idempotently syncs the TypeScript company catalog into D1.
+ * Companies removed from config are disabled (preserving history).
+ */
+export async function syncCompaniesToDb(
+  db: D1Database,
+  companies: readonly CompanyConfig[]
+): Promise<void> {
+  const now = new Date().toISOString();
+  const statements: D1PreparedStatement[] = [];
+
+  for (const c of companies) {
+    statements.push(
+      db
+        .prepare(
+          `INSERT INTO companies (
+            slug, name, enabled, website_url, careers_url,
+            ohio_locations_json, sectors_json, adapter_type, description, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          ON CONFLICT(slug) DO UPDATE SET
+            name = excluded.name,
+            enabled = excluded.enabled,
+            website_url = excluded.website_url,
+            careers_url = excluded.careers_url,
+            ohio_locations_json = excluded.ohio_locations_json,
+            sectors_json = excluded.sectors_json,
+            adapter_type = excluded.adapter_type,
+            description = excluded.description,
+            updated_at = excluded.updated_at`
+        )
+        .bind(
+          c.slug,
+          c.name,
+          c.enabled ? 1 : 0,
+          c.websiteUrl,
+          c.careersUrl,
+          JSON.stringify(c.ohioLocations),
+          JSON.stringify(c.sectors),
+          c.adapter.type,
+          c.description ?? null,
+          now
+        )
+    );
+  }
+
+  if (companies.length > 0) {
+    const placeholders = companies.map(() => "?").join(", ");
+    statements.push(
+      db
+        .prepare(`UPDATE companies SET enabled = 0, updated_at = ? WHERE slug NOT IN (${placeholders})`)
+        .bind(now, ...companies.map((c) => c.slug))
+    );
+  }
+
+  await db.batch(statements);
+}
+
+export async function updateCompanyScrapeStatus(
+  db: D1Database,
+  slug: string,
+  status: string,
+  jobCount: number | null,
+  errorMessage: string | null
+): Promise<void> {
+  await db
+    .prepare(
+      `UPDATE companies SET
+        last_scraped_at = ?,
+        last_status = ?,
+        last_job_count = COALESCE(?, last_job_count),
+        last_error = ?,
+        updated_at = ?
+      WHERE slug = ?`
+    )
+    .bind(new Date().toISOString(), status, jobCount, errorMessage, new Date().toISOString(), slug)
+    .run();
+}
+
+export async function listCompaniesDirectory(
+  db: D1Database,
+  query?: { q?: string; sector?: string }
+): Promise<CompanyDirectoryRow[]> {
+  const where: string[] = [];
+  const params: unknown[] = [];
+
+  if (query?.q?.trim()) {
+    where.push("(c.name LIKE ? OR c.description LIKE ? OR c.ohio_locations_json LIKE ?)");
+    const like = `%${query.q.trim()}%`;
+    params.push(like, like, like);
+  }
+  if (query?.sector?.trim()) {
+    where.push("c.sectors_json LIKE ?");
+    params.push(`%"${query.sector.trim()}"%`);
+  }
+
+  const whereSql = where.length > 0 ? `WHERE ${where.join(" AND ")}` : "";
+
+  const sql = `
+    SELECT
+      c.slug, c.name, c.enabled, c.website_url, c.careers_url,
+      c.ohio_locations_json, c.sectors_json, c.adapter_type, c.description,
+      c.last_scraped_at, c.last_status, c.last_job_count, c.last_error,
+      COALESCE(SUM(CASE WHEN j.status = 'active' THEN 1 ELSE 0 END), 0) AS active_count,
+      COALESCE(SUM(CASE WHEN j.status = 'active' AND j.role_type IN ('internship', 'coop', 'fellowship') THEN 1 ELSE 0 END), 0) AS intern_count,
+      COALESCE(SUM(CASE WHEN j.status = 'active' AND EXISTS (
+        SELECT 1 FROM job_locations jl
+        JOIN locations l ON l.id = jl.location_id
+        WHERE jl.job_id = j.id AND l.state = 'OH'
+      ) THEN 1 ELSE 0 END), 0) AS ohio_count
+    FROM companies c
+    LEFT JOIN jobs j ON j.company_slug = c.slug
+    ${whereSql}
+    GROUP BY c.slug
+    ORDER BY c.enabled DESC, ohio_count DESC, intern_count DESC, c.name ASC
+  `;
+
+  const result = await db.prepare(sql).bind(...params).all<CompanyDirectoryRow>();
+  return result.results ?? [];
+}
+
+export async function getCompanyDirectoryRow(
+  db: D1Database,
+  slug: string
+): Promise<CompanyDirectoryRow | null> {
+  const rows = await listCompaniesDirectory(db);
+  return rows.find((r) => r.slug === slug) ?? null;
+}

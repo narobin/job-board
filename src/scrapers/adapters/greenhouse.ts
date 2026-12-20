@@ -1,0 +1,86 @@
+import type { CompanyConfig } from "../../config/companies/schema.ts";
+import type { RawJobDetail, RawJobSummary } from "../../types/domain.ts";
+import type { JobBoardAdapter, ScrapeContext } from "../types.ts";
+
+interface GreenhouseResponse {
+  jobs?: Array<{
+    id: number;
+    title: string;
+    absolute_url: string;
+    updated_at?: string;
+    first_published?: string;
+    content?: string;
+    location?: { name?: string };
+    departments?: Array<{ name?: string }>;
+    offices?: Array<{ name?: string; location?: string }>;
+    metadata?: Array<{ name?: string; value?: unknown }>;
+  }>;
+}
+
+export const greenhouseAdapter: JobBoardAdapter = {
+  type: "greenhouse",
+
+  async listJobs(ctx: ScrapeContext, company: CompanyConfig): Promise<RawJobSummary[]> {
+    if (company.adapter.type !== "greenhouse") {
+      throw new Error(`Invalid adapter config for ${company.slug}`);
+    }
+    const { boardToken, includeContent } = company.adapter;
+    const url = `https://boards-api.greenhouse.io/v1/boards/${encodeURIComponent(boardToken)}/jobs${includeContent ? "?content=true" : ""}`;
+    const data = await ctx.fetchJson<GreenhouseResponse>(url);
+    const jobs = data.jobs ?? [];
+
+    ctx.log("info", "greenhouse fetched", { count: jobs.length, boardToken });
+
+    return jobs.map((job) => {
+      const locationHints = new Set<string>();
+      if (job.location?.name) locationHints.add(job.location.name);
+      for (const office of job.offices ?? []) {
+        if (office.location) locationHints.add(office.location);
+        else if (office.name) locationHints.add(office.name);
+      }
+
+      return {
+        externalId: String(job.id),
+        title: job.title,
+        sourceUrl: job.absolute_url,
+        applyUrl: job.absolute_url,
+        department: job.departments?.[0]?.name,
+        locationHints: [...locationHints],
+        postedAt: job.first_published ?? job.updated_at,
+        raw: job,
+      };
+    });
+  },
+
+  async fetchJobDetail(
+    ctx: ScrapeContext,
+    company: CompanyConfig,
+    summary: RawJobSummary
+  ): Promise<RawJobDetail> {
+    if (company.adapter.type !== "greenhouse") {
+      throw new Error(`Invalid adapter config for ${company.slug}`);
+    }
+    const raw = summary.raw as { content?: string };
+    if (raw.content) {
+      return {
+        ...summary,
+        descriptionHtml: raw.content,
+      };
+    }
+
+    const detailUrl = `https://boards-api.greenhouse.io/v1/boards/${encodeURIComponent(company.adapter.boardToken)}/jobs/${encodeURIComponent(summary.externalId)}`;
+    const detail = await ctx.fetchJson<{
+      content?: string;
+      absolute_url?: string;
+      departments?: Array<{ name?: string }>;
+      updated_at?: string;
+    }>(detailUrl);
+
+    return {
+      ...summary,
+      department: summary.department ?? detail.departments?.[0]?.name,
+      descriptionHtml: detail.content,
+      rawDetail: detail,
+    };
+  },
+};
