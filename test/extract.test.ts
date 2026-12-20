@@ -35,6 +35,15 @@ describe("location normalization", () => {
 
     const columbus = normalizeLocation("Pickaway County, OH");
     expect(columbus?.metroArea).toBe("Columbus / Central Ohio");
+
+    const swagelok = normalizeLocation("Willoughby Hills,US-OH");
+    expect(swagelok).toMatchObject({
+      canonicalKey: "us|oh|willoughby-hills",
+      city: "Willoughby Hills",
+      state: "OH",
+      country: "US",
+      isUs: true,
+    });
   });
 
   it("handles remote US and non-US locations accurately", () => {

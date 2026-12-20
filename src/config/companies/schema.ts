@@ -120,6 +120,42 @@ export const JsonLdHtmlAdapterConfigSchema = z.object({
   maxDetailPages: z.number().int().min(1).max(500).default(100),
 });
 
+export const SuccessFactorsAdapterConfigSchema = z.object({
+  type: z.literal("successfactors"),
+  /** e.g. "https://jobs.lubrizol.com" */
+  origin: z.string().url(),
+  /** Optional search path (defaults to "/search/"). */
+  searchPath: z.string().default("/search/"),
+  /** Optional query string passed as `q`. */
+  query: z.string().default(""),
+  /** Results per page (RMK defaults to 25). */
+  pageSize: z.number().int().min(10).max(100).default(25),
+  maxPages: z.number().int().min(1).max(60).default(20),
+  /** Courtesy delay between paginated pages. */
+  pageDelayMs: z.number().int().min(0).max(5000).default(300),
+});
+
+export const RadancyAdapterConfigSchema = z.object({
+  type: z.literal("radancy"),
+  /** e.g. "https://careers.l3harris.com" */
+  origin: z.string().url(),
+  /** e.g. "/en/search-jobs" or "/search-jobs" */
+  searchPath: z.string().default("/en/search-jobs"),
+  /** Regex matching job detail URLs. Defaults to "/job/". */
+  jobLinkPattern: z.string().default("/job/"),
+  maxPages: z.number().int().min(1).max(60).default(15),
+  pageDelayMs: z.number().int().min(0).max(5000).default(300),
+});
+
+export const IcimsAdapterConfigSchema = z.object({
+  type: z.literal("icims"),
+  /** e.g. "https://careers-example.icims.com" */
+  origin: z.string().url(),
+  searchPath: z.string().default("/jobs/search"),
+  maxPages: z.number().int().min(1).max(50).default(15),
+  pageDelayMs: z.number().int().min(0).max(5000).default(400),
+});
+
 export const AdapterConfigSchema = z.discriminatedUnion("type", [
   GreenhouseAdapterConfigSchema,
   AshbyAdapterConfigSchema,
@@ -129,6 +165,9 @@ export const AdapterConfigSchema = z.discriminatedUnion("type", [
   PhenomAdapterConfigSchema,
   EightfoldAdapterConfigSchema,
   UsaJobsAdapterConfigSchema,
+  SuccessFactorsAdapterConfigSchema,
+  RadancyAdapterConfigSchema,
+  IcimsAdapterConfigSchema,
   JsonLdHtmlAdapterConfigSchema,
 ]);
 

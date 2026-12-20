@@ -303,6 +303,14 @@ export function normalizeLocation(rawInput: string): NormalizedLocation | null {
     const upper = part.toUpperCase();
     const lowerPart = part.toLowerCase();
 
+    // ISO 3166-2 subdivision format, e.g. "US-OH"
+    const isoSub = upper.match(/^US-([A-Z]{2})$/);
+    if (isoSub && isoSub[1] && STATE_CODES.has(isoSub[1])) {
+      state = isoSub[1];
+      stateIndex = i;
+      break;
+    }
+
     if (US_STATES[lowerPart]) {
       state = US_STATES[lowerPart]!;
       stateIndex = i;

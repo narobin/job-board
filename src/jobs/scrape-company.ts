@@ -137,6 +137,9 @@ export async function scrapeCompany(
       Boolean(adapter.fetchJobDetail) &&
       (company.adapter.type === "workday" ||
         company.adapter.type === "json_ld_html" ||
+        company.adapter.type === "successfactors" ||
+        company.adapter.type === "radancy" ||
+        company.adapter.type === "icims" ||
         (company.adapter.type === "greenhouse" && !company.adapter.includeContent) ||
         (company.adapter.type === "oracle_hcm" && company.adapter.fetchDetails));
 
