@@ -2,58 +2,50 @@
 
 Aerospace-industry internship & early-career search engine built on **Cloudflare Workers + Hono SSR**, **D1 + FTS5**, **R2**, **Queues**, **Cron Triggers**, and optional **Workers AI (`@cf/cloudflare/clef-flash`)**, configured with the **`cf` CLI** and **`cloudflare.config.ts`**.
 
-## Key Features
-- **Search engine, not a walled garden**: Extracts rich structured fields (term/season, canonical location + Ohio metro area, degree level, majors, work mode, pay range, US citizenship / ITAR / clearance, grad year, skills, posting age) and links directly to the original employer postings.
-- **US-wide ingestion, Ohio focus**: Ingests all US roles for every curated company; filters by role type (internships/co-ops/fellowships by default in UI) and state (All US by default, one-click Ohio filter + metro drill-down).
-- **Canonical `locations` table + `job_locations` join table**: Consistent state/city/metro facets and fast counts while preserving raw ATS location text.
-- **Multi-method scraper architecture**: 9 typed adapters (`greenhouse`, `ashby`, `lever`, `workday`, `oracle_hcm`, `phenom`, `eightfold`, `usajobs`, `json_ld_html`).
-- **Config-driven company catalog**: Add, pause, or remove companies in `src/config/companies/index.ts`.
-- **R2 storage hygiene**: One deterministic gzipped object per active job (`raw/<company>/<external_id>.json.gz`), overwritten in place on re-scrape and explicitly deleted when archived after 3 missed runs (configurable).
-- **Optional Clef AI decision enrichment**: Disabled by default (`APP_CONFIG.ai.enabled = false`).
+## Highlights
+- **Search engine, not a walled garden:** Extracts structured metadata (term/season, canonical location + Ohio metro area, degree level, majors, work mode, pay range, US citizenship / ITAR / clearance, grad/class years, skills, posting age) and links directly to original employer postings.
+- **US-wide ingestion, Ohio focus:** Ingests all US roles from **33 curated companies** (`30` enabled, `3` paused); UI defaults to All US location with a quick Ohio toggle + metro drill-down, and `internship,coop,fellowship` role filter (switchable to All Roles).
+- **Canonical locations:** Dedicated `locations` table + `job_locations` join table preserving raw ATS strings while keeping state/city/metro facets consistent.
+- **12 registered ATS adapters:** `greenhouse`, `ashby`, `lever`, `workday`, `oracle_hcm`, `phenom`, `eightfold`, `successfactors`, `radancy`, `icims`, `usajobs`, and `json_ld_html`.
+- **R2 storage hygiene:** One deterministic gzipped object per active job (`raw/<company>/<external_id>.json.gz`), overwritten in place on re-scrape and deleted on archive after `3` missed complete runs (configurable).
+- **Optional Clef AI enrichment:** Disabled by default (`APP_CONFIG.ai.enabled = false`) during deterministic scraper development.
+- **No auth in v1:** Public search engine, company directory (`/companies`), and read-only `/status`.
 
-## Prerequisites & Local Setup
+## Quick Start
 
-This repo includes a `devenv.nix` + `.envrc` for Node.js 22 LTS:
+This repo uses **Nix / `devenv` / `direnv`** for Node.js `22.24.0` LTS:
 
 ```bash
-direnv allow   # or: devenv shell
+direnv allow          # or prefix commands with: devenv shell -- <cmd>
 npm install
+npm run dev           # starts `cf dev` (Vite + @cloudflare/vite-plugin, usually http://localhost:5173)
 ```
 
-### Apply D1 Schema Locally
+> **Local D1 schema:** On first run, follow [docs/operations.md#local-d1-migrations](docs/operations.md#local-d1-migrations) to apply [`migrations/0001_initial_schema.sql`](migrations/0001_initial_schema.sql) to the Miniflare SQLite file (until a real D1 UUID `id` is added to `cloudflare.config.ts`).
+
+### Common Local Triggers (`ENVIRONMENT=development`)
 ```bash
-# Find the local database ID (or set an explicit `id` in cloudflare.config.ts)
-npx cf d1 list --local
-npx cf d1 migrations apply <database-id> --local
+xh POST localhost:5173/__dev/sync                          # sync company config -> D1
+xh POST localhost:5173/__dev/scrape                        # scrape all enabled companies inline
+xh POST "localhost:5173/__dev/scrape?mode=queue"           # fan out via SCRAPE_QUEUE
+xh POST "localhost:5173/__dev/scrape/anduril?maxDetails=25"
+xh POST localhost:5173/__dev/reparse/pivot-robotics        # re-parse from R2 without HTTP
 ```
-
-### Start Local Dev Server
-```bash
-npm run dev
-```
-
-### Local-Only Test Triggers (`ENVIRONMENT=development`)
-Guarded endpoints return `404` outside development:
-- `POST /__dev/sync` — sync `src/config/companies/` into D1
-- `POST /__dev/scrape` — scrape all enabled companies (`?mode=queue` to test Queue fan-out)
-- `POST /__dev/scrape/:slug` — test a single company (e.g. `curl -X POST http://localhost:8787/__dev/scrape/anduril`)
-- `POST /__dev/reparse/:slug` — re-run extractors from saved R2 payloads without re-fetching external sites
-- `POST /__dev/enrich/:jobId` — test Clef decision model on one posting (when `ai.enabled = true`)
-
-## Recommended R2 Lifecycle Rules (Production)
-Configure once via Cloudflare dashboard or `cf`:
-- `raw/` prefix: expire objects after **45 days** (safety net for orphaned payloads)
-- `debug/` prefix: expire objects after **7 days**
-- Incomplete multipart uploads: abort after **7 days**
-
-## Enabling USAJobs (AFRL / Wright-Patterson)
-1. Request a free API key at https://developer.usajobs.gov/
-2. Add `USAJOBS_API_KEY=<key>` and `USAJOBS_USER_AGENT=<your-email>` to `.dev.vars` (local) or Worker secrets (prod)
-3. Set `enabled: true` on `afrl-usajobs` in `src/config/companies/index.ts`
+*(Or use `curl -X POST` in place of `xh POST`.)*
 
 ## Verification Commands
 ```bash
-npm run typecheck
-npm test
-npm run build
+npm run typecheck     # tsc --noEmit
+npm test              # vitest run (16 tests)
+npm run build         # cf build
 ```
+
+## Documentation
+- [docs/architecture.md](docs/architecture.md) — system overview, bindings, routes, layout, design decisions
+- [docs/database.md](docs/database.md) — D1 schema, canonical `locations`, FTS5 triggers, archive lifecycle, R2 hygiene
+- [docs/scrapers.md](docs/scrapers.md) — adapter contract, HTTP retry/`Retry-After`, detail budget, all 12 adapters
+- [docs/extraction.md](docs/extraction.md) — deterministic extractors, provenance, R2 reparse, optional Clef AI
+- [docs/catalog.md](docs/catalog.md) — live 33-company catalog and add/pause/remove workflow
+- [docs/catalog-research.md](docs/catalog-research.md) — Pass 1 subagent research report ([`data/catalog-tracker.json`](data/catalog-tracker.json))
+- [docs/operations.md](docs/operations.md) — `devenv`, local migrations, `/__dev/*`, queues/cron, USAJobs setup, troubleshooting
+- [AGENTS.md](AGENTS.md) — instructions and maintenance rules for future coding agents

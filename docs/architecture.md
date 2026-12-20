@@ -1,0 +1,102 @@
+# Architecture
+
+**AeroSearch OH** is a single-Worker **Cloudflare Workers + Hono SSR** search engine for aerospace and adjacent engineering internships, co-ops, and early-career postings with an Ohio focus. It ingests **all US postings** from a curated TypeScript catalog, extracts rich structured metadata into **D1 (SQLite) + FTS5**, archives raw gzipped payloads in **R2**, and links directly to the original employer postings.
+
+## System Diagram
+
+```mermaid
+flowchart TD
+    Cron["Cron Trigger (0 6 * * * UTC)"] --> Orchestrator["src/jobs/orchestrator.ts"]
+    Dev["/__dev/* (development only)"] --> Orchestrator
+    Catalog["src/config/companies/"] --> Orchestrator
+
+    Orchestrator --> Sync["Sync companies table (D1)"]
+    Orchestrator --> SQ["SCRAPE_QUEUE (maxBatchSize: 1, DLQ)"]
+    Orchestrator -.->|"inline mode (dev)"| Runner["src/jobs/scrape-company.ts"]
+
+    SQ --> Runner
+    Runner --> Registry["src/scrapers/registry.ts (12 adapters)"]
+    Registry --> Ext["External ATS / Career Sites"]
+    Runner --> R2["R2: raw/<company>/<external_id>.json.gz"]
+    Runner --> Extract["src/extract/deterministic.ts"]
+    Extract --> DB["D1 SQLite + FTS5 (jobs_fts)"]
+    Runner -.->|"if ai.enabled && ambiguous"| EQ["ENRICH_QUEUE (maxBatchSize: 5)"]
+    EQ --> Clef["src/extract/clef.ts (@cf/cloudflare/clef-flash)"]
+    Clef --> DB
+
+    Browser["Browser / API Client"] --> Hono["src/index.ts (Hono SSR + /api/*)"]
+    Hono --> DB
+    Hono --> External["Original Employer Posting URLs"]
+```
+
+## Runtime & Build Stack
+
+- **Worker entrypoint:** [`src/index.ts`](../src/index.ts) exports `{ fetch, scheduled, queue }`.
+- **Web & SSR layer:** Hono (`hono/jsx`) renders semantic HTML with zero client-side SPA framework. Styles live in [`src/public/styles.ts`](../src/public/styles.ts) and are served from `/styles.css` with a 1-hour cache header so dev and production behave identically without separate asset configuration.
+- **CLI & config:** Uses Cloudflare's **`cf` CLI** (`v1.2.0`) with typed configuration in [`cloudflare.config.ts`](../cloudflare.config.ts).
+- **Why Vite is present:** New `cf` projects delegate bundling, local dev, and HMR to **Vite + `@cloudflare/vite-plugin`** (configured in [`vite.config.ts`](../vite.config.ts)). The frontend itself is still pure server-rendered Hono JSX running inside `workerd` (Miniflare).
+- **Dev environment:** [`devenv.nix`](../devenv.nix) + [`.envrc`](../.envrc) provide Node.js `22.24.0` LTS and `npm`.
+
+## Cloudflare Bindings
+
+Declared in [`cloudflare.config.ts`](../cloudflare.config.ts) and typed in [`src/types/env.ts`](../src/types/env.ts):
+
+| Binding | Type | Resource / Name | Notes |
+| --- | --- | --- | --- |
+| `ENVIRONMENT` | Text var | `development` \| `production` | Guards `/__dev/*` endpoints (returns `404` outside `development`) |
+| `DB` | D1 | `ohio-aero-jobs-db` | Relational tables + FTS5 search index |
+| `RAW_BUCKET` | R2 | `ohio-aero-jobs-raw` | Gzipped raw payloads, one deterministic key per active job |
+| `SCRAPE_QUEUE` | Queue | `ohio-aero-scrape-queue` | Producer + consumer (`maxBatchSize: 1`, `maxRetries: 2`, DLQ `ohio-aero-scrape-dlq`) |
+| `ENRICH_QUEUE` | Queue | `ohio-aero-enrich-queue` | Producer + consumer (`maxBatchSize: 5`, `maxRetries: 2`) for optional Clef AI enrichment |
+| `AI` | Workers AI | *(commented out)* | Uncomment when flipping `APP_CONFIG.ai.enabled = true` (keeps offline dev free of remote connections) |
+| `USAJOBS_API_KEY` | Secret | prod only (or `.dev.vars`) | Required to enable `afrl-usajobs` and `nasa-glenn-pathways` |
+| `USAJOBS_USER_AGENT` | Secret | prod only (or `.dev.vars`) | Contact email / UA header required by USAJobs API |
+
+## HTTP Routes
+
+| Route | Handler | Purpose |
+| --- | --- | --- |
+| `GET /` | [`src/routes/pages.tsx`](../src/routes/pages.tsx) | SSR internship/job search engine (FTS5 + facets + pagination) |
+| `GET /jobs/:id` | [`src/routes/pages.tsx`](../src/routes/pages.tsx) | Extracted metadata detail view + external apply link |
+| `GET /companies` | [`src/routes/pages.tsx`](../src/routes/pages.tsx) | Filterable directory of curated Ohio employers |
+| `GET /companies/:slug` | [`src/routes/pages.tsx`](../src/routes/pages.tsx) | Company profile, Ohio sites, scrape stats, and active postings |
+| `GET /status` | [`src/routes/pages.tsx`](../src/routes/pages.tsx) | Read-only scrape health summary and recent `scrape_runs` |
+| `GET /styles.css` | [`src/index.ts`](../src/index.ts) | Embedded CSS served as `text/css` |
+| `GET /health` | [`src/index.ts`](../src/index.ts) | Lightweight health JSON (`{ ok, env }`) |
+| `GET /api/jobs`, `/api/jobs/:id`, `/api/facets`, `/api/companies`, `/api/status` | [`src/routes/api.ts`](../src/routes/api.ts) | Read-only JSON APIs reusing the same DB query layer |
+| `POST /__dev/*` | [`src/routes/dev.ts`](../src/routes/dev.ts) | Local-only triggers (`ENVIRONMENT === "development"` only) |
+
+## Repository Layout
+
+```text
+├── cloudflare.config.ts        # cf CLI Worker, bindings, cron, and queue config
+├── vite.config.ts              # @cloudflare/vite-plugin for cf dev / cf build
+├── devenv.nix / .envrc         # Reproducible Node 22 LTS shell
+├── migrations/
+│   └── 0001_initial_schema.sql # D1 schema, canonical locations, FTS5 + triggers
+├── data/
+│   └── catalog-tracker.json    # Machine-readable Pass 1 research tracker
+├── docs/                       # Project documentation
+├── src/
+│   ├── index.ts                # Worker exports: fetch, scheduled, queue
+│   ├── config/                 # app.config.ts + modular Zod-validated companies/
+│   ├── db/                     # companies.ts, jobs.ts (FTS5 + archive), runs.ts
+│   ├── extract/                # html.ts, locations.ts, deterministic.ts, clef.ts
+│   ├── jobs/                   # orchestrator, scrape-company, reparse, enrich
+│   ├── public/styles.ts        # Stylesheet served at /styles.css
+│   ├── routes/                 # pages.tsx, api.ts, dev.ts
+│   ├── scrapers/               # http.ts, registry.ts, types.ts, 12 adapters
+│   ├── storage/r2.ts           # Deterministic gzipped R2 put/get/delete helpers
+│   ├── types/                  # domain.ts, env.ts
+│   ├── utils/format.ts         # Formatting, URL filter parsing, snippet sanitizer
+│   └── views/                  # Hono JSX templates
+└── test/                       # Vitest unit tests (adapters, extract, search)
+```
+
+## Key Design Decisions
+
+- **No auth in v1:** Public search engine and read-only `/status`; write triggers are mounted only under `/__dev/*` when `ENVIRONMENT === "development"`.
+- **Search engine, not a walled garden:** Every card and detail page links directly to the employer's original posting URL.
+- **Ingest broadly, filter in the UI:** All US postings across all role types are stored. The UI defaults to **All US** location and **`internship,coop,fellowship`** role filter (both configurable in [`src/config/app.config.ts`](../src/config/app.config.ts)).
+- **R2 storage hygiene:** Each active job maps to one deterministic key (`raw/<company>/<external_id>.json.gz`), overwritten in place on change and explicitly deleted when archived.
+- **Browser Rendering deferred:** `CompanyConfig.fetchMode` reserves `"browser"` for future JS/bot-blocked sites; v1 MVP stays HTTP-only.
