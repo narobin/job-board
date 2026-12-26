@@ -9,7 +9,7 @@ Aerospace-industry internship & early-career search engine built on **Cloudflare
 - **12 registered ATS adapters:** `greenhouse`, `ashby`, `lever`, `workday`, `oracle_hcm`, `phenom`, `eightfold`, `successfactors`, `radancy`, `icims`, `usajobs`, and `json_ld_html`.
 - **R2 storage hygiene:** One deterministic gzipped object per active job (`raw/<company>/<external_id>.json.gz`), overwritten in place on re-scrape and deleted on archive after `3` missed complete runs (configurable).
 - **Optional Clef AI enrichment:** Disabled by default (`APP_CONFIG.ai.enabled = false`) during deterministic scraper development.
-- **No auth in v1:** Public search engine, company directory (`/companies`), and read-only `/status`.
+- **No auth in v1:** Public search engine, company directory (`/companies`), and read-only `/status`, rendered as pure HTML/CSS with self-hosted **Instrument Sans** (variable) + **IBM Plex Mono** and automatic `prefers-color-scheme` light/dark theming.
 
 ## Quick Start
 
@@ -36,7 +36,7 @@ xh POST localhost:5173/__dev/reparse/pivot-robotics        # re-parse from R2 wi
 ## Verification Commands
 ```bash
 npm run typecheck     # tsc --noEmit
-npm test              # vitest run (16 tests)
+npm test              # vitest run (23 tests)
 npm run build         # cf build
 ```
 

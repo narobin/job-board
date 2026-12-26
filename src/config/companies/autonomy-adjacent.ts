@@ -71,7 +71,7 @@ export const AUTONOMY_ADJACENT_COMPANIES: CompanyConfig[] = [
     ohioLocations: ["Cleveland, OH", "Sandusky, OH"],
     sectors: ["propulsion", "space", "materials", "research", "systems", "avionics"],
     description:
-      "Federal NASA research center Pathways internships posted on USAJOBS. Requires USAJOBS_API_KEY secret.",
+      "Federal NASA research center Pathways internships in Cleveland and Sandusky posted on USAJOBS.",
     fetchMode: "http",
     adapter: {
       type: "usajobs",

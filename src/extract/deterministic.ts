@@ -204,14 +204,18 @@ export function extractWorkMode(
   }
   if (/\b(remote|telework|virtual)\b/.test(hint)) return { value: "remote", confidence: 0.9 };
 
-  const sample = body.slice(0, 2500);
+  const sample = body.slice(0, 4000);
   if (/\b(hybrid\s+(?:work|schedule|role|environment|position)|hybrid\s+\d\s+days)\b/i.test(sample)) {
     return { value: "hybrid", confidence: 0.7 };
   }
   if (/\b(fully\s+remote|100%\s+remote|work\s+remotely)\b/i.test(sample)) {
     return { value: "remote", confidence: 0.7 };
   }
-  if (/\b(on[- ]?site\s+(?:role|position|requirement|at|work|in)|must\s+work\s+on[- ]?site)\b/i.test(sample)) {
+  if (
+    /\b(on[- ]?site\s+(?:role|position|requirement|at|work|in|co-?op|intern(?:ship)?)|must\s+work\s+(?:on[- ]?site|in[- ]?(?:person|office))|(?:in[- ]?person|in[- ]?office)(?!\s+(?:interviews?|meetings?|events?|visits?|tours?|orientation))\s+(?:co-?op|intern(?:ship)?|role|position|job|work|schedule|opportunity|program|at|in|full[- ]time|\d)|work(?:ing)?\s+(?:in[- ]?person|in[- ]?office))\b/i.test(
+      sample
+    )
+  ) {
     return { value: "onsite", confidence: 0.7 };
   }
   return { value: "unspecified", confidence: 0.3 };
@@ -478,12 +482,80 @@ export function extractQualificationsSection(descriptionText: string): string {
   return fallback?.[1]?.trim() ?? "";
 }
 
-export function buildSummarySnippet(descriptionText: string, maxLen = 280): string {
-  const cleaned = descriptionText.replace(/\s+/g, " ").trim();
+const SNIPPET_ROLE_HEADING_RE =
+  /(?:^|\n)[ \t]*(?:ABOUT\s+THE\s+(?:JOB|ROLE|POSITION|OPPORTUNITY)|THE\s+(?:ROLE|OPPORTUNITY)|ROLE\s+(?:SUMMARY|OVERVIEW)|POSITION\s+SUMMARY|JOB\s+SUMMARY|SUMMARY\s+OF\s+ROLE|WHAT\s+YOU(?:'LL|\s+WILL)\s+DO|YOUR\s+IMPACT|RESPONSIBILITIES|KEY\s+RESPONSIBILITIES)[: \t]*\n+/i;
+
+const SNIPPET_BOILERPLATE_RE =
+  /^(?:about\s+[a-z0-9 &.,'-]{2,40}$|company\s+overview:?$|who\s+we\s+are:?$|job\s+description(?:\s+summary)?\.?$|role\s+description\.?$|position\s+description\.?$|come\s+start\s+your\s+career\b|are\s+you\s+(?:ready|passionate)\b|at\s+[a-z0-9 &.,'-]{2,40},\s+we\s+believe\b|through\s+hands-on\s+learning\s+experiences\b|skills:\s|[a-z0-9 &.,'-]{2,50}\s+is\s+(?:a|an|the)\s+(?:defense|aerospace|global|leading|premier|nonprofit|innovative|national|world(?:'s)?|technology|engineering)\b)/i;
+
+function cleanSnippetText(text: string): string {
+  return text
+    .replace(/^[•\-–—*]\s+/, "")
+    .replace(/\s+/g, " ")
+    .replace(/[:;]\s*$/, "")
+    .trim();
+}
+
+function truncateAtWord(text: string, maxLen: number): string {
+  const cleaned = cleanSnippetText(text);
   if (cleaned.length <= maxLen) return cleaned;
   const cut = cleaned.slice(0, maxLen);
   const lastSpace = cut.lastIndexOf(" ");
-  return `${(lastSpace > maxLen * 0.6 ? cut.slice(0, lastSpace) : cut).trim()}…`;
+  return `${(lastSpace > maxLen * 0.6 ? cut.slice(0, lastSpace) : cut).replace(/[,:;]\s*$/, "").trim()}…`;
+}
+
+export function buildSummarySnippet(descriptionText: string, maxLen = 240): string {
+  if (!descriptionText) return "";
+
+  // Strip trailing Phenom "Skills: ..." appendix when real prose precedes it.
+  const withoutTrailingSkills = descriptionText
+    .replace(/\n{1,2}Skills:\s[^\n]+$/i, "")
+    .trim();
+  const baseText = withoutTrailingSkills.length >= 40 ? withoutTrailingSkills : descriptionText;
+
+  // Prefer the first substantive paragraph right after an explicit role heading
+  // (e.g. Anduril's "ABOUT THE JOB").
+  const headingMatch = baseText.match(SNIPPET_ROLE_HEADING_RE);
+  if (headingMatch && headingMatch.index !== undefined) {
+    const after = baseText.slice(headingMatch.index + headingMatch[0].length).trim();
+    const firstPara = after.split(/\n{2,}/)[0]?.trim() ?? "";
+    if (firstPara.length >= 40) {
+      return truncateAtWord(firstPara, maxLen);
+    }
+    if (after.length >= 40) {
+      return truncateAtWord(after, maxLen);
+    }
+  }
+
+  // Strip leading generic labels like "Job Description Summary. Job Description."
+  let stripped = baseText
+    .replace(/^(?:\s*(?:job|role|position)\s+description(?:\s+summary)?\.?\s*)+/i, "")
+    .replace(/^\s*about\s+[a-z0-9 &.,'-]{2,40}\s*\n+/i, "")
+    .trim();
+
+  // If still starting with a generic opener sentence ("Come start your career...!"), skip it.
+  const paragraphs = stripped
+    .split(/\n{2,}|\n(?=[A-Z])/)
+    .map((p) => p.replace(/^about\s+[a-z0-9 &.,'-]{2,40}\s+/i, "").trim())
+    .filter((p) => p.length > 0);
+
+  const nonBoilerplate = paragraphs.find(
+    (p) => p.length >= 45 && !SNIPPET_BOILERPLATE_RE.test(p)
+  );
+  if (nonBoilerplate) {
+    return truncateAtWord(nonBoilerplate, maxLen);
+  }
+
+  // Skip an enthusiastic single-sentence opener when substantive text follows it.
+  const openerSkipped = stripped.replace(
+    /^(?:come\s+start\s+your\s+career[^.!?]*[.!?]\s*|through\s+hands-on\s+learning[^.!?]*[.!?]\s*|are\s+you\s+(?:ready|passionate)[^.!?]*[.!?]\s*)/i,
+    ""
+  ).trim();
+  if (openerSkipped.length >= 45) {
+    return truncateAtWord(openerSkipped, maxLen);
+  }
+
+  return truncateAtWord(stripped || baseText, maxLen);
 }
 
 /**

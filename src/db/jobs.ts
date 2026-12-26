@@ -619,7 +619,19 @@ export async function searchJobs(
   return { items: res.results ?? [], total, page, pageSize };
 }
 
-export async function getSearchFacets(db: D1Database): Promise<SearchFacets> {
+export async function getSearchFacets(
+  db: D1Database,
+  filters?: Pick<SearchFilters, "roleTypes" | "allRoles" | "includeArchived">
+): Promise<SearchFacets> {
+  const statusCond = filters?.includeArchived ? "1=1" : "j.status = 'active'";
+  const roleCondParams: string[] = [];
+  let roleCond = "";
+  if (filters && !filters.allRoles && filters.roleTypes && filters.roleTypes.length > 0) {
+    const placeholders = filters.roleTypes.map(() => "?").join(", ");
+    roleCond = ` AND j.role_type IN (${placeholders})`;
+    roleCondParams.push(...filters.roleTypes);
+  }
+
   const [states, ohioMetros, companies, terms, degrees, majors, roleTypes] =
     await Promise.all([
       db
@@ -628,10 +640,11 @@ export async function getSearchFacets(db: D1Database): Promise<SearchFacets> {
            FROM job_locations jl
            JOIN locations l ON l.id = jl.location_id
            JOIN jobs j ON j.id = jl.job_id
-           WHERE j.status = 'active' AND l.state IS NOT NULL
+           WHERE ${statusCond} AND l.state IS NOT NULL${roleCond}
            GROUP BY l.state
            ORDER BY CASE WHEN l.state = 'OH' THEN 0 ELSE 1 END, count DESC`
         )
+        .bind(...roleCondParams)
         .all<{ state: string; count: number }>(),
       db
         .prepare(
@@ -639,54 +652,59 @@ export async function getSearchFacets(db: D1Database): Promise<SearchFacets> {
            FROM job_locations jl
            JOIN locations l ON l.id = jl.location_id
            JOIN jobs j ON j.id = jl.job_id
-           WHERE j.status = 'active' AND l.state = 'OH' AND l.metro_area IS NOT NULL
+           WHERE ${statusCond} AND l.state = 'OH' AND l.metro_area IS NOT NULL${roleCond}
            GROUP BY l.metro_area
            ORDER BY count DESC`
         )
+        .bind(...roleCondParams)
         .all<{ metro_area: string; count: number }>(),
       db
         .prepare(
           `SELECT c.slug, c.name, COUNT(j.id) AS count
            FROM companies c
-           LEFT JOIN jobs j ON j.company_slug = c.slug AND j.status = 'active'
+           LEFT JOIN jobs j ON j.company_slug = c.slug AND ${statusCond}${roleCond}
            GROUP BY c.slug
            ORDER BY count DESC, c.name ASC`
         )
+        .bind(...roleCondParams)
         .all<{ slug: string; name: string; count: number }>(),
       db
         .prepare(
           `SELECT jt.term, COUNT(DISTINCT jt.job_id) AS count
            FROM job_terms jt
            JOIN jobs j ON j.id = jt.job_id
-           WHERE j.status = 'active'
+           WHERE ${statusCond}${roleCond}
            GROUP BY jt.term
            ORDER BY count DESC`
         )
+        .bind(...roleCondParams)
         .all<{ term: string; count: number }>(),
       db
         .prepare(
           `SELECT jd.degree_level, COUNT(DISTINCT jd.job_id) AS count
            FROM job_degree_levels jd
            JOIN jobs j ON j.id = jd.job_id
-           WHERE j.status = 'active'
+           WHERE ${statusCond}${roleCond}
            GROUP BY jd.degree_level
            ORDER BY count DESC`
         )
+        .bind(...roleCondParams)
         .all<{ degree_level: string; count: number }>(),
       db
         .prepare(
           `SELECT jm.major, COUNT(DISTINCT jm.job_id) AS count
            FROM job_majors jm
            JOIN jobs j ON j.id = jm.job_id
-           WHERE j.status = 'active'
+           WHERE ${statusCond}${roleCond}
            GROUP BY jm.major
            ORDER BY count DESC`
         )
+        .bind(...roleCondParams)
         .all<{ major: string; count: number }>(),
       db
         .prepare(
           `SELECT role_type, COUNT(*) AS count
-           FROM jobs WHERE status = 'active'
+           FROM jobs j WHERE ${statusCond}
            GROUP BY role_type
            ORDER BY count DESC`
         )

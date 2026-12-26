@@ -1,53 +1,98 @@
 import type { FC, PropsWithChildren } from "hono/jsx";
 import { APP_CONFIG } from "../config/app.config.ts";
+import { STYLES_VERSION } from "../public/styles.ts";
 
 interface LayoutProps {
   title: string;
   activeNav?: "jobs" | "companies" | "status";
+  width?: "feed" | "read" | "wide";
 }
 
 export const Layout: FC<PropsWithChildren<LayoutProps>> = ({
   title,
   activeNav,
+  width = "feed",
   children,
 }) => {
+  const mainClass =
+    width === "read"
+      ? "container container-read main-content"
+      : width === "wide"
+        ? "container container-wide main-content"
+        : "container main-content";
+
   return (
     <html lang="en">
       <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="color-scheme" content="light dark" />
         <title>{`${title} · ${APP_CONFIG.appName}`}</title>
-        <link rel="stylesheet" href="/styles.css" />
+        <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+        <link
+          rel="preload"
+          href="/fonts/instrument-sans-latin-wght.woff2"
+          as="font"
+          type="font/woff2"
+          crossorigin=""
+        />
+        <link
+          rel="preload"
+          href="/fonts/ibm-plex-mono-latin-400.woff2"
+          as="font"
+          type="font/woff2"
+          crossorigin=""
+        />
+        <link rel="stylesheet" href={`/styles.css?v=${STYLES_VERSION}`} />
       </head>
       <body>
         <header class="site-header">
-          <div class="container header-inner">
+          <div class="container container-wide header-inner">
             <a class="brand" href="/">
-              <span class="brand-mark" aria-hidden="true">✈</span>
-              <span>{APP_CONFIG.appName}</span>
+              <span class="brand-mark" aria-hidden="true">
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  xmlns="http://www.w3.org/2000/svg"
+                >
+                  <path
+                    d="M3.5 18.5 19.5 4.5 14 20.5l-2.5-6.5L3.5 18.5Z"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linejoin="round"
+                  />
+                  <circle cx="5.5" cy="7.5" r="2.1" fill="var(--accent)" />
+                </svg>
+              </span>
+              <span>AeroSearch</span>
+              <span class="brand-suffix">OH</span>
             </a>
             <nav class="nav" aria-label="Main navigation">
               <a href="/" class={activeNav === "jobs" ? "active" : ""}>
-                Search Jobs
+                Jobs
               </a>
               <a href="/companies" class={activeNav === "companies" ? "active" : ""}>
                 Companies
               </a>
               <a href="/status" class={activeNav === "status" ? "active" : ""}>
-                Scrape Status
+                Status
               </a>
             </nav>
           </div>
         </header>
 
-        <main class="container main-content">{children}</main>
+        <main class={mainClass}>{children}</main>
 
         <footer class="site-footer">
-          <div class="container footer-inner">
+          <div class="container container-wide footer-inner">
             <span>
-              {APP_CONFIG.appName} — Search engine linking directly to official employer postings.
+              {APP_CONFIG.appName} · Direct links to official employer postings.
             </span>
-            <span>Refreshed daily · US aerospace &amp; adjacent roles (Ohio focus)</span>
+            <span>
+              Scheduled daily 06:00 UTC · <a href="/status">scrape status</a>
+            </span>
           </div>
         </footer>
       </body>

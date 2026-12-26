@@ -241,4 +241,58 @@ describe("deterministic job extraction", () => {
       pickNewestDate("2026-12-10T00:00:00.000Z", "2026-05-13T00:00:00.000Z")
     ).toBe("2026-12-10T00:00:00.000Z");
   });
+
+  it("detects in-person work mode in body without triggering on in-person interviews", async () => {
+    const coop = await extractJobDeterministically({
+      externalId: "A3",
+      title: "2027 Product Data Quality Co-op",
+      sourceUrl: "https://boards.greenhouse.io/andurilindustries/jobs/3",
+      locationHints: ["Santa Ana, CA"],
+      descriptionText:
+        "Anduril Industries is a defense technology company with a mission to transform U.S. capabilities.\n\nABOUT THE JOB\n\nWe are seeking a Product Data Quality co-op for winter 2027! This is a paid, in-person co-op.\n\nUS Hourly Range\n$32 — $45 USD",
+      raw: {},
+    });
+    expect(coop.workMode).toBe("onsite");
+    expect(coop.payMin).toBe(32);
+    expect(coop.payMax).toBe(45);
+    expect(coop.payPeriod).toBe("hourly");
+    expect(coop.summarySnippet).toMatch(/^We are seeking a Product Data Quality co-op/);
+    expect(coop.summarySnippet).not.toContain("defense technology company");
+
+    const interviewOnly = await extractJobDeterministically({
+      externalId: "A4",
+      title: "Systems Engineer",
+      sourceUrl: "https://example.com/jobs/4",
+      locationHints: ["Dayton, OH"],
+      descriptionText: "Final round consists of an in-person interview with the hiring team.",
+      raw: {},
+    });
+    expect(interviewOnly.workMode).toBe("unspecified");
+  });
+
+  it("skips boilerplate intros and trailing Phenom Skills lists in summary snippets", async () => {
+    const ge = await extractJobDeterministically({
+      externalId: "G1",
+      title: "US Communications Intern - Summer 2027",
+      sourceUrl: "https://careers.geaerospace.com/global/en/job/G1",
+      locationHints: ["Evendale, OH"],
+      descriptionText:
+        "Job Description Summary. An internship with GE Aerospace Communications provides valuable exposure to global communications.\n\nSkills: content creation, editing, writing",
+      raw: {},
+    });
+    expect(ge.majors).not.toContain("aerospace");
+    expect(ge.summarySnippet).toMatch(/^An internship with GE Aerospace Communications/);
+    expect(ge.summarySnippet).not.toContain("Skills:");
+
+    const snc = await extractJobDeterministically({
+      externalId: "S2",
+      title: "Mechanical Engineer Intern (Summer 2027)",
+      sourceUrl: "https://snc.wd1.myworkdayjobs.com/job/S2",
+      locationHints: ["Dayton, OH"],
+      descriptionText:
+        "Come start your career with some of the brightest minds in the country! As a Mechanical Engineering Intern, you will design flight hardware.",
+      raw: {},
+    });
+    expect(snc.summarySnippet).toMatch(/^As a Mechanical Engineering Intern/);
+  });
 });

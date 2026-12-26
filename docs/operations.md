@@ -91,7 +91,7 @@ Configure once in the Cloudflare dashboard or via `cf`:
 
 ```bash
 npm run typecheck   # tsc --noEmit
-npm test            # vitest run (16 tests across adapters, extract, search)
+npm test            # vitest run (23 tests across adapters, extract, search)
 npm run build       # cf build (outputs .cloudflare/output/v1/workers/default/bundle/index.js)
 ```
 

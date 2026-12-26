@@ -166,7 +166,7 @@ export const DAYTON_DEFENSE_COMPANIES: CompanyConfig[] = [
     ohioLocations: ["Wright-Patterson AFB, OH", "Dayton, OH"],
     sectors: ["research", "defense", "propulsion", "materials", "autonomy", "space"],
     description:
-      "Federal aerospace research lab headquartered at Wright-Patterson AFB. Requires free USAJOBS_API_KEY secret.",
+      "Federal aerospace research laboratory headquartered at Wright-Patterson AFB in Dayton, Ohio.",
     fetchMode: "http",
     adapter: {
       type: "usajobs",

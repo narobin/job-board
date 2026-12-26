@@ -27,7 +27,11 @@ apiRoutes.get("/jobs/:id", async (c) => {
 });
 
 apiRoutes.get("/facets", async (c) => {
-  const facets = await getSearchFacets(c.env.DB);
+  const url = new URL(c.req.url);
+  const hasScope = url.searchParams.has("role") || url.searchParams.has("archived");
+  const facets = hasScope
+    ? await getSearchFacets(c.env.DB, parseSearchFiltersFromParams(url))
+    : await getSearchFacets(c.env.DB);
   return c.json(facets);
 });
 

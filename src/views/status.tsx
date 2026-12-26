@@ -9,29 +9,41 @@ interface StatusPageProps {
   runs: ScrapeRunRow[];
 }
 
-export const StatusPage: FC<StatusPageProps> = ({ companies, runs }) => {
-  return (
-    <Layout title="Scrape Status" activeNav="status">
-      <section class="hero">
-        <h1>Scrape Health (Read-Only)</h1>
-        <p class="subtitle">
-          Latest status for each configured adapter and recent ingestion runs.
-        </p>
-      </section>
+function statusClass(status: string | null | undefined): string {
+  if (status === "complete") return "status-ok";
+  if (status === "failed") return "status-fail";
+  if (status === "skipped_sanity") return "status-skip";
+  return "status-idle";
+}
 
-      <section class="detail-section">
-        <h2>Configured Employers</h2>
+function statusLabel(status: string | null | undefined): string {
+  if (status === "skipped_sanity") return "skipped";
+  return status ?? "pending";
+}
+
+export const StatusPage: FC<StatusPageProps> = ({ companies, runs }) => {
+  const nameBySlug = new Map(companies.map((c) => [c.slug, c.name]));
+
+  return (
+    <Layout title="Scrape Status" activeNav="status" width="wide">
+      <div class="page-head">
+        <h1>Scrape Status</h1>
+        <p class="page-kicker">Read-only adapter health and recent ingestion runs</p>
+      </div>
+
+      <section class="status-section">
+        <h2>Configured Employers ({companies.length})</h2>
         <div class="table-wrap">
           <table class="data-table">
             <thead>
               <tr>
                 <th>Company</th>
-                <th>Adapter</th>
-                <th>Enabled</th>
-                <th>US Active</th>
-                <th>Ohio</th>
-                <th>Last Status</th>
-                <th>Last Scraped</th>
+                <th class="col-opt">Adapter</th>
+                <th class="col-opt">State</th>
+                <th class="num">US</th>
+                <th class="num">Ohio</th>
+                <th>Status</th>
+                <th class="num">Last run</th>
               </tr>
             </thead>
             <tbody>
@@ -40,26 +52,19 @@ export const StatusPage: FC<StatusPageProps> = ({ companies, runs }) => {
                   <td>
                     <a href={`/companies/${c.slug}`}>{c.name}</a>
                   </td>
-                  <td>
+                  <td class="col-opt">
                     <code>{c.adapter_type}</code>
                   </td>
-                  <td>{c.enabled ? "Yes" : "Paused"}</td>
-                  <td>{c.active_count}</td>
-                  <td>{c.ohio_count}</td>
+                  <td class="col-opt muted">{c.enabled ? "enabled" : "paused"}</td>
+                  <td class="num">{c.active_count}</td>
+                  <td class="num">{c.ohio_count}</td>
                   <td>
-                    <span
-                      class={`badge ${
-                        c.last_status === "complete"
-                          ? "badge-oh"
-                          : c.last_status === "failed"
-                            ? "badge-warn"
-                            : ""
-                      }`}
-                    >
-                      {c.last_status ?? "pending"}
+                    <span class={`status-indicator ${statusClass(c.last_status)}`}>
+                      <span class="status-dot" aria-hidden="true" />
+                      {statusLabel(c.last_status)}
                     </span>
                   </td>
-                  <td class="muted">{formatRelativeDate(c.last_scraped_at)}</td>
+                  <td class="num muted">{formatRelativeDate(c.last_scraped_at)}</td>
                 </tr>
               ))}
             </tbody>
@@ -67,8 +72,8 @@ export const StatusPage: FC<StatusPageProps> = ({ companies, runs }) => {
         </div>
       </section>
 
-      <section class="detail-section">
-        <h2>Recent Runs</h2>
+      <section class="status-section">
+        <h2>Recent Runs ({runs.length})</h2>
         {runs.length === 0 ? (
           <p class="muted">No scrape runs recorded yet.</p>
         ) : (
@@ -76,47 +81,42 @@ export const StatusPage: FC<StatusPageProps> = ({ companies, runs }) => {
             <table class="data-table">
               <thead>
                 <tr>
-                  <th>ID</th>
                   <th>Company</th>
-                  <th>Trigger</th>
+                  <th class="col-opt">Trigger</th>
                   <th>Status</th>
-                  <th>Seen</th>
-                  <th>US</th>
-                  <th>New</th>
-                  <th>Upd</th>
-                  <th>Unchg</th>
-                  <th>Arch</th>
-                  <th>Started</th>
+                  <th class="num col-opt">Seen</th>
+                  <th class="num">US</th>
+                  <th class="num">New</th>
+                  <th class="num col-opt">Updated</th>
+                  <th class="num col-opt">Unchanged</th>
+                  <th class="num col-opt">Archived</th>
+                  <th class="num">Started</th>
                 </tr>
               </thead>
               <tbody>
                 {runs.map((r) => (
                   <tr>
-                    <td>#{r.id}</td>
-                    <td>{r.company_slug}</td>
                     <td>
+                      <a href={`/companies/${r.company_slug}`}>
+                        {nameBySlug.get(r.company_slug) ?? r.company_slug}
+                      </a>
+                    </td>
+                    <td class="col-opt">
                       <code>{r.trigger}</code>
                     </td>
                     <td>
-                      <span
-                        class={`badge ${
-                          r.status === "complete"
-                            ? "badge-oh"
-                            : r.status === "failed"
-                              ? "badge-warn"
-                              : ""
-                        }`}
-                      >
-                        {r.status}
+                      <span class={`status-indicator ${statusClass(r.status)}`}>
+                        <span class="status-dot" aria-hidden="true" />
+                        {statusLabel(r.status)}
                       </span>
                     </td>
-                    <td>{r.seen_count}</td>
-                    <td>{r.us_count}</td>
-                    <td>{r.inserted_count}</td>
-                    <td>{r.updated_count}</td>
-                    <td>{r.unchanged_count}</td>
-                    <td>{r.archived_count}</td>
-                    <td class="muted">{formatRelativeDate(r.started_at)}</td>
+                    <td class="num col-opt">{r.seen_count}</td>
+                    <td class="num">{r.us_count}</td>
+                    <td class="num">{r.inserted_count}</td>
+                    <td class="num col-opt">{r.updated_count}</td>
+                    <td class="num col-opt">{r.unchanged_count}</td>
+                    <td class="num col-opt">{r.archived_count}</td>
+                    <td class="num muted">{formatRelativeDate(r.started_at)}</td>
                   </tr>
                 ))}
               </tbody>

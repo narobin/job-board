@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <style>
+    .wing { stroke: #191916; }
+    .dot { fill: #c2410c; }
+    @media (prefers-color-scheme: dark) {
+      .wing { stroke: #ebe9e1; }
+      .dot { fill: #f07a47; }
+    }
+  </style>
+  <path class="wing" d="M3.5 18.5 19.5 4.5 14 20.5l-2.5-6.5L3.5 18.5Z" stroke-width="1.75" stroke-linejoin="round"/>
+  <circle class="dot" cx="5.5" cy="7.5" r="2"/>
+</svg>

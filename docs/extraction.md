@@ -13,7 +13,7 @@ Modules:
 - [`src/extract/deterministic.ts`](../src/extract/deterministic.ts) — extracts:
   - **`roleType`** (`internship`, `coop`, `fellowship`, `rotational`, `new_grad`, `full_time`, `part_time`, `contract`, `other`)
   - **`terms`** (`summer`, `fall`, `spring`, `winter`, `year_round` + `year`, `0` if unspecified)
-  - **`workMode`** (`onsite`, `hybrid`, `remote`, `unspecified`)
+  - **`workMode`** (`onsite`, `hybrid`, `remote`, `unspecified`) — detects body phrasing such as `"paid, in-person co-op"` / `"in-office role"` while ignoring `"in-person interview"`.
   - **`payMin` / `payMax` / `payCurrency` / `payPeriod`** (hourly, monthly, annual ranges + single hourly)
   - **`exportControl`** (`itar`, `ear`, `us_person`, `none`, `unspecified`)
   - **`clearanceLevel`** (`eligible`, `ts_sci`, `top_secret`, `secret`, `public_trust`, `none`, `unspecified`) — *checks eligibility phrasing ("ability to obtain a DoD Secret clearance") **before** active clearance so intern postings classify as `eligible` rather than `secret`.*
@@ -22,7 +22,7 @@ Modules:
   - **`majors`** (14 canonical engineering/STEM slugs in `MAJOR_PATTERNS`)
   - **`gradYearMin` / `gradYearMax` / `classYears`** (`freshman`, `sophomore`, `junior`, `senior`, `grad`)
   - **`skills`** (CAD, SolidWorks, CATIA, Siemens NX, Creo, AutoCAD, FEA, CFD, ANSYS, MATLAB, Simulink, Python, C++, embedded C, Rust, LabVIEW, GD&T, GNC, Propulsion, Aerodynamics, Avionics, Composites, Flight Test, MBSE, DO-178C, AS9100, Lean/Six Sigma, ROS, Linux, Git, SQL, CNC/Machining)
-  - **`qualificationsText`**, **`summarySnippet`** (max 280 chars), **`postedAt` / `expiresAt`** (ISO dates, unix timestamps, Workday relative dates like `"Posted 5 Days Ago"`), and SHA-256 **`contentHash`**.
+  - **`qualificationsText`**, **`summarySnippet`** (max 240 chars — skips leading company-mission boilerplate and ATS labels like `"Job Description Summary."`, prefers paragraphs after role headers such as `"ABOUT THE JOB"`, and strips trailing Phenom `"Skills: ..."` appendices), **`postedAt` / `expiresAt`** (ISO dates, unix timestamps, Workday relative dates like `"Posted 5 Days Ago"`), and SHA-256 **`contentHash`**.
 
 ### Provenance & Change Detection
 - Every job stores `extraction_meta_json` recording `{ source: "ats" | "jsonld" | "regex" | "clef-flash", confidence }` per key field, plus `detailPending: true` if full detail text has not yet been fetched.

@@ -32,7 +32,8 @@ flowchart TD
 ## Runtime & Build Stack
 
 - **Worker entrypoint:** [`src/index.ts`](../src/index.ts) exports `{ fetch, scheduled, queue }`.
-- **Web & SSR layer:** Hono (`hono/jsx`) renders semantic HTML with zero client-side SPA framework. Styles live in [`src/public/styles.ts`](../src/public/styles.ts) and are served from `/styles.css` with a 1-hour cache header so dev and production behave identically without separate asset configuration.
+- **Web & SSR layer:** Hono (`hono/jsx`) renders semantic HTML with zero client-side JS or SPA framework. Styles live in [`src/public/styles.ts`](../src/public/styles.ts) (served from `/styles.css?v=<hash>`, `no-cache` in dev and 1-hour cache in prod) using CSS custom properties for an archival paper / warm graphite palette with automatic pure-CSS `prefers-color-scheme` light/dark switching.
+- **Static assets (`public/`):** Self-hosted variable UI font **Instrument Sans** (`400–700`, 29 KB) and **IBM Plex Mono** (`400`/`500`, 14 KB each) under `public/fonts/`, an adaptive light/dark SVG favicon at `public/favicon.svg`, and `public/_headers` for immutable font caching — served automatically by Cloudflare Workers Static Assets via `@cloudflare/vite-plugin`.
 - **CLI & config:** Uses Cloudflare's **`cf` CLI** (`v1.2.0`) with typed configuration in [`cloudflare.config.ts`](../cloudflare.config.ts).
 - **Why Vite is present:** New `cf` projects delegate bundling, local dev, and HMR to **Vite + `@cloudflare/vite-plugin`** (configured in [`vite.config.ts`](../vite.config.ts)). The frontend itself is still pure server-rendered Hono JSX running inside `workerd` (Miniflare).
 - **Dev environment:** [`devenv.nix`](../devenv.nix) + [`.envrc`](../.envrc) provide Node.js `22.24.0` LTS and `npm`.
@@ -56,14 +57,15 @@ Declared in [`cloudflare.config.ts`](../cloudflare.config.ts) and typed in [`src
 
 | Route | Handler | Purpose |
 | --- | --- | --- |
-| `GET /` | [`src/routes/pages.tsx`](../src/routes/pages.tsx) | SSR internship/job search engine (FTS5 + facets + pagination) |
-| `GET /jobs/:id` | [`src/routes/pages.tsx`](../src/routes/pages.tsx) | Extracted metadata detail view + external apply link |
-| `GET /companies` | [`src/routes/pages.tsx`](../src/routes/pages.tsx) | Filterable directory of curated Ohio employers |
-| `GET /companies/:slug` | [`src/routes/pages.tsx`](../src/routes/pages.tsx) | Company profile, Ohio sites, scrape stats, and active postings |
+| `GET /` | [`src/routes/pages.tsx`](../src/routes/pages.tsx) | SSR internship/job search feed (FTS5 + role-scoped facets + `?view=compact|preview` + pagination) |
+| `GET /jobs/:id` | [`src/routes/pages.tsx`](../src/routes/pages.tsx) | Extracted metadata detail view + external apply link (hides unspecified fields, deduplicates qualifications) |
+| `GET /companies` | [`src/routes/pages.tsx`](../src/routes/pages.tsx) | Filterable hairline directory of curated Ohio employers |
+| `GET /companies/:slug` | [`src/routes/pages.tsx`](../src/routes/pages.tsx) | Company profile with `?tab=intern|ohio|all` quick-filter tabs (defaults to `intern` when active internships exist) |
 | `GET /status` | [`src/routes/pages.tsx`](../src/routes/pages.tsx) | Read-only scrape health summary and recent `scrape_runs` |
-| `GET /styles.css` | [`src/index.ts`](../src/index.ts) | Embedded CSS served as `text/css` |
+| `GET /styles.css` | [`src/index.ts`](../src/index.ts) | Embedded CSS variable theme stylesheet served as `text/css` |
+| `GET /fonts/*`, `/favicon.svg` | `public/` | Static self-hosted webfonts (`Instrument Sans`, `IBM Plex Mono`) and adaptive SVG favicon |
 | `GET /health` | [`src/index.ts`](../src/index.ts) | Lightweight health JSON (`{ ok, env }`) |
-| `GET /api/jobs`, `/api/jobs/:id`, `/api/facets`, `/api/companies`, `/api/status` | [`src/routes/api.ts`](../src/routes/api.ts) | Read-only JSON APIs reusing the same DB query layer |
+| `GET /api/jobs`, `/api/jobs/:id`, `/api/facets`, `/api/companies`, `/api/status` | [`src/routes/api.ts`](../src/routes/api.ts) | Read-only JSON APIs (`/api/facets` accepts optional `?role=` / `?archived=` scoping) |
 | `POST /__dev/*` | [`src/routes/dev.ts`](../src/routes/dev.ts) | Local-only triggers (`ENVIRONMENT === "development"` only) |
 
 ## Repository Layout
@@ -77,19 +79,23 @@ Declared in [`cloudflare.config.ts`](../cloudflare.config.ts) and typed in [`src
 ├── data/
 │   └── catalog-tracker.json    # Machine-readable Pass 1 research tracker
 ├── docs/                       # Project documentation
+├── public/
+│   ├── _headers                # Cache headers for static fonts & favicon
+│   ├── favicon.svg             # Adaptive light/dark geometric waypoint icon
+│   └── fonts/                  # Self-hosted Instrument Sans (variable) + IBM Plex Mono (.woff2)
 ├── src/
 │   ├── index.ts                # Worker exports: fetch, scheduled, queue
 │   ├── config/                 # app.config.ts + modular Zod-validated companies/
 │   ├── db/                     # companies.ts, jobs.ts (FTS5 + archive), runs.ts
 │   ├── extract/                # html.ts, locations.ts, deterministic.ts, clef.ts
 │   ├── jobs/                   # orchestrator, scrape-company, reparse, enrich
-│   ├── public/styles.ts        # Stylesheet served at /styles.css
+│   ├── public/styles.ts        # CSS variable theme stylesheet served at /styles.css
 │   ├── routes/                 # pages.tsx, api.ts, dev.ts
 │   ├── scrapers/               # http.ts, registry.ts, types.ts, 12 adapters
 │   ├── storage/r2.ts           # Deterministic gzipped R2 put/get/delete helpers
 │   ├── types/                  # domain.ts, env.ts
 │   ├── utils/format.ts         # Formatting, URL filter parsing, snippet sanitizer
-│   └── views/                  # Hono JSX templates
+│   └── views/                  # Hono JSX templates + shared components/job-row.tsx
 └── test/                       # Vitest unit tests (adapters, extract, search)
 ```
 

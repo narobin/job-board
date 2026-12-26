@@ -16,7 +16,7 @@ pageRoutes.get("/", async (c) => {
   const filters = parseSearchFiltersFromParams(url);
   const [results, facets] = await Promise.all([
     searchJobs(c.env.DB, filters),
-    getSearchFacets(c.env.DB),
+    getSearchFacets(c.env.DB, filters),
   ]);
 
   return c.html(
@@ -53,13 +53,24 @@ pageRoutes.get("/companies/:slug", async (c) => {
   const slug = c.req.param("slug");
   const company = await getCompanyDirectoryRow(c.env.DB, slug);
   if (!company) return c.text("Company not found", 404);
+
+  const tabParam = c.req.query("tab");
+  const tab: "intern" | "ohio" | "all" =
+    tabParam === "intern" || tabParam === "ohio" || tabParam === "all"
+      ? tabParam
+      : company.intern_count > 0
+        ? "intern"
+        : "all";
+
   const jobsRes = await searchJobs(c.env.DB, {
     company: slug,
-    allRoles: true,
+    roleTypes: tab === "intern" ? ["internship", "coop", "fellowship"] : undefined,
+    allRoles: tab !== "intern",
+    state: tab === "ohio" ? "OH" : undefined,
     pageSize: 50,
     sort: "newest",
   });
-  return c.html(<CompanyProfilePage company={company} jobs={jobsRes.items} />);
+  return c.html(<CompanyProfilePage company={company} jobs={jobsRes.items} tab={tab} />);
 });
 
 pageRoutes.get("/status", async (c) => {

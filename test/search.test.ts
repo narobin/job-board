@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { buildFtsQuery } from "../src/db/jobs.ts";
 import { buildRawObjectKey } from "../src/storage/r2.ts";
-import { formatPay, parseSearchFiltersFromParams, sanitizeFtsSnippet } from "../src/utils/format.ts";
+import {
+  formatPay,
+  formatRelativeDate,
+  formatShortAge,
+  isQualificationsDuplicate,
+  parseSearchFiltersFromParams,
+  sanitizeFtsSnippet,
+  truncatePostingText,
+} from "../src/utils/format.ts";
 
 describe("search & formatting helpers", () => {
   it("builds safe FTS5 queries supporting phrases and prefix terms", () => {
@@ -35,5 +43,20 @@ describe("search & formatting helpers", () => {
     const all = parseSearchFiltersFromParams(new URL("http://localhost/?role=all&state=oh"));
     expect(all.allRoles).toBe(true);
     expect(all.state).toBe("OH");
+  });
+
+  it("formats compact ages, missing dates, and deduplicates qualifications cleanly", () => {
+    expect(formatRelativeDate(null)).toBe("Never");
+    expect(formatShortAge(null)).toBe("—");
+    expect(formatShortAge(new Date(Date.now() - 3 * 86_400_000).toISOString())).toBe("3d");
+
+    const quals = "Must be pursuing a bachelor's degree in Mechanical Engineering or Aerospace Engineering.";
+    const desc = `About the job\n\nRequired Qualifications\n- ${quals}\n- Returning to school.`;
+    expect(isQualificationsDuplicate(quals, desc)).toBe(true);
+    expect(isQualificationsDuplicate("Must hold active TS/SCI clearance with polygraph.", desc)).toBe(false);
+
+    const truncated = truncatePostingText("Alpha beta gamma.\n\nDelta epsilon zeta eta.", 22);
+    expect(truncated.truncated).toBe(true);
+    expect(truncated.text).toBe("Alpha beta gamma.…");
   });
 });

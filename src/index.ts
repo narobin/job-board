@@ -15,7 +15,8 @@ const app = new Hono<{ Bindings: AppEnv }>();
 app.get("/styles.css", (c) => {
   return c.body(STYLES_CSS, 200, {
     "Content-Type": "text/css; charset=utf-8",
-    "Cache-Control": "public, max-age=3600",
+    "Cache-Control":
+      c.env.ENVIRONMENT === "development" ? "no-cache" : "public, max-age=3600",
   });
 });
 
