@@ -5,7 +5,7 @@ Aerospace-industry internship & early-career search engine built on **Cloudflare
 ## Highlights
 
 - **Search engine, not a walled garden:** Extracts structured metadata (term/season, canonical location + Ohio metro area, degree level, majors, work mode, pay range, US citizenship / ITAR / clearance, grad/class years, skills, posting age) and links directly to original employer postings.
-- **US-wide ingestion, Ohio focus:** Ingests all US roles from **33 curated companies** (`30` enabled, `3` paused); UI defaults to All US location with a quick Ohio toggle + metro drill-down, and `internship,coop,fellowship` role filter (switchable to All Roles).
+- **US-wide ingestion, Ohio focus:** Ingests all US roles from **68 curated companies** (`65` enabled, `3` paused); UI defaults to All US location with a quick Ohio toggle + metro drill-down, and `internship,coop,fellowship` role filter (switchable to All Roles).
 - **Canonical locations:** Dedicated `locations` table + `job_locations` join table preserving raw ATS strings while keeping state/city/metro facets consistent.
 - **12 registered ATS adapters:** `greenhouse`, `ashby`, `lever`, `workday`, `oracle_hcm`, `phenom`, `eightfold`, `successfactors`, `radancy`, `icims`, `usajobs`, and `json_ld_html`.
 - **R2 storage hygiene:** One deterministic gzipped object per active job (`raw/<company>/<external_id>.json.gz`), overwritten in place on re-scrape and deleted on archive after `3` missed complete runs (configurable).
@@ -48,7 +48,7 @@ npm run test:coverage # vitest run --coverage
 ## Documentation
 
 - [docs/architecture.md](docs/architecture.md) — system overview, bindings, routes, layout, design decisions
-- [docs/catalog.md](docs/catalog.md) — live 33-company catalog and add/pause/remove workflow
+- [docs/catalog.md](docs/catalog.md) — live 68-company catalog and add/pause/remove workflow
 - [docs/catalog-research.md](docs/catalog-research.md) — Pass 1 subagent research report ([`data/catalog-tracker.json`](data/catalog-tracker.json))
 - [docs/operations.md](docs/operations.md) — `devenv`, local migrations, `/__dev/*`, queues/cron, USAJobs setup, troubleshooting
 - [AGENTS.md](AGENTS.md) — instructions and maintenance rules for future coding agents
