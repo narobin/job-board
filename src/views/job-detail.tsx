@@ -1,5 +1,6 @@
 import type { FC } from "hono/jsx";
 import type { JobDetailRecord } from "../db/jobs.ts";
+import { groupLocationsByState, parseLocationDisplay } from "../extract/locations.ts";
 import { lookupLabel } from "../types/enums.ts";
 import {
   CLEARANCE_LABELS,
@@ -15,6 +16,7 @@ import {
   WORK_MODE_LABELS,
 } from "../utils/format.ts";
 import { parseJsonStringArray } from "../utils/json.ts";
+import { LocationStateGroups } from "./components/location-list.tsx";
 import { Layout } from "./layout.tsx";
 
 interface JobDetailProps {
@@ -71,6 +73,23 @@ export const JobDetailPage: FC<JobDetailProps> = ({ job }) => {
     !isQualificationsDuplicate(job.qualifications_text, job.description_text);
 
   const body = job.description_text ? truncatePostingText(job.description_text, 12_000) : null;
+
+  const groupedLocations =
+    job.locations.length > 6
+      ? groupLocationsByState(job.locations, (loc) => {
+          const parsed = parseLocationDisplay(loc.display_name);
+          const baseLabel = loc.city
+            ? `${loc.city}${loc.is_remote ? " (Remote)" : ""}`
+            : parsed.label;
+          return {
+            label: loc.metro_area ? `${baseLabel} (${loc.metro_area})` : baseLabel,
+            state: loc.state ?? parsed.state,
+          };
+        })
+      : null;
+
+  const ohLocations = job.locations.filter((loc) => loc.state === "OH");
+  const detailInlineLocations = (ohLocations.length > 0 ? ohLocations : job.locations).slice(0, 3);
 
   return (
     <Layout title={`${job.title} — ${job.company_name}`} activeNav="jobs" width="read">
@@ -175,18 +194,64 @@ export const JobDetailPage: FC<JobDetailProps> = ({ job }) => {
             </div>
           )}
           {job.locations.length > 0 && (
-            <div class="manifest-item manifest-wide">
-              <dt>{job.locations.length === 1 ? "Location" : "Locations"}</dt>
+            <div class="manifest-item manifest-wide" id="locations">
+              <dt>
+                {job.locations.length === 1
+                  ? "Location"
+                  : `Locations (${job.locations.length}${groupedLocations && groupedLocations.stateCount >= 2 ? ` · ${groupedLocations.stateCount} states` : ""})`}
+              </dt>
               <dd>
-                {job.locations.map((loc, idx) => (
-                  <>
-                    {idx > 0 && <span class="meta-sep"> · </span>}
-                    <span class={loc.state === "OH" ? "status-ok" : ""}>
-                      {loc.display_name}
-                      {loc.metro_area ? ` (${loc.metro_area})` : ""}
-                    </span>
-                  </>
-                ))}
+                {groupedLocations === null ? (
+                  job.locations.map((loc, idx) => (
+                    <>
+                      {idx > 0 && <span class="meta-sep"> · </span>}
+                      <span class={loc.state === "OH" ? "status-ok" : ""}>
+                        {loc.display_name}
+                        {loc.metro_area ? ` (${loc.metro_area})` : ""}
+                      </span>
+                    </>
+                  ))
+                ) : job.locations.length <= 12 ? (
+                  <div class="loc-detail-inline-groups">
+                    <LocationStateGroups groups={groupedLocations.groups} />
+                  </div>
+                ) : (
+                  <div class="loc-detail-wrap">
+                    <div class="loc-detail-preview">
+                      {detailInlineLocations.map((loc, idx) => (
+                        <>
+                          {idx > 0 && <span class="meta-sep"> · </span>}
+                          <span class={loc.state === "OH" ? "status-ok" : ""}>
+                            {loc.display_name}
+                            {loc.metro_area ? ` (${loc.metro_area})` : ""}
+                          </span>
+                        </>
+                      ))}
+                      {job.locations.length > detailInlineLocations.length && (
+                        <span class="muted">
+                          {" "}
+                          · +{job.locations.length - detailInlineLocations.length} more
+                        </span>
+                      )}
+                    </div>
+                    <details class="loc-details loc-details-detail">
+                      <summary class="loc-summary">
+                        <span>
+                          Show all {job.locations.length} locations
+                          {groupedLocations.stateCount >= 2
+                            ? ` (${groupedLocations.stateCount} states)`
+                            : ""}
+                        </span>
+                        <span class="loc-chevron" aria-hidden="true">
+                          ▸
+                        </span>
+                      </summary>
+                      <section class="loc-panel" aria-label="Locations by state">
+                        <LocationStateGroups groups={groupedLocations.groups} />
+                      </section>
+                    </details>
+                  </div>
+                )}
               </dd>
             </div>
           )}

@@ -70,7 +70,7 @@ Declared in [`cloudflare.config.ts`](../cloudflare.config.ts) and typed in [`src
 ## Repository Layout
 
 ```text
-├── .agents/                    # Agent hooks (hooks.json, hooks/) & 6 workspace skills (skills/)
+├── .agents/                    # Agent hooks (hooks.json, hooks/) & 7 workspace skills (skills/)
 ├── .github/workflows/ci.yml    # GitHub Actions CI (npm run check, npm audit, gitleaks)
 ├── cloudflare.config.ts        # cf CLI Worker, bindings, cron, and queue config
 ├── vite.config.ts              # @cloudflare/vite-plugin for cf dev / cf build

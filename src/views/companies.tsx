@@ -184,7 +184,7 @@ export const CompanyProfilePage: FC<CompanyProfileProps> = ({ company, jobs, tab
       ) : (
         <ul class="job-feed">
           {jobs.map((job) => (
-            <JobRow job={job} hideCompany />
+            <JobRow job={job} hideCompany focusState={tab === "ohio" ? "OH" : undefined} />
           ))}
         </ul>
       )}

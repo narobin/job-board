@@ -3,7 +3,7 @@ import { APP_CONFIG } from "../config/app.config.ts";
 import { formatCronUtcSummary } from "../utils/format.ts";
 
 // Verified against public/styles.css by scripts/check-repo-invariants.mjs
-const STYLES_VERSION = "7zluno";
+const STYLES_VERSION = "1si68nn";
 
 const APP_NAME_PARTS = APP_CONFIG.appName.split(" ");
 const APP_NAME_LEAD = APP_NAME_PARTS[0] ?? APP_CONFIG.appName;

@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { extractJobDeterministically, normalizePostedDate } from "../src/extract/deterministic.ts";
 import { extractJsonLdJobPostings, htmlToText } from "../src/extract/html.ts";
-import { normalizeLocation, normalizeLocations } from "../src/extract/locations.ts";
+import {
+  groupLocationsByState,
+  normalizeLocation,
+  normalizeLocations,
+  parseLocationDisplay,
+  summarizeLocationsText,
+} from "../src/extract/locations.ts";
 import { pickNewestDate } from "../src/scrapers/adapters/phenom.ts";
 
 describe("location normalization", () => {
@@ -60,6 +66,70 @@ describe("location normalization", () => {
     const locs = normalizeLocations(["Dayton, OH; Dayton, Ohio, USA", "Seattle, WA"]);
     expect(locs).toHaveLength(2);
     expect(locs.map((l) => l.state)).toEqual(["OH", "WA"]);
+  });
+
+  it("parses, prioritizes, summarizes, and groups multi-location lists for UI display", () => {
+    expect(parseLocationDisplay("Wright-Patterson AFB, OH")).toEqual({
+      displayName: "Wright-Patterson AFB, OH",
+      label: "Wright-Patterson AFB",
+      state: "OH",
+    });
+    expect(parseLocationDisplay("Dayton, OH (Remote)")).toEqual({
+      displayName: "Dayton, OH (Remote)",
+      label: "Dayton (Remote)",
+      state: "OH",
+    });
+    expect(parseLocationDisplay("Remote, OH")).toEqual({
+      displayName: "Remote, OH",
+      label: "Remote",
+      state: "OH",
+    });
+    expect(parseLocationDisplay("Ohio")).toEqual({
+      displayName: "Ohio",
+      label: "Ohio",
+      state: "OH",
+    });
+    expect(parseLocationDisplay("Remote (US)")).toEqual({
+      displayName: "Remote (US)",
+      label: "Remote (US)",
+      state: null,
+    });
+
+    const three = summarizeLocationsText("Huntsville, AL • Dayton, OH • Seattle, WA");
+    expect(three.hiddenCount).toBe(0);
+    expect(three.visible.map((v) => v.displayName)).toEqual([
+      "Dayton, OH",
+      "Huntsville, AL",
+      "Seattle, WA",
+    ]);
+
+    const singleOh = summarizeLocationsText(
+      "Clear AFB, AK • Eielson AFB, AK • Edwards AFB, CA • Wright-Patterson AFB, OH • Austin, TX"
+    );
+    expect(singleOh.visible.map((v) => v.displayName)).toEqual(["Wright-Patterson AFB, OH"]);
+    expect(singleOh.hiddenCount).toBe(4);
+    expect(singleOh.stateCount).toBe(4);
+    expect(singleOh.groups.map((g) => g.label)).toEqual(["OH", "AK", "CA", "TX"]);
+    expect(singleOh.groups[1]?.entries).toEqual(["Clear AFB", "Eielson AFB"]);
+
+    const focusedTx = summarizeLocationsText(
+      "Clear AFB, AK • Wright-Patterson AFB, OH • Austin, TX • Dyess AFB, TX",
+      { focusState: "TX" }
+    );
+    expect(focusedTx.visible.map((v) => v.displayName)).toEqual(["Austin, TX", "Dyess AFB, TX"]);
+    expect(focusedTx.hiddenCount).toBe(2);
+    expect(focusedTx.groups.map((g) => g.label)).toEqual(["TX", "AK", "OH"]);
+
+    const grouped = groupLocationsByState(
+      [
+        { label: "Remote (US)", state: null },
+        { label: "Huntsville", state: "AL" },
+        { label: "Dayton (Dayton / Wright-Patterson)", state: "OH" },
+      ],
+      (x) => x
+    );
+    expect(grouped.stateCount).toBe(2);
+    expect(grouped.groups.map((g) => g.label)).toEqual(["OH", "AL", "Other"]);
   });
 });
 

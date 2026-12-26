@@ -46,6 +46,7 @@ Prefer self-documenting code, strict types, and Zod schemas over duplicating imp
 - `add-or-fix-adapter` — creating or debugging ATS adapters, `parseRawPayload`, and HTTP/truncation behavior
 - `local-d1-dev` — `cf dev`, local D1 migrations script, `/__dev/*`, and Miniflare checks
 - `extraction-reparse` — deterministic extraction, adapter-backed R2 reparse, and Clef AI gating
+- `frontend-dev` — Hono SSR views, design tokens, `public/styles.css` hash syncing, and UI safety/a11y
 - `create-lint-rule` — turning review findings or bad patterns into automated lint/type/arch/invariant rules
 
 ## Repository Hygiene

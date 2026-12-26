@@ -439,7 +439,7 @@ export const SearchPage: FC<SearchPageProps> = ({
       ) : (
         <ul class="job-feed">
           {items.map((job) => (
-            <JobRow job={job} showPreview={isPreview} />
+            <JobRow job={job} showPreview={isPreview} focusState={filters.state} />
           ))}
         </ul>
       )}

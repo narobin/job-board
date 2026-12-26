@@ -115,6 +115,7 @@ GitHub Actions CI ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)) ru
   - `add-or-fix-adapter` — creating or debugging ATS adapters and HTTP/truncation behavior
   - `local-d1-dev` — `cf dev`, local D1 migrations script, `/__dev/*`, and Miniflare checks
   - `extraction-reparse` — deterministic extraction, R2 reparse, and Clef AI gating
+  - `frontend-dev` — Hono SSR views, design tokens, `public/styles.css` hash syncing, and UI safety/a11y
   - `create-lint-rule` — turning review findings into automated lint, type, arch, or invariant rules
 
 ## Troubleshooting
