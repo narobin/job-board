@@ -1,28 +1,21 @@
 import type { FC } from "hono/jsx";
 import type { CompanyDirectoryRow } from "../db/companies.ts";
 import type { JobListItem } from "../db/jobs.ts";
+import { parseJsonStringArray } from "../utils/json.ts";
 import { JobRow } from "./components/job-row.tsx";
 import { Layout } from "./layout.tsx";
 
 interface CompaniesPageProps {
   companies: CompanyDirectoryRow[];
-  q?: string;
-  sector?: string;
+  q?: string | undefined;
+  sector?: string | undefined;
 }
 
-export const CompaniesDirectoryPage: FC<CompaniesPageProps> = ({
-  companies,
-  q,
-  sector,
-}) => {
+export const CompaniesDirectoryPage: FC<CompaniesPageProps> = ({ companies, q, sector }) => {
   const allSectors = new Set<string>();
   for (const c of companies) {
-    try {
-      for (const s of JSON.parse(c.sectors_json || "[]") as string[]) {
-        allSectors.add(s);
-      }
-    } catch {
-      // ignore
+    for (const s of parseJsonStringArray(c.sectors_json)) {
+      allSectors.add(s);
     }
   }
 
@@ -46,7 +39,7 @@ export const CompaniesDirectoryPage: FC<CompaniesPageProps> = ({
         />
         <select name="sector" aria-label="Sector filter">
           <option value="">All sectors</option>
-          {[...allSectors].sort().map((s) => (
+          {[...allSectors].toSorted().map((s) => (
             <option value={s} selected={sector === s}>
               {s}
             </option>
@@ -67,7 +60,7 @@ export const CompaniesDirectoryPage: FC<CompaniesPageProps> = ({
       ) : (
         <ul class="company-list">
           {companies.map((c) => {
-            const ohLocs: string[] = JSON.parse(c.ohio_locations_json || "[]");
+            const ohLocs = parseJsonStringArray(c.ohio_locations_json);
             return (
               <li class="company-row">
                 <div class="company-row-main">
@@ -114,7 +107,7 @@ interface CompanyProfileProps {
 }
 
 export const CompanyProfilePage: FC<CompanyProfileProps> = ({ company, jobs, tab }) => {
-  const ohLocs: string[] = JSON.parse(company.ohio_locations_json || "[]");
+  const ohLocs = parseJsonStringArray(company.ohio_locations_json);
 
   return (
     <Layout title={company.name} activeNav="companies" width="feed">
@@ -179,8 +172,8 @@ export const CompanyProfilePage: FC<CompanyProfileProps> = ({ company, jobs, tab
         <div class="empty-state">
           <h2>No postings in this view</h2>
           <p>
-            Try switching to{" "}
-            <a href={`/companies/${company.slug}?tab=all`}>all US roles</a> or check{" "}
+            Try switching to <a href={`/companies/${company.slug}?tab=all`}>all US roles</a> or
+            check{" "}
             <a href={company.careers_url} target="_blank" rel="noopener noreferrer">
               the employer&apos;s careers page ↗
             </a>

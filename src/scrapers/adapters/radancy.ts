@@ -1,9 +1,5 @@
 import type { CompanyConfig } from "../../config/companies/schema.ts";
-import {
-  decodeHtmlEntities,
-  extractJsonLdJobPostings,
-  htmlToText,
-} from "../../extract/html.ts";
+import { decodeHtmlEntities, extractJsonLdJobPostings, htmlToText } from "../../extract/html.ts";
 import type { PayPeriod, RawJobDetail, RawJobSummary } from "../../types/domain.ts";
 import { HttpError } from "../http.ts";
 import type { JobBoardAdapter, ListJobsResult, ScrapeContext } from "../types.ts";
@@ -41,12 +37,15 @@ export function parseRadancyListHtml(
 
     const sourceUrl = new URL(href, origin).toString();
     const numericSegments = [...new URL(sourceUrl).pathname.matchAll(/\/(\d+)(?=\/|$)/g)];
-    const externalId =
-      numericSegments.at(-1)?.[1] ?? sourceUrl.split("?")[0]!.slice(-90);
+    const baseUrl = sourceUrl.split("?")[0] ?? sourceUrl;
+    const externalId = numericSegments.at(-1)?.[1] ?? baseUrl.slice(-90);
     if (seen.has(externalId)) continue;
 
     const hMatch = inner.match(/<h[1-4][^>]*>([\s\S]*?)<\/h[1-4]>/i);
-    const title = htmlToText(hMatch?.[1] ?? inner).split("\n")[0]?.trim() ?? "";
+    const title =
+      htmlToText(hMatch?.[1] ?? inner)
+        .split("\n")[0]
+        ?.trim() ?? "";
     if (!title || title.length < 3) continue;
 
     const locMatch = inner.match(
@@ -72,9 +71,7 @@ export function parseRadancyListHtml(
   }
 
   const totalPagesMatch = html.match(/data-total-pages=["'](\d+)["']/i);
-  const totalPages = totalPagesMatch?.[1]
-    ? Number.parseInt(totalPagesMatch[1], 10)
-    : null;
+  const totalPages = totalPagesMatch?.[1] ? Number.parseInt(totalPagesMatch[1], 10) : null;
 
   return { jobs, totalPages };
 }
@@ -97,9 +94,10 @@ export const radancyAdapter: JobBoardAdapter = {
       if (totalPages !== null && page > totalPages) break;
 
       const sep = cfg.searchPath.includes("?") ? "&" : "?";
-      const url = page === 1
-        ? `${cfg.origin}${cfg.searchPath}`
-        : `${cfg.origin}${cfg.searchPath}${sep}p=${page}`;
+      const url =
+        page === 1
+          ? `${cfg.origin}${cfg.searchPath}`
+          : `${cfg.origin}${cfg.searchPath}${sep}p=${page}`;
 
       let html: string;
       try {

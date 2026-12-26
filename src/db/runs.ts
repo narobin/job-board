@@ -30,7 +30,7 @@ export async function createScrapeRun(
     )
     .bind(companySlug, trigger, now)
     .run();
-  return Number(res.meta.last_row_id);
+  return res.meta.last_row_id;
 }
 
 export async function finishScrapeRun(
@@ -76,15 +76,10 @@ export async function finishScrapeRun(
     .run();
 }
 
-export async function getRecentScrapeRuns(
-  db: D1Database,
-  limit = 50
-): Promise<ScrapeRunRow[]> {
+export async function getRecentScrapeRuns(db: D1Database, limit = 50): Promise<ScrapeRunRow[]> {
   const res = await db
-    .prepare(
-      `SELECT * FROM scrape_runs ORDER BY started_at DESC, id DESC LIMIT ?`
-    )
+    .prepare(`SELECT * FROM scrape_runs ORDER BY started_at DESC, id DESC LIMIT ?`)
     .bind(limit)
     .all<ScrapeRunRow>();
-  return res.results ?? [];
+  return res.results;
 }

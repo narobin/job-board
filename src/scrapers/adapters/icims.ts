@@ -1,9 +1,5 @@
 import type { CompanyConfig } from "../../config/companies/schema.ts";
-import {
-  decodeHtmlEntities,
-  extractJsonLdJobPostings,
-  htmlToText,
-} from "../../extract/html.ts";
+import { decodeHtmlEntities, extractJsonLdJobPostings, htmlToText } from "../../extract/html.ts";
 import type { RawJobDetail, RawJobSummary } from "../../types/domain.ts";
 import { HttpError } from "../http.ts";
 import type { JobBoardAdapter, ListJobsResult, ScrapeContext } from "../types.ts";
@@ -27,12 +23,15 @@ export function parseIcimsListHtml(
     const inner = m[2] ?? "";
     if (!rawHref) continue;
 
-    const sourceUrl = new URL(decodeHtmlEntities(rawHref), origin).toString().split("?")[0]!;
+    const sourceUrl = new URL(decodeHtmlEntities(rawHref), origin).toString().split("?")[0] ?? "";
+    if (!sourceUrl) continue;
     const idMatch = sourceUrl.match(/\/jobs\/(\d+)\//);
     const externalId = idMatch?.[1] ?? sourceUrl.slice(-80);
     if (seen.has(externalId)) continue;
 
-    const title = htmlToText(inner).replace(/^Job\s+Title\s*/i, "").trim();
+    const title = htmlToText(inner)
+      .replace(/^Job\s+Title\s*/i, "")
+      .trim();
     if (!title) continue;
 
     seen.add(externalId);
@@ -97,11 +96,12 @@ export const icimsAdapter: JobBoardAdapter = {
         newOnPage++;
       }
 
-      if (newOnPage === 0 || !parsed.hasNextPage) break;
+      if (newOnPage === 0) break;
       if (page === cfg.maxPages - 1 && parsed.hasNextPage) {
         truncated = true;
         truncationReason = `Reached maxPages (${cfg.maxPages})`;
       }
+      if (!parsed.hasNextPage) break;
       await ctx.sleep(cfg.pageDelayMs);
     }
 

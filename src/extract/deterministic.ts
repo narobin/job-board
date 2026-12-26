@@ -16,26 +16,74 @@ import type {
 import { htmlToText } from "./html.ts";
 import { normalizeLocations } from "./locations.ts";
 
-export const MAJOR_PATTERNS: Array<{ slug: MajorSlug; label: string; regex: RegExp }> = [
+const MAJOR_PATTERNS: Array<{ slug: MajorSlug; label: string; regex: RegExp }> = [
   {
     slug: "aerospace",
     label: "Aerospace",
     regex:
       /\b(aerospace\s+(?:eng(?:ineer(?:ing)?)?|sci(?:ences?)?|degree|major|studies|program|or\s+(?:mechanical|electrical|civil|industrial|materials)|and\s+(?:mechanical|electrical)|related)|degree\s+in\s+(?:[\w,\s/]+)?aerospace|aeronautical|astronautical|aero\/astro|flight\s+sciences?)\b/i,
   },
-  { slug: "mechanical", label: "Mechanical", regex: /\b(mechanical(?:\s+eng(?:ineer(?:ing)?)?)?|mech\s*e)\b/i },
-  { slug: "electrical", label: "Electrical", regex: /\b(electrical(?:\s+eng(?:ineer(?:ing)?)?)?|ece|avionics|electronics?\s+eng)\b/i },
-  { slug: "computer_science", label: "Computer Science", regex: /\b(computer\s+science|computer\s+eng(?:ineer(?:ing)?)?|cs\/ce)\b/i },
-  { slug: "software", label: "Software", regex: /\b(software\s+eng(?:ineer(?:ing)?)?|embedded\s+software|flight\s+software)\b/i },
-  { slug: "systems", label: "Systems", regex: /\b(systems?\s+eng(?:ineer(?:ing)?)?|model[- ]based\s+systems|mbse)\b/i },
-  { slug: "materials", label: "Materials", regex: /\b(materials?\s+(?:science|eng(?:ineer(?:ing)?)?)|metallurg(?:y|ical)|composites?)\b/i },
-  { slug: "manufacturing", label: "Manufacturing", regex: /\b(manufacturing\s+eng(?:ineer(?:ing)?)?|production\s+eng|weld(?:ing)?\s+eng)\b/i },
-  { slug: "industrial", label: "Industrial", regex: /\b(industrial\s+eng(?:ineer(?:ing)?)?|operations?\s+research|supply\s+chain)\b/i },
-  { slug: "chemical", label: "Chemical", regex: /\b(chemical\s+eng(?:ineer(?:ing)?)?|propellants?)\b/i },
+  {
+    slug: "mechanical",
+    label: "Mechanical",
+    regex: /\b(mechanical(?:\s+eng(?:ineer(?:ing)?)?)?|mech\s*e)\b/i,
+  },
+  {
+    slug: "electrical",
+    label: "Electrical",
+    regex: /\b(electrical(?:\s+eng(?:ineer(?:ing)?)?)?|ece|avionics|electronics?\s+eng)\b/i,
+  },
+  {
+    slug: "computer_science",
+    label: "Computer Science",
+    regex: /\b(computer\s+science|computer\s+eng(?:ineer(?:ing)?)?|cs\/ce)\b/i,
+  },
+  {
+    slug: "software",
+    label: "Software",
+    regex: /\b(software\s+eng(?:ineer(?:ing)?)?|embedded\s+software|flight\s+software)\b/i,
+  },
+  {
+    slug: "systems",
+    label: "Systems",
+    regex: /\b(systems?\s+eng(?:ineer(?:ing)?)?|model[- ]based\s+systems|mbse)\b/i,
+  },
+  {
+    slug: "materials",
+    label: "Materials",
+    regex: /\b(materials?\s+(?:science|eng(?:ineer(?:ing)?)?)|metallurg(?:y|ical)|composites?)\b/i,
+  },
+  {
+    slug: "manufacturing",
+    label: "Manufacturing",
+    regex: /\b(manufacturing\s+eng(?:ineer(?:ing)?)?|production\s+eng|weld(?:ing)?\s+eng)\b/i,
+  },
+  {
+    slug: "industrial",
+    label: "Industrial",
+    regex: /\b(industrial\s+eng(?:ineer(?:ing)?)?|operations?\s+research|supply\s+chain)\b/i,
+  },
+  {
+    slug: "chemical",
+    label: "Chemical",
+    regex: /\b(chemical\s+eng(?:ineer(?:ing)?)?|propellants?)\b/i,
+  },
   { slug: "physics", label: "Physics", regex: /\b(physics|applied\s+physics|optics|photonics)\b/i },
-  { slug: "math", label: "Mathematics", regex: /\b(mathematics|applied\s+math|statistics|data\s+science)\b/i },
-  { slug: "robotics", label: "Robotics", regex: /\b(robotics|mechatronics|autonomous\s+systems?|controls?\s+eng)\b/i },
-  { slug: "civil", label: "Civil / Structural", regex: /\b(civil\s+eng(?:ineer(?:ing)?)?|structural\s+eng(?:ineer(?:ing)?)?)\b/i },
+  {
+    slug: "math",
+    label: "Mathematics",
+    regex: /\b(mathematics|applied\s+math|statistics|data\s+science)\b/i,
+  },
+  {
+    slug: "robotics",
+    label: "Robotics",
+    regex: /\b(robotics|mechatronics|autonomous\s+systems?|controls?\s+eng)\b/i,
+  },
+  {
+    slug: "civil",
+    label: "Civil / Structural",
+    regex: /\b(civil\s+eng(?:ineer(?:ing)?)?|structural\s+eng(?:ineer(?:ing)?)?)\b/i,
+  },
 ];
 
 export const MAJOR_LABELS: Record<MajorSlug, string> = {
@@ -88,18 +136,19 @@ const SKILL_PATTERNS: Array<{ label: string; regex: RegExp }> = [
   { label: "Linux", regex: /\bLinux\b/i },
   { label: "Git", regex: /\bGit\b/ },
   { label: "SQL", regex: /\bSQL\b/i },
-  { label: "CNC / Machining", regex: /\b(CNC|machining|additive\s+manufacturing|3D\s+printing)\b/i },
+  {
+    label: "CNC / Machining",
+    regex: /\b(CNC|machining|additive\s+manufacturing|3D\s+printing)\b/i,
+  },
 ];
 
-export async function sha256Hex(input: string): Promise<string> {
+async function sha256Hex(input: string): Promise<string> {
   const bytes = new TextEncoder().encode(input);
   const digest = await crypto.subtle.digest("SHA-256", bytes);
-  return [...new Uint8Array(digest)]
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-export function extractRoleType(
+function extractRoleType(
   title: string,
   employmentType?: string | null,
   body?: string
@@ -110,16 +159,28 @@ export function extractRoleType(
   if (/\b(co-?op|cooperative\s+education)\b/i.test(titleLower)) {
     return { value: "coop", confidence: 0.95 };
   }
-  if (/\b(intern|internship|summer\s+associate|student\s+trainee|pathways?\s+intern)\b/i.test(titleLower)) {
+  if (
+    /\b(intern|internship|summer\s+associate|student\s+trainee|pathways?\s+intern)\b/i.test(
+      titleLower
+    )
+  ) {
     return { value: "internship", confidence: 0.95 };
   }
   if (/\b(fellow|fellowship|postdoc|post-doctoral)\b/i.test(titleLower)) {
     return { value: "fellowship", confidence: 0.9 };
   }
-  if (/\b(rotational|rotation\s+program|ldp|edp|leadership\s+development\s+program|edison\s+engineering|early\s+career\s+development)\b/i.test(titleLower)) {
+  if (
+    /\b(rotational|rotation\s+program|ldp|edp|leadership\s+development\s+program|edison\s+engineering|early\s+career\s+development)\b/i.test(
+      titleLower
+    )
+  ) {
     return { value: "rotational", confidence: 0.85 };
   }
-  if (/\b(new\s+grad(?:uate)?|university\s+grad(?:uate)?|entry[- ]level|campus\s+hire|college\s+grad|early[- ]career)\b/i.test(titleLower)) {
+  if (
+    /\b(new\s+grad(?:uate)?|university\s+grad(?:uate)?|entry[- ]level|campus\s+hire|college\s+grad|early[- ]career)\b/i.test(
+      titleLower
+    )
+  ) {
     return { value: "new_grad", confidence: 0.85 };
   }
   if (/\b(intern|internship)\b/i.test(empLower)) {
@@ -128,13 +189,19 @@ export function extractRoleType(
   if (/\b(co-?op)\b/i.test(empLower)) {
     return { value: "coop", confidence: 0.85 };
   }
-  if (/\b(contract|temporary|temp)\b/i.test(empLower) || /\b(contractor|fixed[- ]term)\b/i.test(titleLower)) {
+  if (
+    /\b(contract|temporary|temp)\b/i.test(empLower) ||
+    /\b(contractor|fixed[- ]term)\b/i.test(titleLower)
+  ) {
     return { value: "contract", confidence: 0.75 };
   }
   if (/\b(part[- ]?time)\b/i.test(empLower) || /\bpart[- ]?time\b/i.test(titleLower)) {
     return { value: "part_time", confidence: 0.75 };
   }
-  if (body && /\b(this\s+is\s+a\s+(?:paid\s+)?internship|summer\s+20\d{2}\s+intern)\b/i.test(body)) {
+  if (
+    body &&
+    /\b(this\s+is\s+a\s+(?:paid\s+)?internship|summer\s+20\d{2}\s+intern)\b/i.test(body)
+  ) {
     return { value: "internship", confidence: 0.7 };
   }
   if (/\b(full[- ]?time|regular|permanent)\b/i.test(empLower)) {
@@ -143,14 +210,17 @@ export function extractRoleType(
   return { value: "other", confidence: 0.4 };
 }
 
-export function extractTerms(title: string, body: string): ExtractedTerm[] {
+function extractTerms(title: string, body: string): ExtractedTerm[] {
   const combined = `${title}\n${body.slice(0, 3000)}`;
   const found = new Map<string, ExtractedTerm>();
 
   const seasons: TermSeason[] = ["summer", "fall", "spring", "winter"];
   for (const season of seasons) {
     // e.g. "Summer 2027" or "2027 Summer"
-    const yearRegex = new RegExp(`\\b${season}\\s+(20[2-3]\\d)\\b|\\b(20[2-3]\\d)\\s+${season}\\b`, "gi");
+    const yearRegex = new RegExp(
+      `\\b${season}\\s+(20[2-3]\\d)\\b|\\b(20[2-3]\\d)\\s+${season}\\b`,
+      "gi"
+    );
     let matchedWithYear = false;
     for (const m of combined.matchAll(yearRegex)) {
       const year = Number.parseInt(m[1] ?? m[2] ?? "0", 10);
@@ -191,7 +261,7 @@ export function extractTerms(title: string, body: string): ExtractedTerm[] {
   return [...found.values()];
 }
 
-export function extractWorkMode(
+function extractWorkMode(
   title: string,
   locationHints: string[],
   workModeHint: string | undefined,
@@ -205,7 +275,9 @@ export function extractWorkMode(
   if (/\b(remote|telework|virtual)\b/.test(hint)) return { value: "remote", confidence: 0.9 };
 
   const sample = body.slice(0, 4000);
-  if (/\b(hybrid\s+(?:work|schedule|role|environment|position)|hybrid\s+\d\s+days)\b/i.test(sample)) {
+  if (
+    /\b(hybrid\s+(?:work|schedule|role|environment|position)|hybrid\s+\d\s+days)\b/i.test(sample)
+  ) {
     return { value: "hybrid", confidence: 0.7 };
   }
   if (/\b(fully\s+remote|100%\s+remote|work\s+remotely)\b/i.test(sample)) {
@@ -221,7 +293,7 @@ export function extractWorkMode(
   return { value: "unspecified", confidence: 0.3 };
 }
 
-export function extractPay(body: string): {
+function extractPay(body: string): {
   min: number | null;
   max: number | null;
   currency: string | null;
@@ -301,7 +373,7 @@ export function extractPay(body: string): {
   return { min: null, max: null, currency: null, period: "unspecified" };
 }
 
-export function extractExportAndCitizenship(
+function extractExportAndCitizenship(
   body: string,
   title?: string
 ): {
@@ -321,7 +393,11 @@ export function extractExportAndCitizenship(
   }
 
   let clearanceLevel: ClearanceLevel = "unspecified";
-  if (/\b(?:ability|eligible|eligibility)\s+to\s+obtain\s+(?:and\s+maintain\s+)?(?:a\s+)?(?:U\.?S\.?\s+)?(?:DoD\s+)?(?:TS\/SCI|Top\s+Secret|Secret)?\s*(?:security\s+)?clearance/i.test(combined)) {
+  if (
+    /\b(?:ability|eligible|eligibility)\s+to\s+obtain\s+(?:and\s+maintain\s+)?(?:a\s+)?(?:U\.?S\.?\s+)?(?:DoD\s+)?(?:TS\/SCI|Top\s+Secret|Secret)?\s*(?:security\s+)?clearance/i.test(
+      combined
+    )
+  ) {
     clearanceLevel = "eligible";
   } else if (/\bTS\/SCI\b|Top\s+Secret\s*\/\s*Sensitive\s+Compartmented/i.test(combined)) {
     clearanceLevel = "ts_sci";
@@ -342,7 +418,11 @@ export function extractExportAndCitizenship(
     )
   ) {
     usCitizenshipRequired = true;
-  } else if (clearanceLevel === "secret" || clearanceLevel === "top_secret" || clearanceLevel === "ts_sci") {
+  } else if (
+    clearanceLevel === "secret" ||
+    clearanceLevel === "top_secret" ||
+    clearanceLevel === "ts_sci"
+  ) {
     usCitizenshipRequired = true;
   } else if (/\b(visa\s+sponsorship\s+(?:is\s+)?available|will\s+sponsor)\b/i.test(combined)) {
     usCitizenshipRequired = false;
@@ -351,17 +431,25 @@ export function extractExportAndCitizenship(
   return { usCitizenshipRequired, exportControl, clearanceLevel };
 }
 
-export function extractDegrees(title: string, body: string): DegreeLevel[] {
+function extractDegrees(title: string, body: string): DegreeLevel[] {
   const combined = `${title}\n${body}`;
   const degrees = new Set<DegreeLevel>();
 
   if (/\b(associate'?s?\s+degree|A\.S\.|A\.A\.)\b/i.test(combined)) {
     degrees.add("associate");
   }
-  if (/\b(bachelor'?s?|B\.S\.|B\.A\.|BS\/MS|undergraduate|pursuing\s+a\s+BS|four[- ]year\s+degree)\b/i.test(combined)) {
+  if (
+    /\b(bachelor'?s?|B\.S\.|B\.A\.|BS\/MS|undergraduate|pursuing\s+a\s+BS|four[- ]year\s+degree)\b/i.test(
+      combined
+    )
+  ) {
     degrees.add("bachelors");
   }
-  if (/\b(master'?s?|M\.S\.|M\.Eng\.?|BS\/MS|MS\/PhD|graduate\s+degree|graduate\s+student)\b/i.test(combined)) {
+  if (
+    /\b(master'?s?|M\.S\.|M\.Eng\.?|BS\/MS|MS\/PhD|graduate\s+degree|graduate\s+student)\b/i.test(
+      combined
+    )
+  ) {
     degrees.add("masters");
   }
   if (/\b(Ph\.?D\.?|doctorate|doctoral|MS\/PhD)\b/i.test(combined)) {
@@ -371,11 +459,7 @@ export function extractDegrees(title: string, body: string): DegreeLevel[] {
   return [...degrees];
 }
 
-export function extractMajors(
-  title: string,
-  body: string,
-  qualificationsText?: string
-): MajorSlug[] {
+function extractMajors(title: string, body: string, qualificationsText?: string): MajorSlug[] {
   const quals = qualificationsText?.trim() ?? "";
   const primary = quals.length >= 40 ? `${title}\n${quals}` : `${title}\n${body}`;
   const found: MajorSlug[] = [];
@@ -404,7 +488,7 @@ export function extractMajors(
 
 const STUDENT_ROLE_TYPES = new Set<RoleType>(["internship", "coop", "fellowship"]);
 
-export function extractGradAndClassYears(
+function extractGradAndClassYears(
   body: string,
   roleType?: RoleType
 ): {
@@ -423,16 +507,32 @@ export function extractGradAndClassYears(
   } else {
     // On non-student or unknown roles, require explicit academic/student phrasing
     // so "Senior Engineer" or "mentor junior engineers" never false-positive.
-    if (/\b(?:rising|college|undergrad(?:uate)?|current(?:ly\s+a)?)\s+freshm[ae]n|\bfreshm[ae]n\s+(?:standing|year|student|or\s+sophomore)\b/i.test(body)) {
+    if (
+      /\b(?:rising|college|undergrad(?:uate)?|current(?:ly\s+a)?)\s+freshm[ae]n|\bfreshm[ae]n\s+(?:standing|year|student|or\s+sophomore)\b/i.test(
+        body
+      )
+    ) {
       classYears.add("freshman");
     }
-    if (/\b(?:rising|college|undergrad(?:uate)?|current(?:ly\s+a)?)\s+sophomore|\bsophomore\s+(?:standing|year|student|or\s+junior|,\s*junior)\b/i.test(body)) {
+    if (
+      /\b(?:rising|college|undergrad(?:uate)?|current(?:ly\s+a)?)\s+sophomore|\bsophomore\s+(?:standing|year|student|or\s+junior|,\s*junior)\b/i.test(
+        body
+      )
+    ) {
       classYears.add("sophomore");
     }
-    if (/\b(?:rising|college|undergrad(?:uate)?|current(?:ly\s+a)?)\s+junior|\bjunior\s+(?:standing|year|student|or\s+senior)\b/i.test(body)) {
+    if (
+      /\b(?:rising|college|undergrad(?:uate)?|current(?:ly\s+a)?)\s+junior|\bjunior\s+(?:standing|year|student|or\s+senior)\b/i.test(
+        body
+      )
+    ) {
       classYears.add("junior");
     }
-    if (/\b(?:rising|college|undergrad(?:uate)?|current(?:ly\s+a)?)\s+senior|\bsenior\s+(?:standing|year|student)\b/i.test(body)) {
+    if (
+      /\b(?:rising|college|undergrad(?:uate)?|current(?:ly\s+a)?)\s+senior|\bsenior\s+(?:standing|year|student)\b/i.test(
+        body
+      )
+    ) {
       classYears.add("senior");
     }
   }
@@ -461,7 +561,7 @@ export function extractGradAndClassYears(
   };
 }
 
-export function extractSkills(body: string): string[] {
+function extractSkills(body: string): string[] {
   const found: string[] = [];
   for (const skill of SKILL_PATTERNS) {
     if (skill.regex.test(body)) {
@@ -471,7 +571,7 @@ export function extractSkills(body: string): string[] {
   return found;
 }
 
-export function extractQualificationsSection(descriptionText: string): string {
+function extractQualificationsSection(descriptionText: string): string {
   const match = descriptionText.match(
     /(?:(?:basic|minimum|required)\s+(?:qualifications|requirements|skills)|qualifications\s+you\s+must\s+have|you\s+must\s+have|what\s+you(?:'ll|\s+will)\s+need)[:\s]*\n([\s\S]{40,2500}?)(?:\n(?:preferred|desired|bonus|additional|qualifications\s+we\s+(?:prefer|value)|we\s+value|essential\s+functions|important\s+notice|about\s+us|benefits|compensation|pay\s+range|salary|what\s+we\s+offer|equal\s+opportunity|eeo)|$)/i
   );
@@ -504,13 +604,11 @@ function truncateAtWord(text: string, maxLen: number): string {
   return `${(lastSpace > maxLen * 0.6 ? cut.slice(0, lastSpace) : cut).replace(/[,:;]\s*$/, "").trim()}…`;
 }
 
-export function buildSummarySnippet(descriptionText: string, maxLen = 240): string {
+function buildSummarySnippet(descriptionText: string, maxLen = 240): string {
   if (!descriptionText) return "";
 
   // Strip trailing Phenom "Skills: ..." appendix when real prose precedes it.
-  const withoutTrailingSkills = descriptionText
-    .replace(/\n{1,2}Skills:\s[^\n]+$/i, "")
-    .trim();
+  const withoutTrailingSkills = descriptionText.replace(/\n{1,2}Skills:\s[^\n]+$/i, "").trim();
   const baseText = withoutTrailingSkills.length >= 40 ? withoutTrailingSkills : descriptionText;
 
   // Prefer the first substantive paragraph right after an explicit role heading
@@ -528,7 +626,7 @@ export function buildSummarySnippet(descriptionText: string, maxLen = 240): stri
   }
 
   // Strip leading generic labels like "Job Description Summary. Job Description."
-  let stripped = baseText
+  const stripped = baseText
     .replace(/^(?:\s*(?:job|role|position)\s+description(?:\s+summary)?\.?\s*)+/i, "")
     .replace(/^\s*about\s+[a-z0-9 &.,'-]{2,40}\s*\n+/i, "")
     .trim();
@@ -539,18 +637,18 @@ export function buildSummarySnippet(descriptionText: string, maxLen = 240): stri
     .map((p) => p.replace(/^about\s+[a-z0-9 &.,'-]{2,40}\s+/i, "").trim())
     .filter((p) => p.length > 0);
 
-  const nonBoilerplate = paragraphs.find(
-    (p) => p.length >= 45 && !SNIPPET_BOILERPLATE_RE.test(p)
-  );
+  const nonBoilerplate = paragraphs.find((p) => p.length >= 45 && !SNIPPET_BOILERPLATE_RE.test(p));
   if (nonBoilerplate) {
     return truncateAtWord(nonBoilerplate, maxLen);
   }
 
   // Skip an enthusiastic single-sentence opener when substantive text follows it.
-  const openerSkipped = stripped.replace(
-    /^(?:come\s+start\s+your\s+career[^.!?]*[.!?]\s*|through\s+hands-on\s+learning[^.!?]*[.!?]\s*|are\s+you\s+(?:ready|passionate)[^.!?]*[.!?]\s*)/i,
-    ""
-  ).trim();
+  const openerSkipped = stripped
+    .replace(
+      /^(?:come\s+start\s+your\s+career[^.!?]*[.!?]\s*|through\s+hands-on\s+learning[^.!?]*[.!?]\s*|are\s+you\s+(?:ready|passionate)[^.!?]*[.!?]\s*)/i,
+      ""
+    )
+    .trim();
   if (openerSkipped.length >= 45) {
     return truncateAtWord(openerSkipped, maxLen);
   }
@@ -562,7 +660,10 @@ export function buildSummarySnippet(descriptionText: string, maxLen = 240): stri
  * Normalizes Workday-style relative dates ("Posted Today", "Posted 5 Days Ago")
  * or passes through ISO dates.
  */
-export function normalizePostedDate(raw: string | undefined | null, now = new Date()): string | null {
+export function normalizePostedDate(
+  raw: string | undefined | null,
+  now = new Date()
+): string | null {
   if (!raw) return null;
   const trimmed = raw.trim();
   if (!trimmed) return null;
@@ -614,12 +715,13 @@ export async function extractJobDeterministically(detail: RawJobDetail): Promise
   const payMin = detail.payMin ?? payExtracted.min;
   const payMax = detail.payMax ?? payExtracted.max;
   const payCurrency = detail.payCurrency ?? payExtracted.currency;
-  const payPeriod = detail.payPeriod && detail.payPeriod !== "unspecified"
-    ? detail.payPeriod
-    : payExtracted.period;
+  const payPeriod =
+    detail.payPeriod && detail.payPeriod !== "unspecified" ? detail.payPeriod : payExtracted.period;
 
-  const { usCitizenshipRequired, exportControl, clearanceLevel } =
-    extractExportAndCitizenship(fullText, detail.title);
+  const { usCitizenshipRequired, exportControl, clearanceLevel } = extractExportAndCitizenship(
+    fullText,
+    detail.title
+  );
   const degreeLevels = extractDegrees(detail.title, fullText);
   const majors = extractMajors(detail.title, descriptionText, qualificationsText);
   const terms = extractTerms(detail.title, fullText);
@@ -634,7 +736,7 @@ export async function extractJobDeterministically(detail: RawJobDetail): Promise
 
   const hashInput = JSON.stringify({
     title: detail.title,
-    locations: locations.map((l) => l.canonicalKey).sort(),
+    locations: locations.map((l) => l.canonicalKey).toSorted(),
     descriptionText: descriptionText.slice(0, 12_000),
     qualificationsText: qualificationsText.slice(0, 4_000),
     payMin,
@@ -643,8 +745,14 @@ export async function extractJobDeterministically(detail: RawJobDetail): Promise
   const contentHash = await sha256Hex(hashInput);
 
   const provenance: Record<string, ExtractionProvenance> = {
-    roleType: { source: detail.employmentType ? "ats" : "regex", confidence: roleResult.confidence },
-    workMode: { source: detail.workModeHint ? "ats" : "regex", confidence: workModeResult.confidence },
+    roleType: {
+      source: detail.employmentType ? "ats" : "regex",
+      confidence: roleResult.confidence,
+    },
+    workMode: {
+      source: detail.workModeHint ? "ats" : "regex",
+      confidence: workModeResult.confidence,
+    },
     pay: {
       source: detail.payMin != null || detail.payMax != null ? "ats" : "regex",
       confidence: payMin != null || payMax != null ? 0.9 : 0,

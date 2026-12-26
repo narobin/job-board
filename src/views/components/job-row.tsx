@@ -10,6 +10,7 @@ import {
   sanitizeFtsSnippet,
   WORK_MODE_LABELS,
 } from "../../utils/format.ts";
+import { parseJsonStringArray } from "../../utils/json.ts";
 
 interface JobRowProps {
   job: JobListItem;
@@ -22,24 +23,20 @@ export const JobRow: FC<JobRowProps> = ({ job, hideCompany = false, showPreview 
   const ageStr = formatShortAge(job.posted_at ?? job.last_seen_at);
   const roleLabel = (ROLE_LABELS[job.role_type] ?? job.role_type).toLowerCase();
 
-  const skills: string[] = (() => {
-    try {
-      return JSON.parse(job.skills_json || "[]");
-    } catch {
-      return [];
-    }
-  })();
+  const skills = parseJsonStringArray(job.skills_json);
 
-  const hasClearance =
-    job.clearance_level !== "unspecified" && job.clearance_level !== "none";
-  const hasExport =
-    job.export_control !== "unspecified" && job.export_control !== "none";
+  const hasClearance = job.clearance_level !== "unspecified" && job.clearance_level !== "none";
+  const hasExport = job.export_control !== "unspecified" && job.export_control !== "none";
 
   return (
     <li class={`job-row ${job.status === "archived" ? "is-archived" : ""}`}>
       <div class="job-row-head">
         <div class="job-row-title-wrap">
-          {job.has_ohio === 1 && <span class="oh-tag" title="Ohio location">OH</span>}
+          {job.has_ohio === 1 && (
+            <span class="oh-tag" title="Ohio location">
+              OH
+            </span>
+          )}
           <a href={`/jobs/${job.id}`} class="job-row-title">
             {job.title}
           </a>
@@ -109,16 +106,17 @@ export const JobRow: FC<JobRowProps> = ({ job, hideCompany = false, showPreview 
             <p class="job-row-snippet">
               {raw(
                 sanitizeFtsSnippet(
-                  job.highlighted_snippet.replace(/^(?:…\s*)?(?:job|role|position)\s+description(?:\s+summary)?\.?\s*/i, "")
+                  job.highlighted_snippet.replace(
+                    /^(?:…\s*)?(?:job|role|position)\s+description(?:\s+summary)?\.?\s*/i,
+                    ""
+                  )
                 )
               )}
             </p>
           ) : (
             job.summary_snippet && <p class="job-row-snippet">{job.summary_snippet}</p>
           )}
-          {skills.length > 0 && (
-            <div class="job-row-skills">{skills.slice(0, 5).join(" · ")}</div>
-          )}
+          {skills.length > 0 && <div class="job-row-skills">{skills.slice(0, 5).join(" · ")}</div>}
         </>
       )}
     </li>

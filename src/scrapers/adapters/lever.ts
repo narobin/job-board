@@ -56,7 +56,7 @@ export const leverAdapter: JobBoardAdapter = {
     });
   },
 
-  async fetchJobDetail(
+  fetchJobDetail(
     _ctx: ScrapeContext,
     _company: CompanyConfig,
     summary: RawJobSummary
@@ -65,10 +65,12 @@ export const leverAdapter: JobBoardAdapter = {
     const listsHtml = (raw.lists ?? [])
       .map((l) => `<h3>${l.text ?? ""}</h3>${l.content ?? ""}`)
       .join("\n");
-    return {
+    return Promise.resolve({
       ...summary,
-      descriptionHtml: [raw.description ?? "", listsHtml, raw.additional ?? ""].filter(Boolean).join("\n"),
+      descriptionHtml: [raw.description ?? "", listsHtml, raw.additional ?? ""]
+        .filter(Boolean)
+        .join("\n"),
       descriptionText: raw.descriptionPlain,
-    };
+    });
   },
 };

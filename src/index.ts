@@ -15,8 +15,7 @@ const app = new Hono<{ Bindings: AppEnv }>();
 app.get("/styles.css", (c) => {
   return c.body(STYLES_CSS, 200, {
     "Content-Type": "text/css; charset=utf-8",
-    "Cache-Control":
-      c.env.ENVIRONMENT === "development" ? "no-cache" : "public, max-age=3600",
+    "Cache-Control": c.env.ENVIRONMENT === "development" ? "no-cache" : "public, max-age=3600",
   });
 });
 
@@ -44,11 +43,7 @@ app.onError((err, c) => {
 export default {
   fetch: app.fetch,
 
-  async scheduled(
-    controller: ScheduledController,
-    env: AppEnv,
-    ctx: ExecutionContext
-  ): Promise<void> {
+  scheduled(controller: ScheduledController, env: AppEnv, ctx: ExecutionContext): void {
     console.log(
       JSON.stringify({
         ts: new Date().toISOString(),
@@ -67,6 +62,7 @@ export default {
             ...res,
           })
         );
+        return res;
       })
     );
   },
@@ -94,10 +90,8 @@ export default {
           }
           await scrapeCompany(env, company, body.trigger);
           message.ack();
-        } else if (body.kind === "enrich_job") {
-          await handleEnrichQueueMessage(env, body);
-          message.ack();
         } else {
+          await handleEnrichQueueMessage(env, body);
           message.ack();
         }
       } catch (err) {

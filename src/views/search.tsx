@@ -37,7 +37,7 @@ export const SearchPage: FC<SearchPageProps> = ({
   const ohCount = facets.states.find((s) => s.state === "OH")?.count ?? 0;
   const activeRoleValue = filters.allRoles
     ? "all"
-    : filters.roleTypes?.join(",") ?? APP_CONFIG.ingest.defaultUiRoleFilter.join(",");
+    : (filters.roleTypes?.join(",") ?? APP_CONFIG.ingest.defaultUiRoleFilter.join(","));
 
   const viewParam = url.searchParams.get("view");
   const isPreview = viewParam === "preview" || (viewParam !== "compact" && Boolean(filters.q));
@@ -59,24 +59,24 @@ export const SearchPage: FC<SearchPageProps> = ({
 
   const hasAnyFilter = Boolean(
     filters.q ||
-      filters.hasPay ||
-      drawerActiveCount > 0 ||
-      filters.allRoles ||
-      (filters.roleTypes &&
-        filters.roleTypes.join(",") !== APP_CONFIG.ingest.defaultUiRoleFilter.join(","))
+    filters.hasPay ||
+    drawerActiveCount > 0 ||
+    filters.allRoles ||
+    (filters.roleTypes &&
+      filters.roleTypes.join(",") !== APP_CONFIG.ingest.defaultUiRoleFilter.join(","))
   );
 
   const shouldOpenDrawer = Boolean(
     filters.metro ||
-      filters.degree ||
-      filters.major ||
-      filters.postedDays ||
-      filters.company ||
-      filters.workMode ||
-      filters.clearance ||
-      filters.citizenship ||
-      filters.exportControl ||
-      filters.includeArchived
+    filters.degree ||
+    filters.major ||
+    filters.postedDays ||
+    filters.company ||
+    filters.workMode ||
+    filters.clearance ||
+    filters.citizenship ||
+    filters.exportControl ||
+    filters.includeArchived
   );
 
   return (
@@ -118,7 +118,9 @@ export const SearchPage: FC<SearchPageProps> = ({
               <span class="toggle-count">{ohCount}</span>
             </a>
 
-            <span class="toggle-sep" aria-hidden="true">·</span>
+            <span class="toggle-sep" aria-hidden="true">
+              ·
+            </span>
 
             <a
               href={buildFilterUrl(url, {
@@ -139,7 +141,9 @@ export const SearchPage: FC<SearchPageProps> = ({
               All roles
             </a>
 
-            <span class="toggle-sep" aria-hidden="true">·</span>
+            <span class="toggle-sep" aria-hidden="true">
+              ·
+            </span>
 
             <a
               href={buildFilterUrl(url, {
@@ -170,8 +174,7 @@ export const SearchPage: FC<SearchPageProps> = ({
 
           <div class="strip-right">
             <span>
-              <strong>{total.toLocaleString("en-US")}</strong>{" "}
-              {total === 1 ? "result" : "results"}
+              <strong>{total.toLocaleString("en-US")}</strong> {total === 1 ? "result" : "results"}
             </span>
             <span class="view-switch" aria-label="List density">
               <a
@@ -180,7 +183,9 @@ export const SearchPage: FC<SearchPageProps> = ({
               >
                 compact
               </a>
-              <span class="toggle-sep" aria-hidden="true">/</span>
+              <span class="toggle-sep" aria-hidden="true">
+                /
+              </span>
               <a
                 href={buildFilterUrl(url, { view: "preview" })}
                 class={isPreview ? "is-active" : ""}
@@ -194,7 +199,9 @@ export const SearchPage: FC<SearchPageProps> = ({
         <details class="filters-drawer" open={shouldOpenDrawer}>
           <summary>
             <span class="summary-left">
-              <span class="summary-chevron" aria-hidden="true">▸</span>
+              <span class="summary-chevron" aria-hidden="true">
+                ▸
+              </span>
               <span>Filters</span>
               {drawerActiveCount > 0 && (
                 <span class="summary-active">{drawerActiveCount} active</span>
@@ -292,10 +299,18 @@ export const SearchPage: FC<SearchPageProps> = ({
                 <span>Posting age</span>
                 <select name="days">
                   <option value="">Any time</option>
-                  <option value="1" selected={filters.postedDays === 1}>Last 24h</option>
-                  <option value="7" selected={filters.postedDays === 7}>Last 7 days</option>
-                  <option value="14" selected={filters.postedDays === 14}>Last 14 days</option>
-                  <option value="30" selected={filters.postedDays === 30}>Last 30 days</option>
+                  <option value="1" selected={filters.postedDays === 1}>
+                    Last 24h
+                  </option>
+                  <option value="7" selected={filters.postedDays === 7}>
+                    Last 7 days
+                  </option>
+                  <option value="14" selected={filters.postedDays === 14}>
+                    Last 14 days
+                  </option>
+                  <option value="30" selected={filters.postedDays === 30}>
+                    Last 30 days
+                  </option>
                 </select>
               </label>
 
@@ -428,8 +443,8 @@ export const SearchPage: FC<SearchPageProps> = ({
           <h2>No matching postings</h2>
           <p>
             Try loosening your filters, switching to{" "}
-            <a href={buildFilterUrl(url, { role: "all", page: 1 })}>all US roles</a>, or
-            checking <a href="/status">scrape status</a>.
+            <a href={buildFilterUrl(url, { role: "all", page: 1 })}>all US roles</a>, or checking{" "}
+            <a href="/status">scrape status</a>.
           </p>
         </div>
       ) : (
@@ -442,11 +457,7 @@ export const SearchPage: FC<SearchPageProps> = ({
 
       {totalPages > 1 && (
         <nav class="pagination" aria-label="Pagination">
-          {page > 1 ? (
-            <a href={buildFilterUrl(url, { page: page - 1 })}>← previous</a>
-          ) : (
-            <span />
-          )}
+          {page > 1 ? <a href={buildFilterUrl(url, { page: page - 1 })}>← previous</a> : <span />}
           <span>
             page {page} of {totalPages}
           </span>

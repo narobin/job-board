@@ -8,9 +8,15 @@ const MAX_RETRY_AFTER_MS = 15_000;
 export class HttpError extends Error {
   status: number;
   url: string;
-  retryAfterMs?: number;
+  retryAfterMs?: number | undefined;
 
-  constructor(status: number, statusText: string, url: string, bodyPreview: string, retryAfterMs?: number) {
+  constructor(
+    status: number,
+    statusText: string,
+    url: string,
+    bodyPreview: string,
+    retryAfterMs?: number
+  ) {
     super(`HTTP ${status} ${statusText} for ${url}: ${bodyPreview.slice(0, 200)}`);
     this.name = "HttpError";
     this.status = status;
@@ -19,7 +25,7 @@ export class HttpError extends Error {
   }
 }
 
-export function sleep(ms: number): Promise<void> {
+function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
@@ -38,29 +44,30 @@ function parseRetryAfterMs(header: string | null): number | undefined {
 
 function computeBackoffMs(attempt: number, status?: number, retryAfterMs?: number): number {
   if (retryAfterMs !== undefined) return retryAfterMs;
-  const base = status === 429
-    ? Math.max(2000, APP_CONFIG.http.retryBaseDelayMs * 4)
-    : APP_CONFIG.http.retryBaseDelayMs;
+  const base =
+    status === 429
+      ? Math.max(2000, APP_CONFIG.http.retryBaseDelayMs * 4)
+      : APP_CONFIG.http.retryBaseDelayMs;
   const exp = Math.min(MAX_RETRY_AFTER_MS, base * 2 ** attempt);
   const jitter = Math.floor(Math.random() * 400);
   return Math.min(MAX_RETRY_AFTER_MS, exp + jitter);
 }
 
 async function readBoundedText(response: Response, maxBytes: number): Promise<string> {
-  const reader = response.body?.getReader();
+  const reader = response.body?.getReader() as ReadableStreamDefaultReader<Uint8Array> | undefined;
   if (!reader) return "";
   const chunks: Uint8Array[] = [];
   let total = 0;
   try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      total += value.byteLength;
+    for (let readResult = await reader.read(); !readResult.done; readResult = await reader.read()) {
+      const chunk = readResult.value;
+      if (!(chunk instanceof Uint8Array)) continue;
+      total += chunk.byteLength;
       if (total > maxBytes) {
         await reader.cancel();
         throw new Error(`Response exceeded max size of ${maxBytes} bytes`);
       }
-      chunks.push(value);
+      chunks.push(chunk);
     }
   } finally {
     reader.releaseLock();
@@ -165,20 +172,20 @@ export async function mapWithConcurrency<T, R>(
   concurrency: number,
   fn: (item: T, index: number) => Promise<R>
 ): Promise<R[]> {
-  const results = new Array<R>(items.length);
+  const results: R[] = [];
   let nextIndex = 0;
 
   async function worker() {
-    while (true) {
+    while (nextIndex < items.length) {
       const i = nextIndex++;
-      if (i >= items.length) return;
-      results[i] = await fn(items[i]!, i);
+      const item = items[i];
+      if (item === undefined) return;
+      results[i] = await fn(item, i);
     }
   }
 
-  const workers = Array.from(
-    { length: Math.min(Math.max(1, concurrency), items.length) },
-    () => worker()
+  const workers = Array.from({ length: Math.min(Math.max(1, concurrency), items.length) }, () =>
+    worker()
   );
   await Promise.all(workers);
   return results;

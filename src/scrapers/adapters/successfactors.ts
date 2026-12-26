@@ -1,9 +1,5 @@
 import type { CompanyConfig } from "../../config/companies/schema.ts";
-import {
-  decodeHtmlEntities,
-  extractJsonLdJobPostings,
-  htmlToText,
-} from "../../extract/html.ts";
+import { decodeHtmlEntities, extractJsonLdJobPostings, htmlToText } from "../../extract/html.ts";
 import type { RawJobDetail, RawJobSummary } from "../../types/domain.ts";
 import { HttpError } from "../http.ts";
 import type { JobBoardAdapter, ListJobsResult, ScrapeContext } from "../types.ts";
@@ -22,11 +18,10 @@ export function parseSuccessFactorsListHtml(
   const rowRegex = /<tr[^>]*class=["'][^"']*\bdata-row\b[^"']*["'][^>]*>([\s\S]*?)<\/tr>/gi;
   for (const rowMatch of html.matchAll(rowRegex)) {
     const rowHtml = rowMatch[1] ?? "";
-    const linkMatch = rowHtml.match(
-      /<a[^>]*class=["'][^"']*jobTitle-link[^"']*["'][^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/i
-    ) ?? rowHtml.match(
-      /<a[^>]*href=["']([^"']*\/job\/[^"']+)["'][^>]*>([\s\S]*?)<\/a>/i
-    );
+    const linkMatch =
+      rowHtml.match(
+        /<a[^>]*class=["'][^"']*jobTitle-link[^"']*["'][^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/i
+      ) ?? rowHtml.match(/<a[^>]*href=["']([^"']*\/job\/[^"']+)["'][^>]*>([\s\S]*?)<\/a>/i);
     if (!linkMatch?.[1] || !linkMatch[2]) continue;
 
     const href = decodeHtmlEntities(linkMatch[1].trim());
@@ -60,9 +55,9 @@ export function parseSuccessFactorsListHtml(
     });
   }
 
-  const nextStartRows = [...html.matchAll(/startrow=(\d+)/gi)].map((m) =>
-    Number.parseInt(m[1]!, 10)
-  );
+  const nextStartRows = [...html.matchAll(/startrow=(\d+)/gi)]
+    .map((m) => (m[1] ? Number.parseInt(m[1], 10) : Number.NaN))
+    .filter((n) => Number.isFinite(n));
   return { jobs, nextStartRows };
 }
 

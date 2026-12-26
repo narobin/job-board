@@ -1,7 +1,6 @@
 import type { FC } from "hono/jsx";
 import type { JobDetailRecord } from "../db/jobs.ts";
 import { MAJOR_LABELS } from "../extract/deterministic.ts";
-import type { MajorSlug } from "../types/domain.ts";
 import {
   CLEARANCE_LABELS,
   DEGREE_LABELS,
@@ -14,7 +13,10 @@ import {
   truncatePostingText,
   WORK_MODE_LABELS,
 } from "../utils/format.ts";
+import { parseJsonStringArray } from "../utils/json.ts";
 import { Layout } from "./layout.tsx";
+
+const MAJOR_LABEL_MAP: Record<string, string> = MAJOR_LABELS;
 
 interface JobDetailProps {
   job: JobDetailRecord;
@@ -22,20 +24,8 @@ interface JobDetailProps {
 
 export const JobDetailPage: FC<JobDetailProps> = ({ job }) => {
   const payStr = formatPay(job.pay_min, job.pay_max, job.pay_currency, job.pay_period);
-  const skills: string[] = (() => {
-    try {
-      return JSON.parse(job.skills_json || "[]");
-    } catch {
-      return [];
-    }
-  })();
-  const classYears: string[] = (() => {
-    try {
-      return JSON.parse(job.class_years_json || "[]");
-    } catch {
-      return [];
-    }
-  })();
+  const skills = parseJsonStringArray(job.skills_json);
+  const classYears = parseJsonStringArray(job.class_years_json);
 
   const termsStr =
     job.terms.length > 0
@@ -43,15 +33,13 @@ export const JobDetailPage: FC<JobDetailProps> = ({ job }) => {
           .map((t) =>
             t.year > 0
               ? `${TERM_LABELS[t.term] ?? t.term} ${t.year}`
-              : TERM_LABELS[t.term] ?? t.term
+              : (TERM_LABELS[t.term] ?? t.term)
           )
           .join(", ")
       : null;
 
   const degreesStr =
-    job.degrees.length > 0
-      ? job.degrees.map((d) => DEGREE_LABELS[d] ?? d).join(", ")
-      : null;
+    job.degrees.length > 0 ? job.degrees.map((d) => DEGREE_LABELS[d] ?? d).join(", ") : null;
 
   const gradStr =
     job.grad_year_min || job.grad_year_max
@@ -69,16 +57,16 @@ export const JobDetailPage: FC<JobDetailProps> = ({ job }) => {
 
   const exportStr =
     job.export_control !== "unspecified"
-      ? EXPORT_CONTROL_LABELS[job.export_control] ?? job.export_control
+      ? (EXPORT_CONTROL_LABELS[job.export_control] ?? job.export_control)
       : null;
 
   const clearanceStr =
     job.clearance_level !== "unspecified"
-      ? CLEARANCE_LABELS[job.clearance_level] ?? job.clearance_level
+      ? (CLEARANCE_LABELS[job.clearance_level] ?? job.clearance_level)
       : null;
 
   const showQuals =
-    Boolean(job.qualifications_text?.trim()) &&
+    Boolean(job.qualifications_text.trim()) &&
     !isQualificationsDuplicate(job.qualifications_text, job.description_text);
 
   const body = job.description_text ? truncatePostingText(job.description_text, 12_000) : null;
@@ -93,8 +81,8 @@ export const JobDetailPage: FC<JobDetailProps> = ({ job }) => {
 
       {job.status === "archived" && (
         <div class="notice-bar">
-          Archived {job.archived_at?.slice(0, 10) ?? "recently"} after leaving the
-          employer&apos;s public job board. Kept here for reference.
+          Archived {job.archived_at?.slice(0, 10) ?? "recently"} after leaving the employer&apos;s
+          public job board. Kept here for reference.
         </div>
       )}
 
@@ -208,9 +196,7 @@ export const JobDetailPage: FC<JobDetailProps> = ({ job }) => {
             <h2>Majors &amp; Disciplines</h2>
             <div class="inline-links">
               {job.majors.map((m) => (
-                <a href={`/?major=${encodeURIComponent(m)}&role=all`}>
-                  {MAJOR_LABELS[m as MajorSlug] ?? m}
-                </a>
+                <a href={`/?major=${encodeURIComponent(m)}&role=all`}>{MAJOR_LABEL_MAP[m] ?? m}</a>
               ))}
             </div>
           </section>
@@ -219,7 +205,7 @@ export const JobDetailPage: FC<JobDetailProps> = ({ job }) => {
         {skills.length > 0 && (
           <section class="article-section">
             <h2>Skills &amp; Keywords</h2>
-            <div class="inline-links mono" style="font-size: 0.82rem;">
+            <div class="inline-links inline-links-mono mono">
               {skills.map((skill) => (
                 <a href={`/?q=${encodeURIComponent(skill)}&role=all`}>{skill}</a>
               ))}

@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  extractJobDeterministically,
-  normalizePostedDate,
-} from "../src/extract/deterministic.ts";
+import { extractJobDeterministically, normalizePostedDate } from "../src/extract/deterministic.ts";
 import { extractJsonLdJobPostings, htmlToText } from "../src/extract/html.ts";
 import { normalizeLocation, normalizeLocations } from "../src/extract/locations.ts";
 import { pickNewestDate } from "../src/scrapers/adapters/phenom.ts";
@@ -68,7 +65,8 @@ describe("location normalization", () => {
 
 describe("HTML & JSON-LD parsing", () => {
   it("decodes double-escaped Greenhouse HTML to clean text", () => {
-    const raw = "&lt;p&gt;Build &lt;strong&gt;jet engines&lt;/strong&gt;.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;CAD&lt;/li&gt;&lt;li&gt;CFD&lt;/li&gt;&lt;/ul&gt;";
+    const raw =
+      "&lt;p&gt;Build &lt;strong&gt;jet engines&lt;/strong&gt;.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;CAD&lt;/li&gt;&lt;li&gt;CFD&lt;/li&gt;&lt;/ul&gt;";
     const text = htmlToText(raw);
     expect(text).toContain("Build jet engines.");
     expect(text).toContain("- CAD");
@@ -144,7 +142,8 @@ describe("deterministic job extraction", () => {
       title: "2027 Electrical Engineer Intern",
       sourceUrl: "https://boards.greenhouse.io/andurilindustries/jobs/1",
       locationHints: ["Ashville, OH"],
-      descriptionText: "Compensation range: $30 — $45 USD\nThe salary range for this role is an estimate.",
+      descriptionText:
+        "Compensation range: $30 — $45 USD\nThe salary range for this role is an estimate.",
       raw: {},
     });
     expect(anduril.payMin).toBe(30);
@@ -157,7 +156,8 @@ describe("deterministic job extraction", () => {
       title: "Program Manager II",
       sourceUrl: "https://eaton.eightfold.ai/careers/job/1",
       locationHints: ["Beachwood, OH, US"],
-      descriptionText: "The expected annual salary range for this role is $130000 - $190000 a year.",
+      descriptionText:
+        "The expected annual salary range for this role is $130000 - $190000 a year.",
       raw: {},
     });
     expect(eaton.payMin).toBe(130000);
@@ -234,12 +234,12 @@ describe("deterministic job extraction", () => {
   });
 
   it("picks the newer valid date for Phenom postings with legacy postedDate", () => {
-    expect(
-      pickNewestDate("2018-04-22T17:57:54.000+0000", "2026-05-13T14:36:07.243+0000")
-    ).toBe("2026-05-13T14:36:07.243+0000");
-    expect(
-      pickNewestDate("2026-12-10T00:00:00.000Z", "2026-05-13T00:00:00.000Z")
-    ).toBe("2026-12-10T00:00:00.000Z");
+    expect(pickNewestDate("2018-04-22T17:57:54.000+0000", "2026-05-13T14:36:07.243+0000")).toBe(
+      "2026-05-13T14:36:07.243+0000"
+    );
+    expect(pickNewestDate("2026-12-10T00:00:00.000Z", "2026-05-13T00:00:00.000Z")).toBe(
+      "2026-12-10T00:00:00.000Z"
+    );
   });
 
   it("detects in-person work mode in body without triggering on in-person interviews", async () => {

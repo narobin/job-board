@@ -39,7 +39,7 @@ export const eightfoldAdapter: JobBoardAdapter = {
       throw new Error(`Invalid adapter config for ${company.slug}`);
     }
     const cfg = company.adapter;
-    const delayMs = cfg.pageDelayMs ?? 1200;
+    const delayMs = cfg.pageDelayMs;
     const summaries: RawJobSummary[] = [];
     const seenIds = new Set<string>();
     let total = Number.POSITIVE_INFINITY;
@@ -97,7 +97,7 @@ export const eightfoldAdapter: JobBoardAdapter = {
         const locationHints =
           pos.standardizedLocations && pos.standardizedLocations.length > 0
             ? pos.standardizedLocations
-            : pos.locations ?? [];
+            : (pos.locations ?? []);
 
         summaries.push({
           externalId,
@@ -166,7 +166,7 @@ export const eightfoldAdapter: JobBoardAdapter = {
 
     return {
       ...summary,
-      title: d.name ?? summary.title,
+      title: d.name || summary.title,
       department: d.department ?? summary.department,
       locationHints,
       postedAt: d.postedTs

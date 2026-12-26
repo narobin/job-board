@@ -59,10 +59,7 @@ function buildCompanyUpsertStatement(
  * Upserts a single company into D1 without modifying any other company's
  * `enabled` flag. Use this during single-company scrapes (dev or queue).
  */
-export async function upsertCompanyToDb(
-  db: D1Database,
-  company: CompanyConfig
-): Promise<void> {
+export async function upsertCompanyToDb(db: D1Database, company: CompanyConfig): Promise<void> {
   await buildCompanyUpsertStatement(db, company, new Date().toISOString()).run();
 }
 
@@ -83,7 +80,9 @@ export async function syncCompaniesToDb(
     const placeholders = companies.map(() => "?").join(", ");
     statements.push(
       db
-        .prepare(`UPDATE companies SET enabled = 0, updated_at = ? WHERE slug NOT IN (${placeholders})`)
+        .prepare(
+          `UPDATE companies SET enabled = 0, updated_at = ? WHERE slug NOT IN (${placeholders})`
+        )
         .bind(now, ...companies.map((c) => c.slug))
     );
   }
@@ -114,7 +113,7 @@ export async function updateCompanyScrapeStatus(
 
 export async function listCompaniesDirectory(
   db: D1Database,
-  query?: { q?: string; sector?: string }
+  query?: { q?: string | undefined; sector?: string | undefined }
 ): Promise<CompanyDirectoryRow[]> {
   const where: string[] = [];
   const params: unknown[] = [];
@@ -150,8 +149,11 @@ export async function listCompaniesDirectory(
     ORDER BY c.enabled DESC, ohio_count DESC, intern_count DESC, c.name ASC
   `;
 
-  const result = await db.prepare(sql).bind(...params).all<CompanyDirectoryRow>();
-  return result.results ?? [];
+  const result = await db
+    .prepare(sql)
+    .bind(...params)
+    .all<CompanyDirectoryRow>();
+  return result.results;
 }
 
 export async function getCompanyDirectoryRow(

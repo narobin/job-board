@@ -87,9 +87,7 @@ export const Layout: FC<PropsWithChildren<LayoutProps>> = ({
 
         <footer class="site-footer">
           <div class="container container-wide footer-inner">
-            <span>
-              {APP_CONFIG.appName} · Direct links to official employer postings.
-            </span>
+            <span>{APP_CONFIG.appName} · Direct links to official employer postings.</span>
             <span>
               Scheduled daily 06:00 UTC · <a href="/status">scrape status</a>
             </span>

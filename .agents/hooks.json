@@ -1,0 +1,48 @@
+{
+  "workspace-preflight": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "python3 ./hooks/session_env_check.py",
+        "timeout": 5
+      }
+    ]
+  },
+  "repo-safety-guard": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command|edit_file|write_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ./hooks/safety_guard.py",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  },
+  "post-edit-lint": {
+    "PostToolUse": [
+      {
+        "matcher": "edit_file|write_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh ./hooks/post_edit_lint.sh",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  },
+  "verify-before-stop": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "python3 ./hooks/stop_verify.py",
+        "timeout": 5
+      }
+    ]
+  }
+}

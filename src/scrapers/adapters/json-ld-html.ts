@@ -38,7 +38,9 @@ export const jsonLdHtmlAdapter: JobBoardAdapter = {
 
       // Case 1: XML sitemap
       if (listingUrl.endsWith(".xml") || body.trimStart().startsWith("<?xml")) {
-        const locs = [...body.matchAll(/<loc>([^<]+)<\/loc>/gi)].map((m) => m[1]!.trim());
+        const locs = [...body.matchAll(/<loc>([^<]+)<\/loc>/gi)]
+          .map((m) => m[1]?.trim())
+          .filter((loc): loc is string => Boolean(loc));
         for (const loc of locs) {
           if (regex && !regex.test(loc)) continue;
           if (!discovered.has(loc) && discovered.size < maxDetailPages) {
@@ -56,42 +58,41 @@ export const jsonLdHtmlAdapter: JobBoardAdapter = {
 
       // Case 2: Listing HTML already embeds JSON-LD JobPosting entries
       const embeddedPostings = extractJsonLdJobPostings(body);
-      if (embeddedPostings.length > 0) {
-        for (const p of embeddedPostings) {
-          const url = p.url ?? listingUrl;
-          const externalId = stableIdFromUrl(url);
-          if (!discovered.has(externalId) && discovered.size < maxDetailPages) {
-            const locHints = (p.jobLocation ?? [])
-              .map((l) =>
-                [
-                  l.address?.addressLocality,
-                  l.address?.addressRegion,
-                  typeof l.address?.addressCountry === "string"
-                    ? l.address.addressCountry
-                    : l.address?.addressCountry?.name,
-                ]
-                  .filter(Boolean)
-                  .join(", ")
-              )
-              .filter(Boolean);
+      for (const p of embeddedPostings) {
+        const url = p.url ?? listingUrl;
+        const externalId = stableIdFromUrl(url);
+        if (!discovered.has(externalId) && discovered.size < maxDetailPages) {
+          const locHints = (p.jobLocation ?? [])
+            .map((l) =>
+              [
+                l.address?.addressLocality,
+                l.address?.addressRegion,
+                typeof l.address?.addressCountry === "string"
+                  ? l.address.addressCountry
+                  : l.address?.addressCountry?.name,
+              ]
+                .filter(Boolean)
+                .join(", ")
+            )
+            .filter(Boolean);
 
-            discovered.set(externalId, {
-              externalId,
-              title: p.title ?? externalId,
-              sourceUrl: url,
-              applyUrl: url,
-              locationHints: locHints,
-              postedAt: p.datePosted,
-              expiresAt: p.validThrough,
-              employmentType: Array.isArray(p.employmentType)
-                ? p.employmentType.join(", ")
-                : p.employmentType,
-              workModeHint: p.jobLocationType === "TELECOMMUTE" ? "remote" : undefined,
-              raw: { jsonLd: p, embedded: true },
-            });
-          }
+          discovered.set(externalId, {
+            externalId,
+            title: p.title ?? externalId,
+            sourceUrl: url,
+            applyUrl: url,
+            locationHints: locHints,
+            postedAt: p.datePosted,
+            expiresAt: p.validThrough,
+            employmentType: Array.isArray(p.employmentType)
+              ? p.employmentType.join(", ")
+              : p.employmentType,
+            workModeHint: p.jobLocationType === "TELECOMMUTE" ? "remote" : undefined,
+            raw: { jsonLd: p, embedded: true },
+          });
         }
       }
+      if (embeddedPostings.length > 0) continue;
 
       // Case 3: Discover job detail links from HTML
       const links = extractLinksFromHtml(body, listingUrl);
@@ -121,7 +122,10 @@ export const jsonLdHtmlAdapter: JobBoardAdapter = {
     _company: CompanyConfig,
     summary: RawJobSummary
   ): Promise<RawJobDetail> {
-    const rawObj = summary.raw as { jsonLd?: ReturnType<typeof extractJsonLdJobPostings>[number]; embedded?: boolean };
+    const rawObj = summary.raw as {
+      jsonLd?: ReturnType<typeof extractJsonLdJobPostings>[number];
+      embedded?: boolean;
+    };
     if (rawObj.embedded && rawObj.jsonLd) {
       const p = rawObj.jsonLd;
       return {
@@ -173,7 +177,7 @@ export const jsonLdHtmlAdapter: JobBoardAdapter = {
       expiresAt: p.validThrough ?? summary.expiresAt,
       employmentType: Array.isArray(p.employmentType)
         ? p.employmentType.join(", ")
-        : p.employmentType ?? summary.employmentType,
+        : (p.employmentType ?? summary.employmentType),
       workModeHint: p.jobLocationType === "TELECOMMUTE" ? "remote" : summary.workModeHint,
       descriptionHtml: p.description,
       qualificationsHtml: p.qualifications,

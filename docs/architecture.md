@@ -42,38 +42,49 @@ flowchart TD
 
 Declared in [`cloudflare.config.ts`](../cloudflare.config.ts) and typed in [`src/types/env.ts`](../src/types/env.ts):
 
-| Binding | Type | Resource / Name | Notes |
-| --- | --- | --- | --- |
-| `ENVIRONMENT` | Text var | `development` \| `production` | Guards `/__dev/*` endpoints (returns `404` outside `development`) |
-| `DB` | D1 | `ohio-aero-jobs-db` | Relational tables + FTS5 search index |
-| `RAW_BUCKET` | R2 | `ohio-aero-jobs-raw` | Gzipped raw payloads, one deterministic key per active job |
-| `SCRAPE_QUEUE` | Queue | `ohio-aero-scrape-queue` | Producer + consumer (`maxBatchSize: 1`, `maxRetries: 2`, DLQ `ohio-aero-scrape-dlq`) |
-| `ENRICH_QUEUE` | Queue | `ohio-aero-enrich-queue` | Producer + consumer (`maxBatchSize: 5`, `maxRetries: 2`) for optional Clef AI enrichment |
-| `AI` | Workers AI | *(commented out)* | Uncomment when flipping `APP_CONFIG.ai.enabled = true` (keeps offline dev free of remote connections) |
-| `USAJOBS_API_KEY` | Secret | prod only (or `.dev.vars`) | Required to enable `afrl-usajobs` and `nasa-glenn-pathways` |
-| `USAJOBS_USER_AGENT` | Secret | prod only (or `.dev.vars`) | Contact email / UA header required by USAJobs API |
+| Binding              | Type       | Resource / Name               | Notes                                                                                                 |
+| -------------------- | ---------- | ----------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `ENVIRONMENT`        | Text var   | `development` \| `production` | Guards `/__dev/*` endpoints (returns `404` outside `development`)                                     |
+| `DB`                 | D1         | `ohio-aero-jobs-db`           | Relational tables + FTS5 search index                                                                 |
+| `RAW_BUCKET`         | R2         | `ohio-aero-jobs-raw`          | Gzipped raw payloads, one deterministic key per active job                                            |
+| `SCRAPE_QUEUE`       | Queue      | `ohio-aero-scrape-queue`      | Producer + consumer (`maxBatchSize: 1`, `maxRetries: 2`, DLQ `ohio-aero-scrape-dlq`)                  |
+| `ENRICH_QUEUE`       | Queue      | `ohio-aero-enrich-queue`      | Producer + consumer (`maxBatchSize: 5`, `maxRetries: 2`) for optional Clef AI enrichment              |
+| `AI`                 | Workers AI | _(commented out)_             | Uncomment when flipping `APP_CONFIG.ai.enabled = true` (keeps offline dev free of remote connections) |
+| `USAJOBS_API_KEY`    | Secret     | prod only (or `.dev.vars`)    | Required to enable `afrl-usajobs` and `nasa-glenn-pathways`                                           |
+| `USAJOBS_USER_AGENT` | Secret     | prod only (or `.dev.vars`)    | Contact email / UA header required by USAJobs API                                                     |
 
 ## HTTP Routes
 
-| Route | Handler | Purpose |
-| --- | --- | --- |
-| `GET /` | [`src/routes/pages.tsx`](../src/routes/pages.tsx) | SSR internship/job search feed (FTS5 + role-scoped facets + `?view=compact|preview` + pagination) |
-| `GET /jobs/:id` | [`src/routes/pages.tsx`](../src/routes/pages.tsx) | Extracted metadata detail view + external apply link (hides unspecified fields, deduplicates qualifications) |
-| `GET /companies` | [`src/routes/pages.tsx`](../src/routes/pages.tsx) | Filterable hairline directory of curated Ohio employers |
-| `GET /companies/:slug` | [`src/routes/pages.tsx`](../src/routes/pages.tsx) | Company profile with `?tab=intern|ohio|all` quick-filter tabs (defaults to `intern` when active internships exist) |
-| `GET /status` | [`src/routes/pages.tsx`](../src/routes/pages.tsx) | Read-only scrape health summary and recent `scrape_runs` |
-| `GET /styles.css` | [`src/index.ts`](../src/index.ts) | Embedded CSS variable theme stylesheet served as `text/css` |
-| `GET /fonts/*`, `/favicon.svg` | `public/` | Static self-hosted webfonts (`Instrument Sans`, `IBM Plex Mono`) and adaptive SVG favicon |
-| `GET /health` | [`src/index.ts`](../src/index.ts) | Lightweight health JSON (`{ ok, env }`) |
-| `GET /api/jobs`, `/api/jobs/:id`, `/api/facets`, `/api/companies`, `/api/status` | [`src/routes/api.ts`](../src/routes/api.ts) | Read-only JSON APIs (`/api/facets` accepts optional `?role=` / `?archived=` scoping) |
-| `POST /__dev/*` | [`src/routes/dev.ts`](../src/routes/dev.ts) | Local-only triggers (`ENVIRONMENT === "development"` only) |
+| Route                                                                            | Handler                                           | Purpose                                                                                                              |
+| -------------------------------------------------------------------------------- | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `GET /`                                                                          | [`src/routes/pages.tsx`](../src/routes/pages.tsx) | SSR internship/job search feed (FTS5 + role-scoped facets + `?view=compact\|preview` + pagination)                   |
+| `GET /jobs/:id`                                                                  | [`src/routes/pages.tsx`](../src/routes/pages.tsx) | Extracted metadata detail view + external apply link (hides unspecified fields, deduplicates qualifications)         |
+| `GET /companies`                                                                 | [`src/routes/pages.tsx`](../src/routes/pages.tsx) | Filterable hairline directory of curated Ohio employers                                                              |
+| `GET /companies/:slug`                                                           | [`src/routes/pages.tsx`](../src/routes/pages.tsx) | Company profile with `?tab=intern\|ohio\|all` quick-filter tabs (defaults to `intern` when active internships exist) |
+| `GET /status`                                                                    | [`src/routes/pages.tsx`](../src/routes/pages.tsx) | Read-only scrape health summary and recent `scrape_runs`                                                             |
+| `GET /styles.css`                                                                | [`src/index.ts`](../src/index.ts)                 | Embedded CSS variable theme stylesheet served as `text/css`                                                          |
+| `GET /fonts/*`, `/favicon.svg`                                                   | `public/`                                         | Static self-hosted webfonts (`Instrument Sans`, `IBM Plex Mono`) and adaptive SVG favicon                            |
+| `GET /health`                                                                    | [`src/index.ts`](../src/index.ts)                 | Lightweight health JSON (`{ ok, env }`)                                                                              |
+| `GET /api/jobs`, `/api/jobs/:id`, `/api/facets`, `/api/companies`, `/api/status` | [`src/routes/api.ts`](../src/routes/api.ts)       | Read-only JSON APIs (`/api/facets` accepts optional `?role=` / `?archived=` scoping)                                 |
+| `POST /__dev/*`                                                                  | [`src/routes/dev.ts`](../src/routes/dev.ts)       | Local-only triggers (`ENVIRONMENT === "development"` only)                                                           |
 
 ## Repository Layout
 
 ```text
+├── .agents/                    # Agent hooks (hooks.json, hooks/) & 6 workspace skills (skills/)
+├── .github/workflows/ci.yml    # GitHub Actions CI (npm run check, npm audit, gitleaks)
 ├── cloudflare.config.ts        # cf CLI Worker, bindings, cron, and queue config
 ├── vite.config.ts              # @cloudflare/vite-plugin for cf dev / cf build
-├── devenv.nix / .envrc         # Reproducible Node 22 LTS shell
+├── devenv.nix / .envrc         # Reproducible Node 22 LTS, CLI tools, and git-hooks shell
+├── oxlint.config.ts            # Oxlint + tsrs type-aware linting rules
+├── .oxfmtrc.json               # oxfmt formatting config
+├── .dependency-cruiser.cjs     # Unidirectional module layering & runtime boundary rules
+├── knip.json                   # Unused file/export/dependency check config
+├── .gitleaks.toml              # Secret scanning allowlist config
+├── .git-blame-ignore-revs      # Formatting commit ignore list for git blame
+├── scripts/
+│   ├── check-repo-invariants.mjs # Cron parity, no wrangler.*, raw() guard, hooks, count drift
+│   └── test-migrations.mjs     # node:sqlite FTS5 migration & trigger smoke check
 ├── migrations/
 │   └── 0001_initial_schema.sql # D1 schema, canonical locations, FTS5 + triggers
 ├── data/
@@ -94,10 +105,23 @@ Declared in [`cloudflare.config.ts`](../cloudflare.config.ts) and typed in [`src
 │   ├── scrapers/               # http.ts, registry.ts, types.ts, 12 adapters
 │   ├── storage/r2.ts           # Deterministic gzipped R2 put/get/delete helpers
 │   ├── types/                  # domain.ts, env.ts
-│   ├── utils/format.ts         # Formatting, URL filter parsing, snippet sanitizer
+│   ├── utils/
+│   │   ├── format.ts           # Formatting, URL filter parsing, snippet sanitizer
+│   │   └── json.ts             # Runtime JSON & type-narrowing helpers
 │   └── views/                  # Hono JSX templates + shared components/job-row.tsx
 └── test/                       # Vitest unit tests (adapters, extract, search)
 ```
+
+## Quality & Static Analysis Layers
+
+- **Hardened TypeScript ([`tsconfig.json`](../tsconfig.json)):** Enforces `strict`, `exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`, `verbatimModuleSyntax`, `erasableSyntaxOnly`, `noPropertyAccessFromIndexSignature`, and `lib: ["ES2023"]`.
+- **Oxlint + `tsrs` ([`oxlint.config.ts`](../oxlint.config.ts)):** Runs with `--type-aware --type-check` across `src/`, `test/`, `scripts/`, and root configs. Keeps `react/jsx-key` off for Hono SSR and `no-await-in-loop` off for intentional sequential scraping; `typescript/no-unsafe-type-assertion` is scoped off only on [`src/scrapers/http.ts`](../src/scrapers/http.ts), `src/scrapers/adapters/*.ts`, and [`src/extract/clef.ts`](../src/extract/clef.ts).
+- **`oxfmt` ([`.oxfmtrc.json`](../.oxfmtrc.json)):** Fast formatting check (`npm run fmt:check`) and auto-formatter (`npm run fmt`).
+- **`dependency-cruiser` ([`.dependency-cruiser.cjs`](../.dependency-cruiser.cjs)):** Enforces unidirectional layering (`types` → `config` → `utils` → `storage` → `extract`/`scrapers`/`db` → `jobs` → `routes`/`views`), blocks Node I/O builtins inside `src/`, and prevents [`cloudflare.config.ts`](../cloudflare.config.ts) from importing [`src/config/app.config.ts`](../src/config/app.config.ts) (`views-layer` ignores type-only imports).
+- **`knip` ([`knip.json`](../knip.json)):** Detects unused files, exports, and dependencies.
+- **Repo invariants ([`scripts/check-repo-invariants.mjs`](../scripts/check-repo-invariants.mjs)):** Verifies `scrapeCron` / `triggers.scheduled` parity, forbids `wrangler.*` config files, restricts `raw()` in `src/views/` to `sanitizeFtsSnippet(...)`, validates `.agents/hooks.json` schema and script paths, and warns on catalog/README company count drift.
+- **Migration smoke check ([`scripts/test-migrations.mjs`](../scripts/test-migrations.mjs)):** Applies `migrations/*.sql` in an in-memory `node:sqlite` database and verifies `jobs_fts` insert/update/delete triggers.
+- **`gitleaks` ([`.gitleaks.toml`](../.gitleaks.toml)):** Scans staged commits via `devenv` pre-commit hooks and full history in CI.
 
 ## Key Design Decisions
 

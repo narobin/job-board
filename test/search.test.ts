@@ -50,10 +50,13 @@ describe("search & formatting helpers", () => {
     expect(formatShortAge(null)).toBe("—");
     expect(formatShortAge(new Date(Date.now() - 3 * 86_400_000).toISOString())).toBe("3d");
 
-    const quals = "Must be pursuing a bachelor's degree in Mechanical Engineering or Aerospace Engineering.";
+    const quals =
+      "Must be pursuing a bachelor's degree in Mechanical Engineering or Aerospace Engineering.";
     const desc = `About the job\n\nRequired Qualifications\n- ${quals}\n- Returning to school.`;
     expect(isQualificationsDuplicate(quals, desc)).toBe(true);
-    expect(isQualificationsDuplicate("Must hold active TS/SCI clearance with polygraph.", desc)).toBe(false);
+    expect(
+      isQualificationsDuplicate("Must hold active TS/SCI clearance with polygraph.", desc)
+    ).toBe(false);
 
     const truncated = truncatePostingText("Alpha beta gamma.\n\nDelta epsilon zeta eta.", 22);
     expect(truncated.truncated).toBe(true);

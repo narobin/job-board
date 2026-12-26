@@ -884,6 +884,8 @@ summary:focus-visible {
   text-decoration-color: var(--accent);
 }
 
+.inline-links-mono { font-size: 0.82rem; }
+
 .article-section {
   margin-top: 26px;
 }

@@ -1,0 +1,15 @@
+title = "AeroSearch OH secret scan config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Ignore example env templates, lockfiles, and build artifacts"
+paths = [
+  '''^\.dev\.vars\.example$''',
+  '''^package-lock\.json$''',
+  '''^devenv\.lock$''',
+  '''^\.cloudflare/''',
+  '''^\.devenv''',
+  '''^node_modules/''',
+]

@@ -1,4 +1,5 @@
 import { APP_CONFIG } from "../config/app.config.ts";
+import { isRecord, parseJsonUnknown } from "../utils/json.ts";
 
 export interface StoredRawPayload {
   companySlug: string;
@@ -7,6 +8,17 @@ export interface StoredRawPayload {
   sourceUrl: string;
   summary: unknown;
   detail?: unknown;
+}
+
+function isStoredRawPayload(value: unknown): value is StoredRawPayload {
+  return (
+    isRecord(value) &&
+    typeof value["companySlug"] === "string" &&
+    typeof value["externalId"] === "string" &&
+    typeof value["fetchedAt"] === "string" &&
+    typeof value["sourceUrl"] === "string" &&
+    "summary" in value
+  );
 }
 
 /**
@@ -19,16 +31,13 @@ export function buildRawObjectKey(companySlug: string, externalId: string): stri
   return `${APP_CONFIG.r2.rawPrefix}${safeCompany}/${safeId}.json.gz`;
 }
 
-export async function gzipString(input: string): Promise<ArrayBuffer> {
+async function gzipString(input: string): Promise<ArrayBuffer> {
   const stream = new Blob([input]).stream().pipeThrough(new CompressionStream("gzip"));
   return new Response(stream).arrayBuffer();
 }
 
-export async function gunzipToString(data: ArrayBuffer | ReadableStream): Promise<string> {
-  const source =
-    data instanceof ReadableStream
-      ? data
-      : new Blob([data]).stream();
+async function gunzipToString(data: ArrayBuffer | ReadableStream): Promise<string> {
+  const source = data instanceof ReadableStream ? data : new Blob([data]).stream();
   const stream = source.pipeThrough(new DecompressionStream("gzip"));
   return new Response(stream).text();
 }
@@ -83,7 +92,8 @@ export async function getRawPayload(
   const obj = await bucket.get(key);
   if (!obj) return null;
   const text = await gunzipToString(obj.body);
-  return JSON.parse(text) as StoredRawPayload;
+  const parsed = parseJsonUnknown(text);
+  return isStoredRawPayload(parsed) ? parsed : null;
 }
 
 export async function deleteRawPayload(
