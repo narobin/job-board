@@ -71,6 +71,22 @@ export default {
     batch: MessageBatch<ScrapeQueueMessage | EnrichQueueMessage>,
     env: AppEnv
   ): Promise<void> {
+    if (batch.queue === "ohio-aero-scrape-dlq") {
+      for (const message of batch.messages) {
+        console.error(
+          JSON.stringify({
+            ts: new Date().toISOString(),
+            level: "error",
+            msg: "scrape DLQ message received",
+            attempts: message.attempts,
+            body: message.body,
+          })
+        );
+        message.ack();
+      }
+      return;
+    }
+
     for (const message of batch.messages) {
       try {
         const body = message.body;
@@ -100,6 +116,8 @@ export default {
             ts: new Date().toISOString(),
             level: "error",
             msg: "queue message failed",
+            queue: batch.queue,
+            attempts: message.attempts,
             error: err instanceof Error ? err.message : String(err),
           })
         );

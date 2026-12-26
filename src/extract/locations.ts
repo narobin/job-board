@@ -435,11 +435,19 @@ export function normalizeLocation(rawInput: string): NormalizedLocation | null {
   };
 }
 
+const PLACEHOLDER_LOCATION_RE =
+  /^(?:\d+\s+locations?|multiple\s+locations?|various\s+locations?|tbd|n\/a)$/i;
+
+export function isPlaceholderLocation(raw: string): boolean {
+  return PLACEHOLDER_LOCATION_RE.test(raw.trim());
+}
+
 /**
  * Deduplicates and normalizes a list of raw location strings.
  */
 export function normalizeLocations(rawList: string[]): NormalizedLocation[] {
   const byKey = new Map<string, NormalizedLocation>();
+  const subItemsAll: string[] = [];
   for (const item of rawList) {
     // Split multi-location strings separated by semicolons or pipes
     const subItems =
@@ -449,11 +457,16 @@ export function normalizeLocations(rawList: string[]): NormalizedLocation[] {
             .map((s) => s.trim())
             .filter(Boolean)
         : [item];
-    for (const sub of subItems) {
-      const normalized = normalizeLocation(sub);
-      if (normalized && !byKey.has(normalized.canonicalKey)) {
-        byKey.set(normalized.canonicalKey, normalized);
-      }
+    subItemsAll.push(...subItems);
+  }
+
+  const concrete = subItemsAll.filter((s) => !isPlaceholderLocation(s));
+  const toProcess = concrete.length > 0 ? concrete : subItemsAll;
+
+  for (const sub of toProcess) {
+    const normalized = normalizeLocation(sub);
+    if (normalized && !byKey.has(normalized.canonicalKey)) {
+      byKey.set(normalized.canonicalKey, normalized);
     }
   }
   return [...byKey.values()];

@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { getCompanyDetailMode } from "../config/companies/index.ts";
 import { getCompanyDirectoryRow, listCompaniesDirectory } from "../db/companies.ts";
 import { getJobDetailById, getSearchFacets, searchJobs } from "../db/jobs.ts";
 import { getRecentScrapeRuns } from "../db/runs.ts";
@@ -74,9 +75,12 @@ pageRoutes.get("/companies/:slug", async (c) => {
 });
 
 pageRoutes.get("/status", async (c) => {
-  const [companies, runs] = await Promise.all([
+  const [rawCompanies, runs] = await Promise.all([
     listCompaniesDirectory(c.env.DB),
     getRecentScrapeRuns(c.env.DB, 50),
   ]);
+  const companies = rawCompanies.map((row) =>
+    Object.assign({}, row, { detail_mode: getCompanyDetailMode(row.slug) })
+  );
   return c.html(<StatusPage companies={companies} runs={runs} />);
 });

@@ -110,6 +110,7 @@ export interface RawJobSummary {
   department?: string | undefined;
   locationHints?: string[] | undefined;
   postedAt?: string | undefined;
+  updatedAt?: string | undefined;
   expiresAt?: string | undefined;
   employmentType?: string | undefined;
   workModeHint?: string | undefined;

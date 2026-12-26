@@ -1,6 +1,6 @@
 import { APP_CONFIG } from "../../config/app.config.ts";
 import type { CompanyConfig } from "../../config/companies/schema.ts";
-import { extractJsonLdJobPostings } from "../../extract/html.ts";
+import { extractJsonLdJobPostings, extractMainContentText } from "../../extract/html.ts";
 import type { PayPeriod, RawJobDetail, RawJobSummary } from "../../types/domain.ts";
 import { HttpError } from "../http.ts";
 import type { JobBoardAdapter, ListJobsResult, ScrapeContext } from "../types.ts";
@@ -60,6 +60,8 @@ interface PhenomResponse {
 
 export const phenomAdapter: JobBoardAdapter = {
   type: "phenom",
+  needsExternalDetail: (company) =>
+    company.adapter.type === "phenom" && company.adapter.fetchDetails,
 
   async listJobs(ctx: ScrapeContext, company: CompanyConfig): Promise<ListJobsResult> {
     if (company.adapter.type !== "phenom") {
@@ -134,7 +136,7 @@ export const phenomAdapter: JobBoardAdapter = {
       rawCount += jobs.length;
 
       for (const job of jobs) {
-        const externalId = job.reqId ?? job.jobId ?? job.title;
+        const externalId = job.reqId ?? job.jobId ?? job.jobUrl ?? job.title;
         if (seenIds.has(externalId)) continue;
         seenIds.add(externalId);
         const locationHints = new Set<string>();
@@ -161,6 +163,7 @@ export const phenomAdapter: JobBoardAdapter = {
           locationHints: [...locationHints],
           // Some Phenom boards (e.g. Battelle) carry legacy 2018 postedDate on evergreen reqs.
           postedAt: pickNewestDate(job.postedDate, job.dateCreated),
+          updatedAt: pickNewestDate(job.postedDate, job.dateCreated),
           employmentType: job.type,
           workModeHint: job.workLocation,
           raw: job,
@@ -168,7 +171,7 @@ export const phenomAdapter: JobBoardAdapter = {
       }
 
       if (jobs.length < cfg.pageSize) break;
-      await ctx.sleep(APP_CONFIG.http.pageDelayMs);
+      await ctx.sleep(cfg.pageDelayMs ?? APP_CONFIG.http.pageDelayMs);
     }
 
     if (!truncated && rawCount < total && total < Number.POSITIVE_INFINITY) {
@@ -203,10 +206,16 @@ export const phenomAdapter: JobBoardAdapter = {
     const postings = extractJsonLdJobPostings(html);
     const p = postings[0];
     if (!p) {
+      const mainText = extractMainContentText(html);
+      const useMain = mainText.length > teaserText.length + 100;
+      const descriptionText = useMain ? mainText : teaserText;
       return {
         ...summary,
-        descriptionText: teaserText,
-        rawDetail: { fallback: "teaser_no_jsonld" },
+        descriptionText,
+        rawDetail: {
+          fallback: useMain ? "html_main_no_jsonld" : "teaser_no_jsonld",
+          descriptionText,
+        },
       };
     }
 

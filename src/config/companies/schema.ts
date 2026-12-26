@@ -54,6 +54,8 @@ const WorkdayAdapterConfigSchema = z.object({
   /** Fetch individual job detail JSON (slower on huge boards). */
   fetchDetails: z.boolean().default(true),
   maxPages: z.number().int().min(1).max(250).default(50),
+  /** Optional Workday CXS facet filters (e.g. country / US scoping). */
+  appliedFacets: z.record(z.string(), z.array(z.string())).optional(),
 });
 
 const OracleHcmAdapterConfigSchema = z.object({
@@ -84,6 +86,7 @@ const PhenomAdapterConfigSchema = z.object({
   siteType: z.string().default("external"),
   pageSize: z.number().int().min(1).max(100).default(50),
   maxPages: z.number().int().min(1).max(100).default(30),
+  pageDelayMs: z.number().int().min(0).max(5000).optional(),
   /** Filter facet passed to Phenom `selected_fields`. */
   selectedFields: z.record(z.string(), z.array(z.string())).default({}),
   /** Base URL for job detail links when job.jobUrl is relative. */
@@ -114,6 +117,8 @@ const UsaJobsAdapterConfigSchema = z.object({
   keywords: z.array(z.string()).default([]),
   /** Optional explicit location filter (defaults to US). */
   locationName: z.string().optional(),
+  /** Optional USAJobs HiringPath filter (e.g. "student"). */
+  hiringPath: z.string().optional(),
   resultsPerPage: z.number().int().min(1).max(500).default(250),
   maxPages: z.number().int().min(1).max(20).default(5),
 });
@@ -144,8 +149,14 @@ const RadancyAdapterConfigSchema = z.object({
   type: z.literal("radancy"),
   origin: z.url(),
   searchPath: z.string().default("/en/search-jobs"),
+  /** Optional TalentBrew AJAX results endpoint (returns `{ results: "<html>" }`). */
+  resultsPath: z.string().optional(),
+  /** Page size passed as `RecordsPerPage` when `resultsPath` is configured. */
+  recordsPerPage: z.number().int().min(10).max(100).optional(),
+  /** Optional `Location` query param passed when `resultsPath` is configured. */
+  location: z.string().optional(),
   jobLinkPattern: z.string().refine(isValidRegex, "Invalid regex pattern").default("/job/"),
-  maxPages: z.number().int().min(1).max(60).default(15),
+  maxPages: z.number().int().min(1).max(200).default(15),
   pageDelayMs: z.number().int().min(0).max(5000).default(300),
 });
 
@@ -188,6 +199,8 @@ export const CompanyConfigSchema = z.object({
   missedRunsToArchive: z.number().int().min(1).max(30).optional(),
   /** Optional per-company override for detail-page fetches per scrape run. */
   maxDetailFetches: z.number().int().min(1).max(1000).optional(),
+  /** Optional per-company outbound HTTP timeout override (ms). */
+  timeoutMs: z.number().int().min(5000).max(60_000).optional(),
   fetchMode: z.enum(["http", "browser"]).default("http"),
   adapter: AdapterConfigSchema,
 });

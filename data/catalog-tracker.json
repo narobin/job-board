@@ -44,11 +44,16 @@
     }
   ],
   "summary": {
+    "total": 33,
+    "enabled": 30,
+    "paused": 3,
     "total_new_candidates_researched": 48,
     "tier_a_ready_now_live_200": 18,
     "tier_a_needs_api_key": 1,
     "tier_b_unsupported_ats": 13,
-    "tier_c_probe_issue_or_unresolved": 16
+    "tier_c_probe_issue_or_unresolved": 16,
+    "last_reprobed_at": "2026-12-26",
+    "reprobe_notes": "L3Harris AJAX endpoint returns 2,217 jobs (23 pages at 100/pg); Owens Corning pageSize=20 (214 jobs); Lincoln Electric pageSize=50 (242 jobs); CACI Eightfold count=1,512 (raised maxPages=160); Workday tenants in maintenance window (HTTP 200 HTML); Shield AI Lever returns 0 postings; Howmet CX_1001 returns empty list."
   },
   "tier_a_ready": [
     {

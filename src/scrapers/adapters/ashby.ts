@@ -30,6 +30,7 @@ interface AshbyJob {
   descriptionPlain?: string;
   compensation?: {
     summaryComponents?: Array<{
+      compensationType?: string;
       minValue?: number;
       maxValue?: number;
       currencyCode?: string;
@@ -104,7 +105,12 @@ export const ashbyAdapter: JobBoardAdapter = {
     summary: RawJobSummary
   ): Promise<RawJobDetail> {
     const raw = summary.raw as AshbyJob;
-    const comp = raw.compensation?.summaryComponents?.[0];
+    const components = raw.compensation?.summaryComponents ?? [];
+    const comp =
+      components.find((c) => {
+        const t = c.compensationType?.toLowerCase() ?? "";
+        return t === "salary" || t === "hourly" || Boolean(c.interval);
+      }) ?? components[0];
     let payPeriod: PayPeriod = "unspecified";
     if (comp?.interval) {
       const iv = comp.interval.toLowerCase();

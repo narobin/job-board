@@ -27,4 +27,19 @@ export function getCompanyBySlug(slug: string): CompanyConfig | undefined {
   return COMPANIES.find((c) => c.slug === slug);
 }
 
+export function getCompanyDetailMode(slug: string): "full" | "teaser" {
+  const cfg = getCompanyBySlug(slug);
+  if (!cfg) return "full";
+  if (
+    (cfg.adapter.type === "phenom" ||
+      cfg.adapter.type === "oracle_hcm" ||
+      cfg.adapter.type === "eightfold" ||
+      cfg.adapter.type === "workday") &&
+    !cfg.adapter.fetchDetails
+  ) {
+    return "teaser";
+  }
+  return "full";
+}
+
 export { type CompanyConfig } from "./schema.ts";

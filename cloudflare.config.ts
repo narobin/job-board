@@ -21,6 +21,12 @@ export default defineConfig(({ mode }) => ({
         maxRetries: 2,
       }),
       triggers.queue({
+        name: "ohio-aero-scrape-dlq",
+        maxBatchSize: 1,
+        maxBatchTimeout: 10,
+        maxRetries: 1,
+      }),
+      triggers.queue({
         name: "ohio-aero-enrich-queue",
         maxBatchSize: 5,
         maxBatchTimeout: 10,

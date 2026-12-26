@@ -14,6 +14,15 @@ export interface ScrapeRunRow {
   updated_count: number;
   unchanged_count: number;
   archived_count: number;
+  pending_details_count: number;
+  truncated: number;
+  truncation_reason: string | null;
+  filtered_non_us_count: number;
+  unknown_location_count: number;
+  detail_errors_count: number;
+  teaser_fallback_count: number;
+  refreshed_count: number;
+  duration_ms: number | null;
   error_message: string | null;
 }
 
@@ -44,6 +53,15 @@ export async function finishScrapeRun(
     updatedCount: number;
     unchangedCount: number;
     archivedCount: number;
+    pendingDetailsCount?: number;
+    truncated?: boolean;
+    truncationReason?: string | null;
+    filteredNonUsCount?: number;
+    unknownLocationCount?: number;
+    detailErrorsCount?: number;
+    teaserFallbackCount?: number;
+    refreshedCount?: number;
+    durationMs?: number | null;
     errorMessage?: string | null;
   }
 ): Promise<void> {
@@ -58,6 +76,15 @@ export async function finishScrapeRun(
         updated_count = ?,
         unchanged_count = ?,
         archived_count = ?,
+        pending_details_count = ?,
+        truncated = ?,
+        truncation_reason = ?,
+        filtered_non_us_count = ?,
+        unknown_location_count = ?,
+        detail_errors_count = ?,
+        teaser_fallback_count = ?,
+        refreshed_count = ?,
+        duration_ms = ?,
         error_message = ?
       WHERE id = ?`
     )
@@ -70,10 +97,35 @@ export async function finishScrapeRun(
       payload.updatedCount,
       payload.unchangedCount,
       payload.archivedCount,
+      payload.pendingDetailsCount ?? 0,
+      payload.truncated ? 1 : 0,
+      payload.truncationReason ?? null,
+      payload.filteredNonUsCount ?? 0,
+      payload.unknownLocationCount ?? 0,
+      payload.detailErrorsCount ?? 0,
+      payload.teaserFallbackCount ?? 0,
+      payload.refreshedCount ?? 0,
+      payload.durationMs ?? null,
       payload.errorMessage ?? null,
       runId
     )
     .run();
+}
+
+export async function reapStaleScrapeRuns(db: D1Database, maxAgeMinutes: number): Promise<number> {
+  const cutoff = new Date(Date.now() - maxAgeMinutes * 60_000).toISOString();
+  const now = new Date().toISOString();
+  const res = await db
+    .prepare(
+      `UPDATE scrape_runs SET
+        finished_at = ?,
+        status = 'failed',
+        error_message = COALESCE(error_message, 'Marked failed by stale-run reaper (Worker timeout or crash)')
+       WHERE status = 'running' AND started_at < ?`
+    )
+    .bind(now, cutoff)
+    .run();
+  return res.meta.changes;
 }
 
 export async function getRecentScrapeRuns(db: D1Database, limit = 50): Promise<ScrapeRunRow[]> {

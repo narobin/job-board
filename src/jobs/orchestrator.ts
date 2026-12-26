@@ -1,6 +1,7 @@
+import { APP_CONFIG } from "../config/app.config.ts";
 import { COMPANIES, getEnabledCompanies } from "../config/companies/index.ts";
 import { syncCompaniesToDb } from "../db/companies.ts";
-import type { ScrapeTrigger } from "../db/runs.ts";
+import { reapStaleScrapeRuns, type ScrapeTrigger } from "../db/runs.ts";
 import type { AppEnv } from "../types/env.ts";
 import { scrapeCompany, type ScrapeCompanyResult } from "./scrape-company.ts";
 
@@ -15,29 +16,33 @@ export async function triggerAllScrapes(
 ): Promise<{
   mode: "queue" | "inline";
   companiesQueued: number;
+  reapedStaleRuns: number;
   results?: ScrapeCompanyResult[];
 }> {
   await syncCompaniesToDb(env.DB, COMPANIES);
+  const reapedStaleRuns = await reapStaleScrapeRuns(env.DB, APP_CONFIG.ingest.staleRunMinutes);
   const enabled = getEnabledCompanies();
 
   if (!options?.inline && env.SCRAPE_QUEUE) {
     const now = new Date().toISOString();
-    await env.SCRAPE_QUEUE.sendBatch(
-      enabled.map((company) => ({
-        body: {
-          kind: "scrape_company" as const,
-          companySlug: company.slug,
-          trigger: trigger === "reparse" ? "dev" : trigger,
-          enqueuedAt: now,
-        },
-      }))
-    );
-    return { mode: "queue", companiesQueued: enabled.length };
+    const messages = enabled.map((company) => ({
+      body: {
+        kind: "scrape_company" as const,
+        companySlug: company.slug,
+        trigger: trigger === "reparse" ? "dev" : trigger,
+        enqueuedAt: now,
+      },
+    }));
+    // Cloudflare Queues sendBatch accepts at most 100 messages per call.
+    for (let i = 0; i < messages.length; i += 100) {
+      await env.SCRAPE_QUEUE.sendBatch(messages.slice(i, i + 100));
+    }
+    return { mode: "queue", companiesQueued: enabled.length, reapedStaleRuns };
   }
 
   const results: ScrapeCompanyResult[] = [];
   for (const company of enabled) {
     results.push(await scrapeCompany(env, company, trigger));
   }
-  return { mode: "inline", companiesQueued: enabled.length, results };
+  return { mode: "inline", companiesQueued: enabled.length, reapedStaleRuns, results };
 }

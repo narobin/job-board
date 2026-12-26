@@ -33,14 +33,26 @@ interface WorkdayDetailResponse {
   };
 }
 
+const REQ_ID_CANDIDATE_RE = /^[A-Za-z0-9._-]{2,40}$/;
+
+function pickWorkdayExternalId(bulletFields: string[] | undefined, externalPath: string): string {
+  const candidate = bulletFields?.[0]?.trim();
+  if (candidate && /\d/.test(candidate) && REQ_ID_CANDIDATE_RE.test(candidate)) {
+    return candidate;
+  }
+  return externalPath;
+}
+
 export const workdayAdapter: JobBoardAdapter = {
   type: "workday",
+  needsExternalDetail: (company) =>
+    company.adapter.type === "workday" && company.adapter.fetchDetails,
 
   async listJobs(ctx: ScrapeContext, company: CompanyConfig): Promise<ListJobsResult> {
     if (company.adapter.type !== "workday") {
       throw new Error(`Invalid adapter config for ${company.slug}`);
     }
-    const { host, tenant, site, pageSize, maxPages } = company.adapter;
+    const { host, tenant, site, pageSize, maxPages, appliedFacets } = company.adapter;
     const endpoint = `https://${host}/wday/cxs/${encodeURIComponent(tenant)}/${encodeURIComponent(site)}/jobs`;
     const summaries: RawJobSummary[] = [];
     const seenIds = new Set<string>();
@@ -59,7 +71,7 @@ export const workdayAdapter: JobBoardAdapter = {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            appliedFacets: {},
+            appliedFacets: appliedFacets ?? {},
             limit: pageSize,
             offset,
             searchText: "",
@@ -88,7 +100,7 @@ export const workdayAdapter: JobBoardAdapter = {
       rawCount += postings.length;
 
       for (const p of postings) {
-        const externalId = p.bulletFields?.[0] || p.externalPath;
+        const externalId = pickWorkdayExternalId(p.bulletFields, p.externalPath);
         if (seenIds.has(externalId)) continue;
         seenIds.add(externalId);
         const sourceUrl = `https://${host}/${site}${p.externalPath}`;
@@ -99,6 +111,7 @@ export const workdayAdapter: JobBoardAdapter = {
           applyUrl: sourceUrl,
           locationHints: p.locationsText ? [p.locationsText] : [],
           postedAt: p.postedOn,
+          updatedAt: p.postedOn,
           employmentType: p.timeType,
           raw: p,
         });

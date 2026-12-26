@@ -142,6 +142,7 @@ export default defineConfig({
       rules: {
         "no-restricted-imports": "off",
         "no-restricted-globals": "off",
+        "typescript/no-unsafe-type-assertion": "off",
         "vitest/no-focused-tests": "error",
         "vitest/no-disabled-tests": "warn",
         "vitest/expect-expect": "error",

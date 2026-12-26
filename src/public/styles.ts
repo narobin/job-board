@@ -1209,6 +1209,17 @@ summary:focus-visible {
 .status-skip { color: var(--accent); }
 .status-idle { color: var(--ink-muted); }
 
+.status-error-line {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--ink-muted);
+  max-width: 340px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-top: 2px;
+}
+
 /* ============================================================================
    Responsive Breakpoints
    ============================================================================ */

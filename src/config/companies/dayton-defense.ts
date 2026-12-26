@@ -80,7 +80,7 @@ export const DAYTON_DEFENSE_COMPANIES: CompanyConfig[] = [
       domain: "caci.com",
       location: "United States",
       pageSize: 10,
-      maxPages: 30,
+      maxPages: 160,
       pageDelayMs: 1200,
       fetchDetails: false,
     },

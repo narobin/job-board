@@ -1,5 +1,11 @@
 import type { CompanyConfig } from "../../config/companies/schema.ts";
-import { decodeHtmlEntities, extractJsonLdJobPostings, htmlToText } from "../../extract/html.ts";
+import {
+  decodeHtmlEntities,
+  extractBalancedElementInnerHtml,
+  extractJsonLdJobPostings,
+  extractMainContentText,
+  htmlToText,
+} from "../../extract/html.ts";
 import type { PayPeriod, RawJobDetail, RawJobSummary } from "../../types/domain.ts";
 import { HttpError } from "../http.ts";
 import type { JobBoardAdapter, ListJobsResult, ScrapeContext } from "../types.ts";
@@ -11,6 +17,16 @@ function mapUnitText(unit: string | undefined): PayPeriod {
   if (u.includes("month")) return "monthly";
   if (u.includes("year")) return "annual";
   return "unspecified";
+}
+
+function extractLocationSpans(fragment: string): string[] {
+  const locs = new Set<string>();
+  const locRe = /<span[^>]*class=["'][^"']*\bjob-location\b[^"']*["'][^>]*>([\s\S]*?)<\/span>/gi;
+  for (const m of fragment.matchAll(locRe)) {
+    const text = htmlToText(m[1]);
+    if (text) locs.add(text);
+  }
+  return [...locs];
 }
 
 /**
@@ -26,36 +42,36 @@ export function parseRadancyListHtml(
   const seen = new Set<string>();
   const linkRe = new RegExp(jobLinkPattern, "i");
 
-  // TalentBrew anchors wrap <h2>title</h2> and optional <span class="job-location">...</span>
+  const cardRegex = /<(?:li|article)\b[^>]*>([\s\S]*?)<\/(?:li|article)>/gi;
   const anchorRegex = /<a[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
-  for (const m of html.matchAll(anchorRegex)) {
-    const rawHref = m[1]?.trim();
-    const inner = m[2] ?? "";
-    if (!rawHref) continue;
-    const href = decodeHtmlEntities(rawHref);
-    if (!linkRe.test(href)) continue;
+
+  const parseAnchor = (rawHref: string, inner: string, cardHtml: string) => {
+    const href = decodeHtmlEntities(rawHref.trim());
+    if (!href || !linkRe.test(href)) return;
 
     const sourceUrl = new URL(href, origin).toString();
     const numericSegments = [...new URL(sourceUrl).pathname.matchAll(/\/(\d+)(?=\/|$)/g)];
     const baseUrl = sourceUrl.split("?")[0] ?? sourceUrl;
     const externalId = numericSegments.at(-1)?.[1] ?? baseUrl.slice(-90);
-    if (seen.has(externalId)) continue;
+    if (seen.has(externalId)) return;
 
     const hMatch = inner.match(/<h[1-4][^>]*>([\s\S]*?)<\/h[1-4]>/i);
     const title =
       htmlToText(hMatch?.[1] ?? inner)
         .split("\n")[0]
         ?.trim() ?? "";
-    if (!title || title.length < 3) continue;
+    if (!title || title.length < 3) return;
 
-    const locMatch = inner.match(
-      /<span[^>]*class=["'][^"']*job-location[^"']*["'][^>]*>([\s\S]*?)<\/span>/i
-    );
-    const dateMatch = inner.match(
-      /<span[^>]*class=["'][^"']*job-date-posted[^"']*["'][^>]*>([\s\S]*?)<\/span>/i
-    );
+    const innerLocs = extractLocationSpans(inner);
+    const locationHints = innerLocs.length > 0 ? innerLocs : extractLocationSpans(cardHtml);
+    const dateMatch =
+      inner.match(
+        /<span[^>]*class=["'][^"']*\bjob-date-posted\b[^"']*["'][^>]*>([\s\S]*?)<\/span>/i
+      ) ??
+      cardHtml.match(
+        /<span[^>]*class=["'][^"']*\bjob-date-posted\b[^"']*["'][^>]*>([\s\S]*?)<\/span>/i
+      );
 
-    const locText = htmlToText(locMatch?.[1]);
     const dateText = htmlToText(dateMatch?.[1]);
 
     seen.add(externalId);
@@ -64,10 +80,22 @@ export function parseRadancyListHtml(
       title,
       sourceUrl,
       applyUrl: sourceUrl,
-      locationHints: locText ? [locText] : [],
+      locationHints,
       postedAt: dateText || undefined,
-      raw: { sourceUrl, locText, dateText },
+      raw: { sourceUrl, locationHints, dateText },
     });
+  };
+
+  for (const card of html.matchAll(cardRegex)) {
+    const cardHtml = card[1] ?? "";
+    if (!linkRe.test(cardHtml)) continue;
+    for (const m of cardHtml.matchAll(anchorRegex)) {
+      if (m[1]) parseAnchor(m[1], m[2] ?? "", cardHtml);
+    }
+  }
+
+  for (const m of html.matchAll(anchorRegex)) {
+    if (m[1]) parseAnchor(m[1], m[2] ?? "", m[2] ?? "");
   }
 
   const totalPagesMatch = html.match(/data-total-pages=["'](\d+)["']/i);
@@ -78,6 +106,7 @@ export function parseRadancyListHtml(
 
 export const radancyAdapter: JobBoardAdapter = {
   type: "radancy",
+  needsExternalDetail: () => true,
 
   async listJobs(ctx: ScrapeContext, company: CompanyConfig): Promise<ListJobsResult> {
     if (company.adapter.type !== "radancy") {
@@ -93,17 +122,40 @@ export const radancyAdapter: JobBoardAdapter = {
     for (let page = 1; page <= cfg.maxPages; page++) {
       if (totalPages !== null && page > totalPages) break;
 
-      const sep = cfg.searchPath.includes("?") ? "&" : "?";
-      const url =
-        page === 1
-          ? `${cfg.origin}${cfg.searchPath}`
-          : `${cfg.origin}${cfg.searchPath}${sep}p=${page}`;
-
       let html: string;
       try {
-        html = await ctx.fetchText(url, {
-          headers: { Accept: "text/html,application/xhtml+xml" },
-        });
+        if (cfg.resultsPath) {
+          const params = new URLSearchParams({
+            ActiveFacetID: "0",
+            CurrentPage: String(page),
+            RecordsPerPage: String(cfg.recordsPerPage ?? 100),
+            Distance: "50",
+            RadiusUnitType: "0",
+            Keywords: "",
+            Location: cfg.location ?? "",
+            ShowRadius: "False",
+            IsPagination: page > 1 ? "True" : "False",
+            SearchType: "5",
+            SearchResultsModuleName: "Search Results",
+            SearchFiltersModuleName: "Search Filters",
+            SortCriteria: "0",
+            SortDirection: "0",
+            FacetType: "0",
+          });
+          const url = `${cfg.origin}${cfg.resultsPath}?${params.toString()}`;
+          const payload = await ctx.fetchJson<{ results?: string; hasJobs?: boolean }>(url);
+          if (payload.hasJobs === false || !payload.results) break;
+          html = payload.results;
+        } else {
+          const sep = cfg.searchPath.includes("?") ? "&" : "?";
+          const url =
+            page === 1
+              ? `${cfg.origin}${cfg.searchPath}`
+              : `${cfg.origin}${cfg.searchPath}${sep}p=${page}`;
+          html = await ctx.fetchText(url, {
+            headers: { Accept: "text/html,application/xhtml+xml" },
+          });
+        }
       } catch (err) {
         if (summaries.length > 0) {
           truncated = true;
@@ -160,24 +212,24 @@ export const radancyAdapter: JobBoardAdapter = {
 
     const p = extractJsonLdJobPostings(html)[0];
     if (p) {
-      const locHints = (p.jobLocation ?? [])
-        .map((l) =>
-          [
-            l.address?.addressLocality,
-            l.address?.addressRegion,
-            typeof l.address?.addressCountry === "string"
-              ? l.address.addressCountry
-              : l.address?.addressCountry?.name,
-          ]
-            .filter(Boolean)
-            .join(", ")
-        )
-        .filter(Boolean);
+      const mergedLocs = new Set<string>(summary.locationHints ?? []);
+      for (const l of p.jobLocation ?? []) {
+        const joined = [
+          l.address?.addressLocality,
+          l.address?.addressRegion,
+          typeof l.address?.addressCountry === "string"
+            ? l.address.addressCountry
+            : l.address?.addressCountry?.name,
+        ]
+          .filter(Boolean)
+          .join(", ");
+        if (joined) mergedLocs.add(joined);
+      }
 
       return {
         ...summary,
         title: p.title ?? summary.title,
-        locationHints: locHints.length > 0 ? locHints : summary.locationHints,
+        locationHints: [...mergedLocs],
         postedAt: p.datePosted ?? summary.postedAt,
         expiresAt: p.validThrough,
         employmentType: Array.isArray(p.employmentType)
@@ -190,18 +242,25 @@ export const radancyAdapter: JobBoardAdapter = {
         payMax: p.baseSalary?.value?.maxValue ?? p.baseSalary?.value?.value,
         payCurrency: p.baseSalary?.currency,
         payPeriod: mapUnitText(p.baseSalary?.value?.unitText),
-        rawDetail: { jsonLd: p },
+        rawDetail: { jsonLd: p, locationHints: [...mergedLocs] },
       };
     }
 
-    const atsDesc = html.match(
-      /<div[^>]*class=["'][^"']*ats-description[^"']*["'][^>]*>([\s\S]*?)<\/div>/i
+    const atsDesc = extractBalancedElementInnerHtml(
+      html,
+      /<div\b[^>]*class=["'][^"']*\bats-description\b[^"']*["'][^>]*>/i
     );
+    const descriptionText = atsDesc ? undefined : extractMainContentText(html);
     return {
       ...summary,
-      descriptionHtml: atsDesc?.[1] ?? undefined,
-      descriptionText: atsDesc?.[1] ? undefined : htmlToText(html).slice(0, 15_000),
-      rawDetail: { source: atsDesc ? "ats_description" : "html_text" },
+      descriptionHtml: atsDesc,
+      descriptionText,
+      rawDetail: {
+        source: atsDesc ? "ats_description" : "html_main",
+        descriptionHtml: atsDesc,
+        descriptionText,
+        locationHints: summary.locationHints,
+      },
     };
   },
 };

@@ -19,6 +19,7 @@ export interface ListJobsResult {
 
 export interface JobBoardAdapter {
   type: AdapterType;
+  needsExternalDetail?: (company: CompanyConfig) => boolean;
   listJobs(ctx: ScrapeContext, company: CompanyConfig): Promise<RawJobSummary[] | ListJobsResult>;
   fetchJobDetail?(
     ctx: ScrapeContext,

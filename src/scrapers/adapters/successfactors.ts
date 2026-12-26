@@ -1,8 +1,23 @@
 import type { CompanyConfig } from "../../config/companies/schema.ts";
-import { decodeHtmlEntities, extractJsonLdJobPostings, htmlToText } from "../../extract/html.ts";
-import type { RawJobDetail, RawJobSummary } from "../../types/domain.ts";
+import {
+  decodeHtmlEntities,
+  extractBalancedElementInnerHtml,
+  extractJsonLdJobPostings,
+  extractMainContentText,
+  htmlToText,
+} from "../../extract/html.ts";
+import type { PayPeriod, RawJobDetail, RawJobSummary } from "../../types/domain.ts";
 import { HttpError } from "../http.ts";
 import type { JobBoardAdapter, ListJobsResult, ScrapeContext } from "../types.ts";
+
+function mapUnitText(unit: string | undefined): PayPeriod {
+  if (!unit) return "unspecified";
+  const u = unit.toLowerCase();
+  if (u.includes("hour")) return "hourly";
+  if (u.includes("month")) return "monthly";
+  if (u.includes("year") || u.includes("ann")) return "annual";
+  return "unspecified";
+}
 
 /**
  * Pure HTML parser for SAP SuccessFactors RMK / Jobs2Web search result pages.
@@ -63,6 +78,7 @@ export function parseSuccessFactorsListHtml(
 
 export const successFactorsAdapter: JobBoardAdapter = {
   type: "successfactors",
+  needsExternalDetail: () => true,
 
   async listJobs(ctx: ScrapeContext, company: CompanyConfig): Promise<ListJobsResult> {
     if (company.adapter.type !== "successfactors") {
@@ -151,26 +167,56 @@ export const successFactorsAdapter: JobBoardAdapter = {
 
     const jsonLd = extractJsonLdJobPostings(html)[0];
     if (jsonLd?.description) {
+      const mergedLocs = new Set<string>(summary.locationHints ?? []);
+      for (const l of jsonLd.jobLocation ?? []) {
+        const joined = [
+          l.address?.addressLocality,
+          l.address?.addressRegion,
+          typeof l.address?.addressCountry === "string"
+            ? l.address.addressCountry
+            : l.address?.addressCountry?.name,
+        ]
+          .filter(Boolean)
+          .join(", ");
+        if (joined) mergedLocs.add(joined);
+      }
+      const empType = Array.isArray(jsonLd.employmentType)
+        ? jsonLd.employmentType.join(", ")
+        : jsonLd.employmentType;
       return {
         ...summary,
         title: jsonLd.title ?? summary.title,
+        locationHints: [...mergedLocs],
         postedAt: jsonLd.datePosted ?? summary.postedAt,
         expiresAt: jsonLd.validThrough,
+        employmentType: empType ?? summary.employmentType,
+        workModeHint: jsonLd.jobLocationType === "TELECOMMUTE" ? "remote" : summary.workModeHint,
         descriptionHtml: jsonLd.description,
         qualificationsHtml: jsonLd.qualifications,
-        rawDetail: { jsonLd },
+        payMin: jsonLd.baseSalary?.value?.minValue ?? jsonLd.baseSalary?.value?.value,
+        payMax: jsonLd.baseSalary?.value?.maxValue ?? jsonLd.baseSalary?.value?.value,
+        payCurrency: jsonLd.baseSalary?.currency,
+        payPeriod: mapUnitText(jsonLd.baseSalary?.value?.unitText),
+        rawDetail: { jsonLd, locationHints: [...mergedLocs] },
       };
     }
 
     // RMK standard description container: itemprop="description" or class="jobdescription"
-    const descMatch = html.match(
-      /<(?:span|div)[^>]*(?:itemprop=["']description["']|class=["'][^"']*jobdescription[^"']*["'])[^>]*>([\s\S]*?)<\/(?:span|div)>/i
+    const descHtml = extractBalancedElementInnerHtml(
+      html,
+      /<(?:span|div)\b[^>]*(?:itemprop=["']description["']|class=["'][^"']*\bjobdescription\b[^"']*["'])[^>]*>/i
     );
+    const descriptionText = descHtml ? undefined : extractMainContentText(html);
     return {
       ...summary,
-      descriptionHtml: descMatch?.[1] ?? undefined,
-      descriptionText: descMatch?.[1] ? undefined : htmlToText(html).slice(0, 15_000),
-      rawDetail: { source: descMatch ? "rmk_description" : "html_text" },
+      descriptionHtml: descHtml,
+      descriptionText,
+      rawDetail: {
+        source: descHtml ? "rmk_description" : "html_main",
+        descriptionHtml: descHtml,
+        descriptionText,
+        locationHints: summary.locationHints,
+      },
     };
   },
 };

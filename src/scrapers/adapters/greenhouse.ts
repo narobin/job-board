@@ -19,6 +19,8 @@ interface GreenhouseResponse {
 
 export const greenhouseAdapter: JobBoardAdapter = {
   type: "greenhouse",
+  needsExternalDetail: (company) =>
+    company.adapter.type === "greenhouse" && !company.adapter.includeContent,
 
   async listJobs(ctx: ScrapeContext, company: CompanyConfig): Promise<RawJobSummary[]> {
     if (company.adapter.type !== "greenhouse") {
@@ -47,6 +49,7 @@ export const greenhouseAdapter: JobBoardAdapter = {
         department: job.departments?.[0]?.name,
         locationHints: [...locationHints],
         postedAt: job.first_published ?? job.updated_at,
+        updatedAt: job.updated_at ?? job.first_published,
         raw: job,
       };
     });
@@ -72,13 +75,24 @@ export const greenhouseAdapter: JobBoardAdapter = {
     const detail = await ctx.fetchJson<{
       content?: string;
       absolute_url?: string;
+      location?: { name?: string };
+      offices?: Array<{ name?: string; location?: string }>;
       departments?: Array<{ name?: string }>;
       updated_at?: string;
     }>(detailUrl);
 
+    const locationHints = new Set<string>(summary.locationHints ?? []);
+    if (detail.location?.name) locationHints.add(detail.location.name);
+    for (const office of detail.offices ?? []) {
+      if (office.location) locationHints.add(office.location);
+      else if (office.name) locationHints.add(office.name);
+    }
+
     return {
       ...summary,
       department: summary.department ?? detail.departments?.[0]?.name,
+      locationHints: [...locationHints],
+      updatedAt: detail.updated_at ?? summary.updatedAt,
       descriptionHtml: detail.content,
       rawDetail: detail,
     };

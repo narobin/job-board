@@ -221,3 +221,57 @@ export function extractLinksFromHtml(html: string, baseUrl: string): string[] {
   }
   return [...urls];
 }
+
+/**
+ * Extracts the inner HTML of the first element matching `openTagRegex`,
+ * respecting nested tags of the same tag name so descriptions containing
+ * nested `<div>` or `<span>` wrappers are not prematurely truncated.
+ */
+export function extractBalancedElementInnerHtml(
+  html: string,
+  openTagRegex: RegExp
+): string | undefined {
+  const match = openTagRegex.exec(html);
+  if (!match) return undefined;
+
+  const fullOpenTag = match[0];
+  const tagMatch = fullOpenTag.match(/^<([a-zA-Z0-9-]+)/);
+  const tagName = tagMatch?.[1]?.toLowerCase();
+  if (!tagName) return undefined;
+
+  const innerStart = match.index + fullOpenTag.length;
+  const tagRe = new RegExp(`<(\\/)?${tagName}\\b[^>]*>`, "gi");
+  tagRe.lastIndex = innerStart;
+
+  let depth = 1;
+  for (let m = tagRe.exec(html); m !== null; m = tagRe.exec(html)) {
+    const isClosing = Boolean(m[1]);
+    const isSelfClosing = m[0].endsWith("/>");
+    if (isClosing) {
+      depth--;
+      if (depth === 0) {
+        return html.slice(innerStart, m.index);
+      }
+    } else if (!isSelfClosing) {
+      depth++;
+    }
+  }
+
+  return undefined;
+}
+
+/**
+ * Strips common non-content boilerplate regions before falling back to full-page text.
+ */
+export function extractMainContentText(html: string, maxLen = 15_000): string {
+  const mainMatch = extractBalancedElementInnerHtml(html, /<main\b[^>]*>/i);
+  const source = mainMatch ?? html;
+  const cleaned = source
+    .replace(
+      /<(?:header|footer|nav|aside|form)\b[\s\S]*?<\/(?:header|footer|nav|aside|form)>/gi,
+      " "
+    )
+    .replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style[\s\S]*?<\/style>/gi, " ");
+  return htmlToText(cleaned).slice(0, maxLen);
+}

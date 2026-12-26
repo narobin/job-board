@@ -33,6 +33,8 @@ interface EightfoldDetailResponse {
 
 export const eightfoldAdapter: JobBoardAdapter = {
   type: "eightfold",
+  needsExternalDetail: (company) =>
+    company.adapter.type === "eightfold" && company.adapter.fetchDetails,
 
   async listJobs(ctx: ScrapeContext, company: CompanyConfig): Promise<ListJobsResult> {
     if (company.adapter.type !== "eightfold") {
@@ -107,6 +109,11 @@ export const eightfoldAdapter: JobBoardAdapter = {
           department: pos.department,
           locationHints,
           postedAt: pos.postedTs
+            ? String(pos.postedTs)
+            : pos.creationTs
+              ? String(pos.creationTs)
+              : undefined,
+          updatedAt: pos.postedTs
             ? String(pos.postedTs)
             : pos.creationTs
               ? String(pos.creationTs)

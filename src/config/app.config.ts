@@ -24,6 +24,10 @@ interface AppConfig {
     readonly defaultUiState: "";
     readonly maxJobsPerCompany: number;
     readonly maxDetailFetchesPerCompany: number;
+    readonly detailRefreshDays: number;
+    readonly detailRefreshQuotaFraction: number;
+    readonly maxDetailRetryAttempts: number;
+    readonly staleRunMinutes: number;
   };
   readonly http: {
     readonly userAgent: string;
@@ -88,6 +92,10 @@ export const APP_CONFIG: AppConfig = {
     defaultUiState: "",
     maxJobsPerCompany: 5000,
     maxDetailFetchesPerCompany: 200,
+    detailRefreshDays: 14,
+    detailRefreshQuotaFraction: 0.15,
+    maxDetailRetryAttempts: 3,
+    staleRunMinutes: 30,
   },
 
   /**

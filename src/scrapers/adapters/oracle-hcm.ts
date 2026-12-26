@@ -35,6 +35,8 @@ interface OracleDetailResponse {
 
 export const oracleHcmAdapter: JobBoardAdapter = {
   type: "oracle_hcm",
+  needsExternalDetail: (company) =>
+    company.adapter.type === "oracle_hcm" && company.adapter.fetchDetails,
 
   async listJobs(ctx: ScrapeContext, company: CompanyConfig): Promise<ListJobsResult> {
     if (company.adapter.type !== "oracle_hcm") {
@@ -53,12 +55,12 @@ export const oracleHcmAdapter: JobBoardAdapter = {
       if (offset >= total) break;
 
       const finderParts = [
-        `siteNumber=${siteNumber}`,
+        `siteNumber=${encodeURIComponent(siteNumber)}`,
         "facetsList=LOCATIONS%3BWORK_LOCATIONS%3BWORKPLACE_TYPES%3BTITLES%3BCATEGORIES",
         `limit=${pageSize}`,
         `offset=${offset}`,
       ];
-      if (locationId) finderParts.push(`locationId=${locationId}`);
+      if (locationId) finderParts.push(`locationId=${encodeURIComponent(locationId)}`);
 
       const url = `https://${host}/hcmRestApi/resources/latest/recruitingCEJobRequisitions?onlyData=true&expand=requisitionList.secondaryLocations&finder=findReqs;${finderParts.join(",")}`;
 
@@ -107,6 +109,7 @@ export const oracleHcmAdapter: JobBoardAdapter = {
           department: req.JobFamily,
           locationHints: [...locationHints],
           postedAt: req.PostedDate ?? req.ExternalPostedStartDate,
+          updatedAt: req.PostedDate ?? req.ExternalPostedStartDate,
           employmentType: req.JobSchedule,
           workModeHint: req.WorkplaceType,
           raw: req,
@@ -143,13 +146,21 @@ export const oracleHcmAdapter: JobBoardAdapter = {
     }
 
     const { host, siteNumber } = company.adapter;
-    const url = `https://${host}/hcmRestApi/resources/latest/recruitingCEJobRequisitionDetails?onlyData=true&finder=ById;Id=%22${encodeURIComponent(summary.externalId)}%22,siteNumber=${siteNumber}`;
+    const url = `https://${host}/hcmRestApi/resources/latest/recruitingCEJobRequisitionDetails?onlyData=true&finder=ById;Id=%22${encodeURIComponent(summary.externalId)}%22,siteNumber=${encodeURIComponent(siteNumber)}`;
     const data = await ctx.fetchJson<OracleDetailResponse>(url);
     const detail = data.items?.[0];
     if (!detail) return { ...summary, descriptionText: raw.ShortDescriptionStr };
 
+    const locationHints = new Set<string>(summary.locationHints ?? []);
+    if (detail.PrimaryLocation) locationHints.add(detail.PrimaryLocation);
+    for (const sec of detail.secondaryLocations ?? []) {
+      if (sec.Name) locationHints.add(sec.Name);
+    }
+
     return {
       ...summary,
+      locationHints: [...locationHints],
+      workModeHint: detail.WorkplaceType ?? summary.workModeHint,
       postedAt: detail.ExternalPostedStartDate ?? summary.postedAt,
       expiresAt: detail.ExternalPostedEndDate ?? summary.expiresAt,
       employmentType: detail.JobSchedule ?? summary.employmentType,

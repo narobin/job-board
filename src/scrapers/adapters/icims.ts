@@ -1,8 +1,45 @@
 import type { CompanyConfig } from "../../config/companies/schema.ts";
-import { decodeHtmlEntities, extractJsonLdJobPostings, htmlToText } from "../../extract/html.ts";
-import type { RawJobDetail, RawJobSummary } from "../../types/domain.ts";
+import {
+  decodeHtmlEntities,
+  extractBalancedElementInnerHtml,
+  extractJsonLdJobPostings,
+  extractMainContentText,
+  htmlToText,
+} from "../../extract/html.ts";
+import type { PayPeriod, RawJobDetail, RawJobSummary } from "../../types/domain.ts";
 import { HttpError } from "../http.ts";
 import type { JobBoardAdapter, ListJobsResult, ScrapeContext } from "../types.ts";
+
+function mapUnitText(unit: string | undefined): PayPeriod {
+  if (!unit) return "unspecified";
+  const u = unit.toLowerCase();
+  if (u.includes("hour")) return "hourly";
+  if (u.includes("month")) return "monthly";
+  if (u.includes("year") || u.includes("ann")) return "annual";
+  return "unspecified";
+}
+
+function extractIcimsLocations(rowHtml: string): string[] {
+  const locs = new Set<string>();
+  const locBlockMatch = rowHtml.match(
+    /<(?:div|span|dd|td)\b[^>]*class=["'][^"']*(?:iCIMS_JobHeaderData|col-xs-6|header\s+left)[^"']*["'][^>]*>([\s\S]*?)<\/(?:div|span|dd|td)>/gi
+  );
+  for (const block of locBlockMatch ?? []) {
+    if (!/location/i.test(block)) continue;
+    const cleaned = htmlToText(block)
+      .replace(/^Job\s+Locations?\s*:?\s*/i, "")
+      .trim();
+    if (cleaned && cleaned.length <= 120) locs.add(cleaned);
+  }
+  const simpleMatch = rowHtml.match(
+    /<span[^>]*class=["'][^"']*sr-only[^"']*["'][^>]*>\s*Job\s+Locations?\s*<\/span>\s*([^<]+)/i
+  );
+  if (simpleMatch?.[1]) {
+    const cleaned = htmlToText(simpleMatch[1]).trim();
+    if (cleaned) locs.add(cleaned);
+  }
+  return [...locs];
+}
 
 /**
  * Pure HTML parser for iCIMS `in_iframe=1` search pages.
@@ -10,47 +47,69 @@ import type { JobBoardAdapter, ListJobsResult, ScrapeContext } from "../types.ts
  */
 export function parseIcimsListHtml(
   html: string,
-  origin: string
+  origin: string,
+  currentPage = 0
 ): { jobs: RawJobSummary[]; hasNextPage: boolean } {
   const jobs: RawJobSummary[] = [];
   const seen = new Set<string>();
 
   const anchorRegex =
     /<a[^>]*class=["'][^"']*iCIMS_Anchor[^"']*["'][^>]*href=["']([^"']*\/jobs\/\d+\/[^"']*)["'][^>]*>([\s\S]*?)<\/a>/gi;
+  const rowOpenRegex = /<(?:div|tr|li)\b[^>]*class=["'][^"']*\brow\b[^"']*["'][^>]*>/gi;
 
-  for (const m of html.matchAll(anchorRegex)) {
-    const rawHref = m[1]?.trim();
-    const inner = m[2] ?? "";
-    if (!rawHref) continue;
-
-    const sourceUrl = new URL(decodeHtmlEntities(rawHref), origin).toString().split("?")[0] ?? "";
-    if (!sourceUrl) continue;
+  const addFromAnchor = (rawHref: string, inner: string, rowHtml: string) => {
+    const sourceUrl =
+      new URL(decodeHtmlEntities(rawHref.trim()), origin).toString().split("?")[0] ?? "";
+    if (!sourceUrl) return;
     const idMatch = sourceUrl.match(/\/jobs\/(\d+)\//);
     const externalId = idMatch?.[1] ?? sourceUrl.slice(-80);
-    if (seen.has(externalId)) continue;
+    if (seen.has(externalId)) return;
 
     const title = htmlToText(inner)
       .replace(/^Job\s+Title\s*/i, "")
       .trim();
-    if (!title) continue;
+    if (!title) return;
 
+    const locationHints = extractIcimsLocations(rowHtml);
     seen.add(externalId);
     jobs.push({
       externalId,
       title,
       sourceUrl,
       applyUrl: sourceUrl,
-      locationHints: [],
-      raw: { sourceUrl },
+      locationHints,
+      raw: { sourceUrl, locationHints },
     });
+  };
+
+  for (let m = rowOpenRegex.exec(html); m !== null; m = rowOpenRegex.exec(html)) {
+    const rowHtml = extractBalancedElementInnerHtml(
+      html.slice(m.index),
+      /<(?:div|tr|li)\b[^>]*class=["'][^"']*\brow\b[^"']*["'][^>]*>/i
+    );
+    if (!rowHtml) continue;
+    for (const a of rowHtml.matchAll(anchorRegex)) {
+      if (a[1]) addFromAnchor(a[1], a[2] ?? "", rowHtml);
+    }
   }
 
-  const hasNextPage = /class=["'][^"']*iCIMS_PagingBatch[^"']*["'][\s\S]{0,600}pr=\d+/i.test(html);
+  for (const m of html.matchAll(anchorRegex)) {
+    if (m[1]) addFromAnchor(m[1], m[2] ?? "", "");
+  }
+
+  const pagingHtml =
+    extractBalancedElementInnerHtml(
+      html,
+      /<div\b[^>]*class=["'][^"']*\biCIMS_PagingBatch\b[^"']*["'][^>]*>/i
+    ) ?? "";
+  const nextPageRe = new RegExp(`[?&]pr=${currentPage + 1}(?:[&"']|$)`, "i");
+  const hasNextPage = nextPageRe.test(pagingHtml);
   return { jobs, hasNextPage };
 }
 
 export const icimsAdapter: JobBoardAdapter = {
   type: "icims",
+  needsExternalDetail: () => true,
 
   async listJobs(ctx: ScrapeContext, company: CompanyConfig): Promise<ListJobsResult> {
     if (company.adapter.type !== "icims") {
@@ -85,7 +144,7 @@ export const icimsAdapter: JobBoardAdapter = {
         throw err;
       }
 
-      const parsed = parseIcimsListHtml(html, cfg.origin);
+      const parsed = parseIcimsListHtml(html, cfg.origin, page);
       if (parsed.jobs.length === 0) break;
 
       let newOnPage = 0;
@@ -123,40 +182,56 @@ export const icimsAdapter: JobBoardAdapter = {
 
     const p = extractJsonLdJobPostings(html)[0];
     if (p) {
-      const locHints = (p.jobLocation ?? [])
-        .map((l) =>
-          [
-            l.address?.addressLocality,
-            l.address?.addressRegion,
-            typeof l.address?.addressCountry === "string"
-              ? l.address.addressCountry
-              : l.address?.addressCountry?.name,
-          ]
-            .filter(Boolean)
-            .join(", ")
-        )
-        .filter(Boolean);
+      const mergedLocs = new Set<string>(summary.locationHints ?? []);
+      for (const l of p.jobLocation ?? []) {
+        const joined = [
+          l.address?.addressLocality,
+          l.address?.addressRegion,
+          typeof l.address?.addressCountry === "string"
+            ? l.address.addressCountry
+            : l.address?.addressCountry?.name,
+        ]
+          .filter(Boolean)
+          .join(", ");
+        if (joined) mergedLocs.add(joined);
+      }
+      const empType = Array.isArray(p.employmentType)
+        ? p.employmentType.join(", ")
+        : p.employmentType;
 
       return {
         ...summary,
         title: p.title ?? summary.title,
-        locationHints: locHints.length > 0 ? locHints : summary.locationHints,
+        locationHints: [...mergedLocs],
         postedAt: p.datePosted ?? summary.postedAt,
         expiresAt: p.validThrough,
+        employmentType: empType ?? summary.employmentType,
+        workModeHint: p.jobLocationType === "TELECOMMUTE" ? "remote" : summary.workModeHint,
         descriptionHtml: p.description,
         qualificationsHtml: p.qualifications,
-        rawDetail: { jsonLd: p },
+        payMin: p.baseSalary?.value?.minValue ?? p.baseSalary?.value?.value,
+        payMax: p.baseSalary?.value?.maxValue ?? p.baseSalary?.value?.value,
+        payCurrency: p.baseSalary?.currency,
+        payPeriod: mapUnitText(p.baseSalary?.value?.unitText),
+        rawDetail: { jsonLd: p, locationHints: [...mergedLocs] },
       };
     }
 
-    const contentMatch = html.match(
-      /<div[^>]*class=["'][^"']*iCIMS_JobContent[^"']*["'][^>]*>([\s\S]*?)<\/div>\s*<\/div>/i
+    const contentHtml = extractBalancedElementInnerHtml(
+      html,
+      /<div\b[^>]*class=["'][^"']*\biCIMS_JobContent\b[^"']*["'][^>]*>/i
     );
+    const descriptionText = contentHtml ? undefined : extractMainContentText(html);
     return {
       ...summary,
-      descriptionHtml: contentMatch?.[1] ?? undefined,
-      descriptionText: contentMatch?.[1] ? undefined : htmlToText(html).slice(0, 15_000),
-      rawDetail: { source: contentMatch ? "icims_content" : "html_text" },
+      descriptionHtml: contentHtml,
+      descriptionText,
+      rawDetail: {
+        source: contentHtml ? "icims_content" : "html_main",
+        descriptionHtml: contentHtml,
+        descriptionText,
+        locationHints: summary.locationHints,
+      },
     };
   },
 };

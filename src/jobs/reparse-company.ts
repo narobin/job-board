@@ -22,6 +22,71 @@ function mapPayPeriod(raw: unknown): PayPeriod {
   return "unspecified";
 }
 
+function collectLocationHints(
+  fallbackLocationsText: string,
+  rawSummary: Record<string, unknown>,
+  rawDetail: Record<string, unknown>,
+  detailInfo: Record<string, unknown>,
+  jsonLd: Record<string, unknown> | undefined,
+  eightfoldData: Record<string, unknown> | undefined
+): string[] {
+  const hints = new Set<string>();
+  const add = (val: unknown) => {
+    const s = asNonEmptyString(val);
+    if (s) hints.add(s);
+  };
+  const addArray = (val: unknown) => {
+    if (!Array.isArray(val)) return;
+    for (const item of val) {
+      if (typeof item === "string") add(item);
+      else if (isRecord(item)) add(item["Name"] ?? item["LocationName"] ?? item["location"]);
+    }
+  };
+
+  add(detailInfo["location"]);
+  addArray(detailInfo["additionalLocations"]);
+  add(rawSummary["PrimaryLocation"]);
+  addArray(rawSummary["secondaryLocations"]);
+  addArray(rawSummary["PositionLocation"]);
+  add(rawSummary["PositionLocationDisplay"]);
+  addArray(eightfoldData?.["standardizedLocations"]);
+  addArray(eightfoldData?.["locations"]);
+  addArray(rawSummary["standardizedLocations"]);
+  addArray(rawSummary["locations"]);
+  add(rawSummary["cityState"]);
+  add(rawSummary["location"]);
+  addArray(rawSummary["multi_location"]);
+  addArray(rawDetail["locationHints"]);
+
+  const rawJsonLdLocs = jsonLd?.["jobLocation"];
+  const locList = Array.isArray(rawJsonLdLocs)
+    ? rawJsonLdLocs
+    : isRecord(rawJsonLdLocs)
+      ? [rawJsonLdLocs]
+      : [];
+  for (const l of locList) {
+    if (!isRecord(l) || !isRecord(l["address"])) continue;
+    const addr = l["address"];
+    const country =
+      typeof addr["addressCountry"] === "string"
+        ? addr["addressCountry"]
+        : isRecord(addr["addressCountry"])
+          ? asNonEmptyString(addr["addressCountry"]["name"])
+          : undefined;
+    const joined = [
+      asNonEmptyString(addr["addressLocality"]),
+      asNonEmptyString(addr["addressRegion"]),
+      country,
+    ]
+      .filter(Boolean)
+      .join(", ");
+    if (joined) hints.add(joined);
+  }
+
+  if (hints.size > 0) return [...hints];
+  return fallbackLocationsText ? fallbackLocationsText.split(" • ") : [];
+}
+
 /**
  * Re-runs deterministic extraction from saved R2 raw payloads without
  * re-fetching external job boards, preserving ATS-provided metadata.
@@ -66,6 +131,11 @@ export async function reparseCompanyFromR2(
 
       const rawSummary = asRecord(payload.summary);
       const rawDetail = asRecord(payload.detail);
+      if (rawSummary["truncated"] === true || rawDetail["truncated"] === true) {
+        skipped++;
+        continue;
+      }
+
       const detailInfo = isRecord(rawDetail["jobPostingInfo"])
         ? rawDetail["jobPostingInfo"]
         : rawDetail;
@@ -76,19 +146,66 @@ export async function reparseCompanyFromR2(
           : undefined;
       const eightfoldData = isRecord(rawDetail["data"]) ? rawDetail["data"] : undefined;
 
+      const leverLists = Array.isArray(rawSummary["lists"])
+        ? rawSummary["lists"]
+            .filter(isRecord)
+            .map(
+              (l) =>
+                `<h3>${asNonEmptyString(l["text"]) ?? ""}</h3>${asNonEmptyString(l["content"]) ?? ""}`
+            )
+            .join("\n")
+        : "";
+      const leverHtml =
+        asNonEmptyString(rawSummary["description"]) ||
+        leverLists ||
+        asNonEmptyString(rawSummary["additional"])
+          ? [
+              asNonEmptyString(rawSummary["description"]) ?? "",
+              leverLists,
+              asNonEmptyString(rawSummary["additional"]) ?? "",
+            ]
+              .filter(Boolean)
+              .join("\n")
+          : undefined;
+
+      const usaDetails =
+        isRecord(rawSummary["UserArea"]) && isRecord(rawSummary["UserArea"]["Details"])
+          ? rawSummary["UserArea"]["Details"]
+          : undefined;
+      const usaDuties = Array.isArray(usaDetails?.["MajorDuties"])
+        ? usaDetails["MajorDuties"].filter((d): d is string => typeof d === "string")
+        : [];
+      const usaDescriptionText = usaDetails
+        ? [
+            asNonEmptyString(usaDetails["JobSummary"]) ?? "",
+            usaDuties.length > 0 ? `\nDuties:\n${usaDuties.join("\n")}` : "",
+            asNonEmptyString(usaDetails["SecurityClearance"])
+              ? `\nSecurity Clearance: ${asNonEmptyString(usaDetails["SecurityClearance"])}`
+              : "",
+          ]
+            .filter(Boolean)
+            .join("\n")
+        : undefined;
+
       const descriptionHtml =
         asNonEmptyString(rawSummary["content"]) ??
         asNonEmptyString(rawDetail["content"]) ??
         asNonEmptyString(rawSummary["descriptionHtml"]) ??
+        asNonEmptyString(rawDetail["descriptionHtml"]) ??
         asNonEmptyString(detailInfo["jobDescription"]) ??
         asNonEmptyString(rawDetail["ExternalDescriptionStr"]) ??
         asNonEmptyString(eightfoldData?.["jobDescription"]) ??
         asNonEmptyString(jsonLd?.["description"]) ??
-        asNonEmptyString(rawDetail["description"]);
+        asNonEmptyString(rawDetail["description"]) ??
+        leverHtml;
 
       const qualificationsHtml =
         asNonEmptyString(rawDetail["ExternalQualificationsStr"]) ??
+        asNonEmptyString(rawDetail["qualificationsHtml"]) ??
         asNonEmptyString(jsonLd?.["qualifications"]);
+      const qualificationsText = qualificationsHtml
+        ? undefined
+        : asNonEmptyString(rawSummary["QualificationSummary"]);
 
       const mlSkills = Array.isArray(rawSummary["ml_skills"])
         ? rawSummary["ml_skills"].filter((s): s is string => typeof s === "string")
@@ -98,7 +215,9 @@ export async function reparseCompanyFromR2(
 
       const descriptionText = descriptionHtml
         ? undefined
-        : (asNonEmptyString(rawSummary["descriptionPlain"]) ??
+        : (asNonEmptyString(rawDetail["descriptionText"]) ??
+          asNonEmptyString(rawSummary["descriptionPlain"]) ??
+          (usaDescriptionText && usaDescriptionText.length > 0 ? usaDescriptionText : undefined) ??
           (teaser ? `${teaser}${skillsNote}`.trim() : undefined) ??
           asNonEmptyString(rawSummary["ShortDescriptionStr"]));
 
@@ -113,10 +232,15 @@ export async function reparseCompanyFromR2(
         asNonEmptyString(rawSummary["team"]) ??
         asNonEmptyString(rawSummary["category"]) ??
         asNonEmptyString(rawSummary["JobFamily"]) ??
+        asNonEmptyString(rawSummary["OrganizationName"]) ??
         asNonEmptyString(rawCats?.["department"]) ??
         asNonEmptyString(firstDept?.["name"]);
 
       const empRaw = jsonLd?.["employmentType"];
+      const posSched = Array.isArray(rawSummary["PositionSchedule"])
+        ? rawSummary["PositionSchedule"]
+        : undefined;
+      const firstSched = isRecord(posSched?.[0]) ? posSched[0] : undefined;
       const employmentType =
         asNonEmptyString(detailInfo["timeType"]) ??
         asNonEmptyString(rawDetail["JobSchedule"]) ??
@@ -124,6 +248,7 @@ export async function reparseCompanyFromR2(
         asNonEmptyString(rawSummary["employmentType"]) ??
         asNonEmptyString(rawSummary["timeType"]) ??
         asNonEmptyString(rawSummary["type"]) ??
+        asNonEmptyString(firstSched?.["Name"]) ??
         asNonEmptyString(rawCats?.["commitment"]) ??
         (Array.isArray(empRaw)
           ? empRaw.filter((e): e is string => typeof e === "string").join(", ")
@@ -135,6 +260,7 @@ export async function reparseCompanyFromR2(
         asNonEmptyString(rawSummary["WorkplaceType"]) ??
         asNonEmptyString(rawSummary["workLocation"]) ??
         asNonEmptyString(rawSummary["workLocationOption"]) ??
+        (usaDetails?.["TeleworkEligible"] === true ? "hybrid" : undefined) ??
         (rawSummary["isRemote"] === true ? "remote" : undefined) ??
         (jsonLd?.["jobLocationType"] === "TELECOMMUTE" ? "remote" : undefined);
 
@@ -144,7 +270,14 @@ export async function reparseCompanyFromR2(
       const summaryComponents = Array.isArray(compensation?.["summaryComponents"])
         ? compensation["summaryComponents"]
         : undefined;
-      const ashbyComp = isRecord(summaryComponents?.[0]) ? summaryComponents[0] : undefined;
+      const ashbyComp =
+        summaryComponents?.filter(isRecord).find((c) => {
+          const t = asNonEmptyString(c["compensationType"])?.toLowerCase() ?? "";
+          return t === "salary" || t === "hourly" || c["interval"] !== undefined;
+        }) ?? (isRecord(summaryComponents?.[0]) ? summaryComponents[0] : undefined);
+      const leverSalary = isRecord(rawSummary["salaryRange"])
+        ? rawSummary["salaryRange"]
+        : undefined;
       const jsonLdSalary = isRecord(jsonLd?.["baseSalary"]) ? jsonLd["baseSalary"] : undefined;
       const jsonLdSalaryVal = isRecord(jsonLdSalary?.["value"]) ? jsonLdSalary["value"] : undefined;
       const positionRemun = Array.isArray(rawSummary["PositionRemuneration"])
@@ -154,20 +287,26 @@ export async function reparseCompanyFromR2(
 
       const payMin =
         asFiniteNumber(ashbyComp?.["minValue"]) ??
+        asFiniteNumber(leverSalary?.["min"]) ??
         asFiniteNumber(jsonLdSalaryVal?.["minValue"]) ??
         asFiniteNumber(jsonLdSalaryVal?.["value"]) ??
         asFiniteNumber(usaPay?.["MinimumRange"]);
       const payMax =
         asFiniteNumber(ashbyComp?.["maxValue"]) ??
+        asFiniteNumber(leverSalary?.["max"]) ??
         asFiniteNumber(jsonLdSalaryVal?.["maxValue"]) ??
         asFiniteNumber(jsonLdSalaryVal?.["value"]) ??
         asFiniteNumber(usaPay?.["MaximumRange"]);
       const payCurrency =
         asNonEmptyString(ashbyComp?.["currencyCode"]) ??
+        asNonEmptyString(leverSalary?.["currency"]) ??
         asNonEmptyString(jsonLdSalary?.["currency"]) ??
         (usaPay ? "USD" : undefined);
       const payPeriod = mapPayPeriod(
-        ashbyComp?.["interval"] ?? jsonLdSalaryVal?.["unitText"] ?? usaPay?.["RateIntervalCode"]
+        ashbyComp?.["interval"] ??
+          leverSalary?.["interval"] ??
+          jsonLdSalaryVal?.["unitText"] ??
+          usaPay?.["RateIntervalCode"]
       );
 
       const meta = parseJsonRecord(row.extraction_meta_json);
@@ -179,7 +318,14 @@ export async function reparseCompanyFromR2(
         department,
         sourceUrl: row.source_url,
         applyUrl: row.apply_url ?? row.source_url,
-        locationHints: row.locations_text ? row.locations_text.split(" • ") : [],
+        locationHints: collectLocationHints(
+          row.locations_text,
+          rawSummary,
+          rawDetail,
+          detailInfo,
+          jsonLd,
+          eightfoldData
+        ),
         postedAt: row.posted_at ?? undefined,
         expiresAt: row.expires_at ?? undefined,
         employmentType,
@@ -187,6 +333,7 @@ export async function reparseCompanyFromR2(
         descriptionHtml,
         descriptionText,
         qualificationsHtml,
+        qualificationsText,
         payMin,
         payMax,
         payCurrency,
@@ -196,8 +343,10 @@ export async function reparseCompanyFromR2(
       };
 
       const extracted = await extractJobDeterministically(detail);
-      if (wasPending) {
-        (extracted.provenance as Record<string, unknown>)["detailPending"] = true;
+      const outMeta = extracted.provenance as Record<string, unknown>;
+      if (wasPending) outMeta["detailPending"] = true;
+      for (const key of ["detailGone", "detailAttempts", "detailFetchedAt", "sourceUpdatedAt"]) {
+        if (meta[key] !== undefined) outMeta[key] = meta[key];
       }
       await upsertExtractedJob(env.DB, company.slug, company.name, extracted, row.r2_key, now);
       reparsed++;

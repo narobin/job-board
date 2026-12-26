@@ -17,6 +17,7 @@ export interface CompanyDirectoryRow {
   active_count: number;
   intern_count: number;
   ohio_count: number;
+  pending_details_count: number;
 }
 
 function buildCompanyUpsertStatement(
@@ -141,7 +142,8 @@ export async function listCompaniesDirectory(
         SELECT 1 FROM job_locations jl
         JOIN locations l ON l.id = jl.location_id
         WHERE jl.job_id = j.id AND l.state = 'OH'
-      ) THEN 1 ELSE 0 END), 0) AS ohio_count
+      ) THEN 1 ELSE 0 END), 0) AS ohio_count,
+      COALESCE(SUM(CASE WHEN j.status = 'active' AND j.extraction_meta_json LIKE '%"detailPending":true%' THEN 1 ELSE 0 END), 0) AS pending_details_count
     FROM companies c
     LEFT JOIN jobs j ON j.company_slug = c.slug
     ${whereSql}

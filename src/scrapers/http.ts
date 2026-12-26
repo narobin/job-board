@@ -3,7 +3,7 @@ import type { AppEnv } from "../types/env.ts";
 import type { ScrapeContext } from "./types.ts";
 
 const MAX_RESPONSE_BYTES = 12_000_000;
-const MAX_RETRY_AFTER_MS = 15_000;
+const MAX_RETRY_AFTER_MS = 30_000;
 
 export class HttpError extends Error {
   status: number;
@@ -81,14 +81,18 @@ async function readBoundedText(response: Response, maxBytes: number): Promise<st
   return new TextDecoder().decode(merged);
 }
 
-async function fetchWithRetry(url: string, init: RequestInit = {}): Promise<Response> {
+async function fetchWithRetry(
+  url: string,
+  init: RequestInit = {},
+  timeoutMs = APP_CONFIG.http.timeoutMs
+): Promise<Response> {
   let lastError: unknown;
   // Give 429 rate-limit responses extra patience while still bounding runtime.
   const maxAttempts = Math.max(APP_CONFIG.http.retryAttempts + 1, 4);
 
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), APP_CONFIG.http.timeoutMs);
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
 
     try {
       const headers = new Headers(init.headers);
@@ -134,18 +138,32 @@ async function fetchWithRetry(url: string, init: RequestInit = {}): Promise<Resp
   throw lastError instanceof Error ? lastError : new Error(String(lastError));
 }
 
-export function createScrapeContext(env: AppEnv, companySlug: string): ScrapeContext {
+export function createScrapeContext(
+  env: AppEnv,
+  companySlug: string,
+  options?: { timeoutMs?: number | undefined }
+): ScrapeContext {
+  const timeoutMs = options?.timeoutMs ?? APP_CONFIG.http.timeoutMs;
   return {
     env,
     async fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
       const headers = new Headers(init?.headers);
       if (!headers.has("Accept")) headers.set("Accept", "application/json");
-      const res = await fetchWithRetry(url, { ...init, headers });
+      const res = await fetchWithRetry(url, { ...init, headers }, timeoutMs);
+      const contentType = res.headers.get("Content-Type")?.toLowerCase() ?? "";
       const text = await readBoundedText(res, MAX_RESPONSE_BYTES);
+      const trimmed = text.trimStart();
+      if (contentType.includes("text/html") || trimmed.startsWith("<")) {
+        const title = trimmed.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]?.trim();
+        const reason = title
+          ? `Unexpected HTML instead of JSON (HTTP ${res.status}): ${title}`
+          : `Unexpected HTML instead of JSON (HTTP ${res.status}) for ${url}`;
+        throw new Error(reason);
+      }
       return JSON.parse(text) as T;
     },
     async fetchText(url: string, init?: RequestInit): Promise<string> {
-      const res = await fetchWithRetry(url, init);
+      const res = await fetchWithRetry(url, init, timeoutMs);
       return readBoundedText(res, MAX_RESPONSE_BYTES);
     },
     sleep,

@@ -1,7 +1,8 @@
 import { APP_CONFIG } from "../../config/app.config.ts";
 import type { CompanyConfig } from "../../config/companies/schema.ts";
 import type { PayPeriod, RawJobDetail, RawJobSummary } from "../../types/domain.ts";
-import type { JobBoardAdapter, ScrapeContext } from "../types.ts";
+import { HttpError } from "../http.ts";
+import type { JobBoardAdapter, ListJobsResult, ScrapeContext } from "../types.ts";
 
 interface UsaJobsSearchResponse {
   SearchResult?: {
@@ -51,7 +52,7 @@ function mapRateInterval(code: string | undefined): PayPeriod {
 export const usajobsAdapter: JobBoardAdapter = {
   type: "usajobs",
 
-  async listJobs(ctx: ScrapeContext, company: CompanyConfig): Promise<RawJobSummary[]> {
+  async listJobs(ctx: ScrapeContext, company: CompanyConfig): Promise<ListJobsResult> {
     if (company.adapter.type !== "usajobs") {
       throw new Error(`Invalid adapter config for ${company.slug}`);
     }
@@ -66,11 +67,14 @@ export const usajobsAdapter: JobBoardAdapter = {
     const headers = {
       "Authorization-Key": apiKey,
       "User-Agent": ctx.env.USAJOBS_USER_AGENT ?? APP_CONFIG.http.userAgent,
-      Host: "data.usajobs.gov",
     };
 
     const summaries: RawJobSummary[] = [];
     const seen = new Set<string>();
+    let total = Number.POSITIVE_INFINITY;
+    let rawCount = 0;
+    let truncated = false;
+    let truncationReason: string | undefined;
 
     for (let page = 1; page <= cfg.maxPages; page++) {
       const params = new URLSearchParams({
@@ -82,11 +86,35 @@ export const usajobsAdapter: JobBoardAdapter = {
         params.set("Organization", cfg.organizationCodes.join(";"));
       }
       if (cfg.locationName) params.set("LocationName", cfg.locationName);
+      if (cfg.hiringPath) params.set("HiringPath", cfg.hiringPath);
 
       const url = `https://data.usajobs.gov/api/search?${params.toString()}`;
-      const data = await ctx.fetchJson<UsaJobsSearchResponse>(url, { headers });
+      let data: UsaJobsSearchResponse;
+      try {
+        data = await ctx.fetchJson<UsaJobsSearchResponse>(url, { headers });
+      } catch (err) {
+        if (summaries.length > 0) {
+          truncated = true;
+          truncationReason =
+            err instanceof HttpError
+              ? `Rate-limited/stopped at page ${page} (HTTP ${err.status})`
+              : `Stopped at page ${page}: ${err instanceof Error ? err.message : String(err)}`;
+          ctx.log("warn", "usajobs partial fetch preserved", {
+            fetched: summaries.length,
+            total,
+            reason: truncationReason,
+          });
+          break;
+        }
+        throw err;
+      }
+
+      if (typeof data.SearchResult?.SearchResultCountAll === "number") {
+        total = data.SearchResult.SearchResultCountAll;
+      }
       const items = data.SearchResult?.SearchResultItems ?? [];
       if (items.length === 0) break;
+      rawCount += items.length;
 
       for (const item of items) {
         const d = item.MatchedObjectDescriptor;
@@ -110,6 +138,7 @@ export const usajobsAdapter: JobBoardAdapter = {
           department: d.OrganizationName ?? d.DepartmentName,
           locationHints,
           postedAt: d.PublicationStartDate,
+          updatedAt: d.PublicationStartDate,
           expiresAt: d.ApplicationCloseDate,
           employmentType: d.PositionSchedule?.[0]?.Name,
           workModeHint: d.UserArea?.Details?.TeleworkEligible ? "hybrid" : undefined,
@@ -118,11 +147,17 @@ export const usajobsAdapter: JobBoardAdapter = {
       }
 
       if (items.length < cfg.resultsPerPage) break;
+      if (rawCount >= total) break;
       await ctx.sleep(APP_CONFIG.http.pageDelayMs);
     }
 
-    ctx.log("info", "usajobs fetched", { count: summaries.length });
-    return summaries;
+    if (!truncated && rawCount < total && total < Number.POSITIVE_INFINITY) {
+      truncated = true;
+      truncationReason = `Reached maxPages (${cfg.maxPages}); fetched ${rawCount} of ${total}`;
+    }
+
+    ctx.log("info", "usajobs fetched", { count: summaries.length, total, truncated });
+    return { jobs: summaries, truncated, truncationReason };
   },
 
   fetchJobDetail(

@@ -86,6 +86,15 @@ try {
     throw new Error("FTS5 delete trigger did not remove row");
   }
 
+  db.prepare(
+    `INSERT INTO scrape_runs (
+      company_slug, trigger, started_at, status,
+      pending_details_count, truncated, filtered_non_us_count,
+      unknown_location_count, detail_errors_count, teaser_fallback_count,
+      refreshed_count, duration_ms
+    ) VALUES (?, 'dev', ?, 'complete', 2, 0, 5, 1, 0, 0, 3, 1234)`
+  ).run("smoke-co", now);
+
   console.log(`Migrations OK (${files.join(", ")}) and FTS5 triggers verified.`);
 } finally {
   db.close();

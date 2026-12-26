@@ -15,6 +15,12 @@ interface LeverPosting {
     allLocations?: string[];
   };
   workplaceType?: string;
+  salaryRange?: {
+    min?: number;
+    max?: number;
+    currency?: string;
+    interval?: string;
+  };
   description?: string;
   descriptionPlain?: string;
   lists?: Array<{ text?: string; content?: string }>;
@@ -31,6 +37,9 @@ export const leverAdapter: JobBoardAdapter = {
     const { site } = company.adapter;
     const url = `https://api.lever.co/v0/postings/${encodeURIComponent(site)}?mode=json`;
     const postings = await ctx.fetchJson<LeverPosting[]>(url);
+    if (!Array.isArray(postings)) {
+      throw new Error(`Unexpected non-array response from Lever for ${company.slug}`);
+    }
 
     ctx.log("info", "lever fetched", { count: postings.length, site });
 
@@ -65,12 +74,25 @@ export const leverAdapter: JobBoardAdapter = {
     const listsHtml = (raw.lists ?? [])
       .map((l) => `<h3>${l.text ?? ""}</h3>${l.content ?? ""}`)
       .join("\n");
+    const sr = raw.salaryRange;
+    const iv = sr?.interval?.toLowerCase() ?? "";
+    const payPeriod = iv.includes("hour")
+      ? "hourly"
+      : iv.includes("month")
+        ? "monthly"
+        : iv.includes("year") || iv.includes("ann")
+          ? "annual"
+          : "unspecified";
     return Promise.resolve({
       ...summary,
       descriptionHtml: [raw.description ?? "", listsHtml, raw.additional ?? ""]
         .filter(Boolean)
         .join("\n"),
       descriptionText: raw.descriptionPlain,
+      payMin: sr?.min,
+      payMax: sr?.max,
+      payCurrency: sr?.currency,
+      payPeriod,
     });
   },
 };
