@@ -20,19 +20,23 @@ const NAMED_ENTITIES: Record<string, string> = {
   trade: "™",
 };
 
+const HTML_ENTITY_RE = /&(?:#x([0-9a-fA-F]+)|#(\d+)|([a-zA-Z]+));/g;
+
 export function decodeHtmlEntities(input: string): string {
-  return input
-    .replace(/&#x([0-9a-fA-F]+);/g, (_, hex: string) => {
+  return input.replace(HTML_ENTITY_RE, (match, hex?: string, dec?: string, name?: string) => {
+    if (hex) {
       const code = Number.parseInt(hex, 16);
       return Number.isFinite(code) ? String.fromCodePoint(code) : "";
-    })
-    .replace(/&#(\d+);/g, (_, dec: string) => {
+    }
+    if (dec) {
       const code = Number.parseInt(dec, 10);
       return Number.isFinite(code) ? String.fromCodePoint(code) : "";
-    })
-    .replace(/&([a-zA-Z]+);/g, (match, name: string) => {
+    }
+    if (name) {
       return NAMED_ENTITIES[name.toLowerCase()] ?? match;
-    });
+    }
+    return match;
+  });
 }
 
 /**

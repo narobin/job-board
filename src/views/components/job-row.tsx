@@ -23,7 +23,7 @@ export const JobRow: FC<JobRowProps> = ({ job, hideCompany = false, showPreview 
   const ageStr = formatShortAge(job.posted_at ?? job.last_seen_at);
   const roleLabel = (ROLE_LABELS[job.role_type] ?? job.role_type).toLowerCase();
 
-  const skills = parseJsonStringArray(job.skills_json);
+  const skills = showPreview ? parseJsonStringArray(job.skills_json) : [];
 
   const hasClearance = job.clearance_level !== "unspecified" && job.clearance_level !== "none";
   const hasExport = job.export_control !== "unspecified" && job.export_control !== "none";

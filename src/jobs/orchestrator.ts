@@ -20,18 +20,21 @@ export async function triggerAllScrapes(
   await syncCompaniesToDb(env.DB, COMPANIES);
   const enabled = getEnabledCompanies();
 
+  const MAX_QUEUE_BATCH = 100;
+
   if (!options?.inline && env.SCRAPE_QUEUE) {
     const now = new Date().toISOString();
-    await env.SCRAPE_QUEUE.sendBatch(
-      enabled.map((company) => ({
-        body: {
-          kind: "scrape_company" as const,
-          companySlug: company.slug,
-          trigger: trigger === "reparse" ? "dev" : trigger,
-          enqueuedAt: now,
-        },
-      }))
-    );
+    const messages = enabled.map((company) => ({
+      body: {
+        kind: "scrape_company" as const,
+        companySlug: company.slug,
+        trigger: trigger === "reparse" ? "dev" : trigger,
+        enqueuedAt: now,
+      },
+    }));
+    for (let i = 0; i < messages.length; i += MAX_QUEUE_BATCH) {
+      await env.SCRAPE_QUEUE.sendBatch(messages.slice(i, i + MAX_QUEUE_BATCH));
+    }
     return { mode: "queue", companiesQueued: enabled.length };
   }
 
