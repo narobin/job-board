@@ -2,10 +2,11 @@ import { bindings, defineConfig, triggers } from "cf/config";
 
 export default defineConfig(({ mode }) => ({
   worker: {
-    name: "ohio-aero-jobs",
+    name: "job-board",
     compatibilityDate: "2026-12-01",
     compatibilityFlags: ["nodejs_compat"],
     entrypoint: "./src/index.ts",
+    previewUrls: true,
 
     observability: {
       enabled: true,
