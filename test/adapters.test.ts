@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { COMPANIES } from "../src/config/companies/index.ts";
+import { CompanyConfigSchema } from "../src/config/companies/schema.ts";
 import { parseIcimsListHtml } from "../src/scrapers/adapters/icims.ts";
 import { parseRadancyListHtml } from "../src/scrapers/adapters/radancy.ts";
 import { parseSuccessFactorsListHtml } from "../src/scrapers/adapters/successfactors.ts";
@@ -9,6 +10,9 @@ describe("company catalog integrity", () => {
     const slugs = COMPANIES.map((c) => c.slug);
     expect(new Set(slugs).size).toBe(slugs.length);
     expect(COMPANIES.length).toBeGreaterThanOrEqual(30);
+    for (const company of COMPANIES) {
+      expect(() => CompanyConfigSchema.parse(company)).not.toThrow();
+    }
   });
 });
 

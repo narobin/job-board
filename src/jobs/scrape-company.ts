@@ -4,14 +4,14 @@ import { updateCompanyScrapeStatus, upsertCompanyToDb } from "../db/companies.ts
 import {
   applyMissedRunsAndArchive,
   getCompanyJobsMap,
-  touchUnchangedJob,
+  touchUnchangedJobs,
   upsertExtractedJob,
 } from "../db/jobs.ts";
 import { createScrapeRun, finishScrapeRun, type ScrapeTrigger } from "../db/runs.ts";
 import { needsClefEnrichment } from "../extract/clef.ts";
 import { extractJobDeterministically } from "../extract/deterministic.ts";
 import { normalizeLocations } from "../extract/locations.ts";
-import { createScrapeContext, mapWithConcurrency } from "../scrapers/http.ts";
+import { createScrapeContext, forEachWithConcurrency } from "../scrapers/http.ts";
 import { getAdapter } from "../scrapers/registry.ts";
 import type { ListJobsResult } from "../scrapers/types.ts";
 import { putRawPayload } from "../storage/r2.ts";
@@ -37,31 +37,41 @@ export interface ScrapeCompanyResult {
 const EARLY_CAREER_TITLE_RE =
   /\b(intern|internship|co-?op|fellow|fellowship|student|trainee|university\s+grad|new\s+grad|rotational|pathways)\b/i;
 
-function isDetailPendingMeta(metaJson: string | undefined): boolean {
-  if (!metaJson) return false;
-  return parseJsonRecord(metaJson)["detailPending"] === true;
+function parseMetaInfo(metaJson: string | undefined): {
+  detailPending: boolean;
+  rawFp: string | undefined;
+} {
+  if (!metaJson) return { detailPending: false, rawFp: undefined };
+  const parsed = parseJsonRecord(metaJson);
+  return {
+    detailPending: parsed["detailPending"] === true,
+    rawFp: typeof parsed["rawFp"] === "string" ? parsed["rawFp"] : undefined,
+  };
 }
 
-function scoreSummaryPriority(
-  summary: RawJobSummary,
-  existingMap: Map<string, { status: string; extraction_meta_json: string }>
-): number {
-  let score = 0;
-  const existing = existingMap.get(summary.externalId);
-  const needsHydration =
-    !existing || existing.status !== "active" || isDetailPendingMeta(existing.extraction_meta_json);
-
-  // Unseen / unhydrated jobs always beat already-hydrated jobs for detail budget
-  if (needsHydration) score += 100;
-
-  // Prioritize Ohio locations first
-  const locs = summary.locationHints?.length ? normalizeLocations(summary.locationHints) : [];
-  if (locs.some((l) => l.state === "OH")) score += 50;
-
-  // Prioritize internship / co-op / fellowship / new-grad titles
-  if (EARLY_CAREER_TITLE_RE.test(summary.title)) score += 25;
-
-  return score;
+/**
+ * Cheap deterministic FNV-1a fingerprint over raw summary fields so unchanged
+ * postings on inline-detail boards skip HTML stripping, regexes, and R2 writes.
+ */
+function computeRawFingerprint(summary: RawJobSummary): string {
+  const input = JSON.stringify({
+    t: summary.title,
+    d: summary.department,
+    l: summary.locationHints,
+    e: summary.employmentType,
+    w: summary.workModeHint,
+    r: summary.raw,
+  });
+  let h1 = 0x811c9dc5;
+  let h2 = 0x01000193;
+  for (let i = 0; i < input.length; i++) {
+    const ch = input.charCodeAt(i);
+    h1 ^= ch;
+    h1 = Math.imul(h1, 0x01000193);
+    h2 ^= ch + i;
+    h2 = Math.imul(h2, 0x85ebca6b);
+  }
+  return `${(h1 >>> 0).toString(36)}-${(h2 >>> 0).toString(36)}-${input.length.toString(36)}`;
 }
 
 function normalizeListResult(raw: RawJobSummary[] | ListJobsResult): ListJobsResult {
@@ -75,6 +85,7 @@ export async function scrapeCompany(
   trigger: ScrapeTrigger,
   options?: { maxDetails?: number | undefined }
 ): Promise<ScrapeCompanyResult> {
+  const startedAtMs = Date.now();
   await upsertCompanyToDb(env.DB, company);
   const runId = await createScrapeRun(env.DB, company.slug, trigger);
   const ctx = createScrapeContext(env, company.slug);
@@ -86,6 +97,7 @@ export async function scrapeCompany(
   let insertedCount = 0;
   let updatedCount = 0;
   let unchangedCount = 0;
+  let rawSkippedCount = 0;
   let archivedCount = 0;
   let pendingDetailsCount = 0;
   let listTruncated = false;
@@ -102,22 +114,41 @@ export async function scrapeCompany(
     truncationReason = listResult.truncationReason;
     seenCount = allSummaries.length;
 
-    // Filter early by US location hints when present to avoid unnecessary detail fetches.
-    const candidateSummaries = allSummaries.filter((s) => {
-      if (!s.locationHints || s.locationHints.length === 0) return true;
-      const locs = normalizeLocations(s.locationHints);
-      if (locs.length === 0) return true;
-      return locs.some((l) => l.isUs);
-    });
-
     const existingMap = await getCompanyJobsMap(env.DB, company.slug);
 
-    // Prioritize Ohio + early-career + unhydrated postings before consuming detail budget.
-    const prioritizedSummaries = candidateSummaries.toSorted(
-      (a, b) => scoreSummaryPriority(b, existingMap) - scoreSummaryPriority(a, existingMap)
-    );
+    // Filter by US location hints and compute priority once per candidate (Schwartzian transform).
+    const candidates: Array<{
+      summary: RawJobSummary;
+      score: number;
+      existing: ReturnType<typeof existingMap.get>;
+      existingMeta: { detailPending: boolean; rawFp: string | undefined };
+    }> = [];
+
+    for (const summary of allSummaries) {
+      let isOhio = false;
+      if (summary.locationHints && summary.locationHints.length > 0) {
+        const locs = normalizeLocations(summary.locationHints);
+        if (locs.length > 0 && !locs.some((l) => l.isUs)) {
+          continue;
+        }
+        isOhio = locs.some((l) => l.state === "OH");
+      }
+
+      const existing = existingMap.get(summary.externalId);
+      const existingMeta = parseMetaInfo(existing?.extraction_meta_json);
+      let score = 0;
+      if (!existing || existing.status !== "active" || existingMeta.detailPending) score += 100;
+      if (isOhio) score += 50;
+      if (EARLY_CAREER_TITLE_RE.test(summary.title)) score += 25;
+
+      candidates.push({ summary, score, existing, existingMeta });
+    }
+
+    candidates.sort((a, b) => b.score - a.score);
 
     const seenExternalIds = new Set<string>();
+    const unchangedIds: number[] = [];
+    const locationIdCache = new Map<string, number>();
     const maxDetails =
       options?.maxDetails ??
       company.maxDetailFetches ??
@@ -138,16 +169,35 @@ export async function scrapeCompany(
         (company.adapter.type === "phenom" && company.adapter.fetchDetails) ||
         (company.adapter.type === "eightfold" && company.adapter.fetchDetails));
 
-    const processSummary = async (summary: RawJobSummary) => {
-      const existing = existingMap.get(summary.externalId);
-      const existingPending = isDetailPendingMeta(existing?.extraction_meta_json);
+    const processCandidate = async (candidate: (typeof candidates)[number]) => {
+      const { summary, existing, existingMeta } = candidate;
+      const existingPending = existingMeta.detailPending;
 
       // Fast path: if this active row already has full details hydrated,
       // avoid burning external detail requests on every repeat run.
       if (existing && existing.status === "active" && needsExternalDetail && !existingPending) {
         seenExternalIds.add(summary.externalId);
-        await touchUnchangedJob(env.DB, existing.id, now);
+        unchangedIds.push(existing.id);
         unchangedCount++;
+        return;
+      }
+
+      // Fast path for inline-detail boards: skip HTML stripping, regexes, and R2 writes
+      // when the raw summary payload matches the previous complete scrape.
+      const rawFp = !needsExternalDetail ? computeRawFingerprint(summary) : undefined;
+      if (
+        existing &&
+        existing.status === "active" &&
+        !needsExternalDetail &&
+        !existingPending &&
+        rawFp !== undefined &&
+        existingMeta.rawFp === rawFp
+      ) {
+        usCount++;
+        seenExternalIds.add(summary.externalId);
+        unchangedIds.push(existing.id);
+        unchangedCount++;
+        rawSkippedCount++;
         return;
       }
 
@@ -195,9 +245,13 @@ export async function scrapeCompany(
 
       usCount++;
       seenExternalIds.add(extracted.externalId);
+      const provenanceMeta: Record<string, unknown> = extracted.provenance;
       if (detailPending) {
         pendingDetailsCount++;
-        (extracted.provenance as Record<string, unknown>)["detailPending"] = true;
+        provenanceMeta["detailPending"] = true;
+      }
+      if (rawFp !== undefined) {
+        provenanceMeta["rawFp"] = rawFp;
       }
 
       if (
@@ -206,7 +260,7 @@ export async function scrapeCompany(
         existing.content_hash === extracted.contentHash &&
         existingPending === detailPending
       ) {
-        await touchUnchangedJob(env.DB, existing.id, now);
+        unchangedIds.push(existing.id);
         unchangedCount++;
         return;
       }
@@ -235,7 +289,11 @@ export async function scrapeCompany(
         company.name,
         extracted,
         r2Key,
-        now
+        now,
+        {
+          existingId: existing?.id,
+          locationIdCache,
+        }
       );
 
       if (isNew) insertedCount++;
@@ -260,16 +318,17 @@ export async function scrapeCompany(
       }
     };
 
-    await mapWithConcurrency(
-      prioritizedSummaries,
+    await forEachWithConcurrency(
+      candidates,
       APP_CONFIG.http.maxConcurrencyPerCompany,
-      processSummary
+      processCandidate
     );
 
+    const touchBatches = await touchUnchangedJobs(env.DB, unchangedIds, now);
+
     // Sanity check before incrementing missed_runs / archiving
-    const previousActiveCount = [...existingMap.values()].filter(
-      (r) => r.status === "active"
-    ).length;
+    const existingRows = [...existingMap.values()];
+    const previousActiveCount = existingRows.filter((r) => r.status === "active").length;
 
     const minExpected = previousActiveCount * (1 - APP_CONFIG.sanityDropThreshold);
     const trippedSanity =
@@ -286,6 +345,7 @@ export async function scrapeCompany(
         seenCount: seenExternalIds.size,
         listTruncated,
         reason,
+        durationMs: Date.now() - startedAtMs,
       });
       await finishScrapeRun(env.DB, runId, {
         status: "skipped_sanity",
@@ -326,7 +386,8 @@ export async function scrapeCompany(
       env.RAW_BUCKET,
       company.slug,
       seenExternalIds,
-      threshold
+      threshold,
+      existingRows
     );
 
     await finishScrapeRun(env.DB, runId, {
@@ -346,8 +407,12 @@ export async function scrapeCompany(
       insertedCount,
       updatedCount,
       unchangedCount,
+      rawSkippedCount,
       archivedCount,
       pendingDetailsCount,
+      touchBatches,
+      locationCacheSize: locationIdCache.size,
+      durationMs: Date.now() - startedAtMs,
     });
 
     return {

@@ -3,21 +3,12 @@ import { getCompanyBySlug } from "./config/companies/index.ts";
 import { handleEnrichQueueMessage } from "./jobs/enrich-job.ts";
 import { triggerAllScrapes } from "./jobs/orchestrator.ts";
 import { scrapeCompany } from "./jobs/scrape-company.ts";
-import { STYLES_CSS } from "./public/styles.ts";
 import { apiRoutes } from "./routes/api.ts";
 import { devRoutes } from "./routes/dev.ts";
 import { pageRoutes } from "./routes/pages.tsx";
 import type { AppEnv, EnrichQueueMessage, ScrapeQueueMessage } from "./types/env.ts";
 
 const app = new Hono<{ Bindings: AppEnv }>();
-
-// Lightweight inline stylesheet served cleanly in both local dev and edge prod.
-app.get("/styles.css", (c) => {
-  return c.body(STYLES_CSS, 200, {
-    "Content-Type": "text/css; charset=utf-8",
-    "Cache-Control": c.env.ENVIRONMENT === "development" ? "no-cache" : "public, max-age=3600",
-  });
-});
 
 app.get("/health", (c) => c.json({ ok: true, env: c.env.ENVIRONMENT }));
 

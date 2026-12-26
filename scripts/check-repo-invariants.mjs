@@ -32,6 +32,25 @@ if (/from\s+["'][^"']*app\.config/.test(cfConfig)) {
   errors.push("cloudflare.config.ts must not import src/config/app.config.ts");
 }
 
+if (exists("public/styles.css") && exists("src/views/layout.tsx")) {
+  const css = read("public/styles.css");
+  let hash = 2166136261;
+  for (let i = 0; i < css.length; i++) {
+    hash ^= css.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  const expectedVersion = (hash >>> 0).toString(36);
+  const layout = read("src/views/layout.tsx");
+  const versionMatch = layout.match(/STYLES_VERSION\s*=\s*["']([^"']+)["']/);
+  if (!versionMatch?.[1]) {
+    errors.push("Could not parse STYLES_VERSION in src/views/layout.tsx");
+  } else if (versionMatch[1] !== expectedVersion) {
+    errors.push(
+      `STYLES_VERSION mismatch: src/views/layout.tsx has "${versionMatch[1]}" vs public/styles.css hash "${expectedVersion}"`
+    );
+  }
+}
+
 const viewsDir = path.resolve("src/views");
 if (fs.existsSync(viewsDir)) {
   for (const entry of fs.readdirSync(viewsDir)) {
