@@ -68,7 +68,7 @@ export const APP_CONFIG: AppConfig = {
    * Default scrape schedule (UTC cron).
    * Keep in sync with `triggers.scheduled({ schedule })` in cloudflare.config.ts.
    */
-  scrapeCron: "0 6 * * *",
+  scrapeCron: "0 */6 * * *",
 
   /**
    * Dead-letter queue name matching `triggers.queue({ name })` in cloudflare.config.ts.

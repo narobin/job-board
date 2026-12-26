@@ -13,7 +13,7 @@ export default defineConfig(({ mode }) => ({
     },
 
     triggers: [
-      triggers.scheduled({ schedule: "0 6 * * *" }),
+      triggers.scheduled({ schedule: "0 */6 * * *" }),
       triggers.queue({
         name: "ohio-aero-scrape-queue",
         deadLetterQueue: "ohio-aero-scrape-dlq",
