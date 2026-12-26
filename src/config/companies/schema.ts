@@ -174,23 +174,47 @@ const AdapterConfigSchema = z.discriminatedUnion("type", [
 type AdapterConfig = z.infer<typeof AdapterConfigSchema>;
 export type AdapterType = AdapterConfig["type"];
 
-export const CompanyConfigSchema = z.object({
-  slug: z.string().regex(/^[a-z0-9-]+$/),
-  name: z.string().min(1),
-  enabled: z.boolean().default(true),
-  pausedReason: z.string().min(1).optional(),
-  websiteUrl: z.url(),
-  careersUrl: z.url(),
-  ohioLocations: z.array(z.string().min(1)).min(1),
-  sectors: z.array(SectorTagSchema).min(1),
-  description: z.string().optional(),
-  missedRunsToArchive: z.number().int().min(1).max(30).optional(),
-  /** Optional per-company override for detail-page fetches per scrape run. */
-  maxDetailFetches: z.number().int().min(1).max(1000).optional(),
-  /** Optional per-company outbound HTTP timeout override (ms). */
-  timeoutMs: z.number().int().min(5000).max(60_000).optional(),
-  fetchMode: z.enum(["http", "browser"]).default("http"),
-  adapter: AdapterConfigSchema,
-});
+export const CompanyConfigSchema = z
+  .object({
+    slug: z.string().regex(/^[a-z0-9-]+$/),
+    name: z.string().min(1),
+    enabled: z.boolean().default(true),
+    pausedReason: z.string().min(1).optional(),
+    websiteUrl: z.url(),
+    careersUrl: z.url(),
+    ohioLocations: z.array(z.string().min(1)).min(1),
+    sectors: z.array(SectorTagSchema).min(1),
+    description: z.string().optional(),
+    missedRunsToArchive: z.number().int().min(1).max(30).optional(),
+    /** Optional per-company override for detail-page fetches per scrape run. */
+    maxDetailFetches: z.number().int().min(1).max(1000).optional(),
+    /** Optional per-company outbound HTTP timeout override (ms). */
+    timeoutMs: z.number().int().min(5000).max(60_000).optional(),
+    fetchMode: z.enum(["http", "browser"]).default("http"),
+    adapter: AdapterConfigSchema,
+  })
+  .superRefine((cfg, ctx) => {
+    if (!cfg.enabled && !cfg.pausedReason) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["pausedReason"],
+        message: "pausedReason is required when enabled is false",
+      });
+    }
+    if (cfg.enabled && cfg.pausedReason) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["pausedReason"],
+        message: "Remove stale pausedReason when enabled is true",
+      });
+    }
+    if (cfg.adapter.type === "workday" && !cfg.adapter.host.startsWith(`${cfg.adapter.tenant}.`)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["adapter", "tenant"],
+        message: `Workday tenant "${cfg.adapter.tenant}" must match host prefix of "${cfg.adapter.host}"`,
+      });
+    }
+  });
 
 export type CompanyConfig = z.infer<typeof CompanyConfigSchema>;

@@ -77,7 +77,8 @@ export const AUTONOMY_ADJACENT_COMPANIES: CompanyConfig[] = [
     adapter: {
       type: "usajobs",
       organizationCodes: ["NN"],
-      keywords: ["glenn", "intern", "student"],
+      keywords: [],
+      locationName: "Ohio",
       resultsPerPage: 250,
       maxPages: 3,
     },

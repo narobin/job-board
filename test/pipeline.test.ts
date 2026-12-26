@@ -1,9 +1,17 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { CompanyDirectoryRow } from "../src/db/companies.ts";
 import { extractBalancedElementInnerHtml, extractMainContentText } from "../src/extract/html.ts";
 import { isPlaceholderLocation, normalizeLocations } from "../src/extract/locations.ts";
 import { reparseCompanyFromR2 } from "../src/jobs/reparse-company.ts";
+import { attachDetailMode } from "../src/routes/shared.ts";
 import { createScrapeContext } from "../src/scrapers/http.ts";
+import {
+  buildDetailFromJsonLd,
+  mapPayPeriod,
+  mergeLocationHints,
+} from "../src/scrapers/normalize.ts";
 import type { AppEnv } from "../src/types/env.ts";
+import { formatCronUtcSummary } from "../src/utils/format.ts";
 
 async function gzipPayload(obj: unknown): Promise<ArrayBuffer> {
   const stream = new Blob([JSON.stringify(obj)])
@@ -133,5 +141,96 @@ describe("reparseCompanyFromR2 safety", () => {
     });
 
     expect(result).toEqual({ reparsed: 0, skipped: 1, failed: 0 });
+  });
+});
+
+function baseRow(slug: string): CompanyDirectoryRow {
+  return {
+    slug,
+    name: slug,
+    enabled: 1,
+    website_url: "https://example.com",
+    careers_url: "https://example.com/careers",
+    ohio_locations_json: "[]",
+    sectors_json: "[]",
+    adapter_type: "oracle_hcm",
+    description: null,
+    last_scraped_at: null,
+    last_status: null,
+    last_job_count: null,
+    last_error: null,
+    active_count: 0,
+    intern_count: 0,
+    ohio_count: 0,
+    pending_details_count: 0,
+  };
+}
+
+describe("shared formatting, detail-mode, and normalize helpers", () => {
+  it("formats standard daily UTC crons and leaves others intact", () => {
+    expect(formatCronUtcSummary("0 6 * * *")).toBe("daily 06:00 UTC");
+    expect(formatCronUtcSummary("30 14 * * *")).toBe("daily 14:30 UTC");
+    expect(formatCronUtcSummary("0 */6 * * *")).toBe("0 */6 * * *");
+  });
+
+  it("derives detail_mode from adapter capabilities", () => {
+    const rows = attachDetailMode([
+      baseRow("centrus-energy"),
+      baseRow("ge-aerospace"),
+      baseRow("anduril"),
+    ]);
+    expect(rows.map((r) => [r.slug, r.detail_mode])).toEqual([
+      ["centrus-energy", "teaser"],
+      ["ge-aerospace", "full"],
+      ["anduril", "full"],
+    ]);
+  });
+
+  it("normalizes pay periods, merged locations, and JSON-LD postings", () => {
+    expect(mapPayPeriod("per-hour-wage")).toBe("hourly");
+    expect(mapPayPeriod("MONTH")).toBe("monthly");
+    expect(mapPayPeriod("Annual")).toBe("annual");
+    expect(mapPayPeriod(undefined)).toBe("unspecified");
+
+    expect(mergeLocationHints(["Dayton, OH", ""], ["Dayton, OH", "Evendale, OH"])).toEqual([
+      "Dayton, OH",
+      "Evendale, OH",
+    ]);
+
+    const detail = buildDetailFromJsonLd(
+      {
+        externalId: "j1",
+        title: "Fallback Title",
+        sourceUrl: "https://example.com/j1",
+        locationHints: ["Dayton, OH"],
+        raw: {},
+      },
+      {
+        title: "Propulsion Intern",
+        description: "<p>Build turbines</p>",
+        employmentType: ["INTERN", "FULL_TIME"],
+        jobLocationType: "TELECOMMUTE",
+        jobLocation: [
+          {
+            address: {
+              addressLocality: "Evendale",
+              addressRegion: "OH",
+              addressCountry: { name: "US" },
+            },
+          },
+        ],
+        baseSalary: {
+          currency: "USD",
+          value: { minValue: 30, maxValue: 40, unitText: "HOUR" },
+        },
+      }
+    );
+    expect(detail.title).toBe("Propulsion Intern");
+    expect(detail.employmentType).toBe("INTERN, FULL_TIME");
+    expect(detail.workModeHint).toBe("remote");
+    expect(detail.locationHints).toEqual(["Dayton, OH", "Evendale, OH, US"]);
+    expect(detail.payMin).toBe(30);
+    expect(detail.payMax).toBe(40);
+    expect(detail.payPeriod).toBe("hourly");
   });
 });

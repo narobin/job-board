@@ -10,67 +10,19 @@ import type {
   TermSeason,
 } from "../types/domain.ts";
 import type { AppEnv, EnrichQueueMessage } from "../types/env.ts";
+import {
+  CLASS_YEARS,
+  CLEARANCE_LEVELS,
+  DEGREE_LEVELS,
+  EXPORT_CONTROLS,
+  MAJOR_SLUGS,
+  PAY_PERIODS,
+  ROLE_TYPES,
+  TERM_SEASONS,
+  WORK_MODES,
+} from "../types/enums.ts";
 import { isOneOf, isRecord, parseJsonRecord, parseJsonStringArray } from "../utils/json.ts";
 
-const CLASS_YEARS: readonly ClassYear[] = ["freshman", "sophomore", "junior", "senior", "grad"];
-const ROLE_TYPES: readonly ExtractedJob["roleType"][] = [
-  "internship",
-  "coop",
-  "fellowship",
-  "rotational",
-  "new_grad",
-  "full_time",
-  "part_time",
-  "contract",
-  "other",
-];
-const WORK_MODES: readonly ExtractedJob["workMode"][] = [
-  "onsite",
-  "hybrid",
-  "remote",
-  "unspecified",
-];
-const PAY_PERIODS: readonly ExtractedJob["payPeriod"][] = [
-  "hourly",
-  "monthly",
-  "annual",
-  "unspecified",
-];
-const EXPORT_CONTROLS: readonly ExtractedJob["exportControl"][] = [
-  "none",
-  "itar",
-  "ear",
-  "us_person",
-  "unspecified",
-];
-const CLEARANCE_LEVELS: readonly ExtractedJob["clearanceLevel"][] = [
-  "none",
-  "public_trust",
-  "secret",
-  "top_secret",
-  "ts_sci",
-  "eligible",
-  "unspecified",
-];
-const DEGREE_LEVELS: readonly DegreeLevel[] = ["associate", "bachelors", "masters", "phd"];
-const MAJOR_SLUGS: readonly MajorSlug[] = [
-  "aerospace",
-  "mechanical",
-  "electrical",
-  "computer_science",
-  "software",
-  "systems",
-  "materials",
-  "manufacturing",
-  "industrial",
-  "chemical",
-  "physics",
-  "math",
-  "robotics",
-  "civil",
-  "other",
-];
-const TERM_SEASONS: readonly TermSeason[] = ["summer", "fall", "spring", "winter", "year_round"];
 const PROV_SOURCES: readonly ExtractionProvenance["source"][] = [
   "ats",
   "jsonld",

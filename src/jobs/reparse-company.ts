@@ -72,9 +72,7 @@ export async function reparseCompanyFromR2(
         raw: rawSummary,
       };
 
-      const detail: RawJobDetail = adapter.parseRawPayload
-        ? adapter.parseRawPayload(baseSummary, rawSummary, rawDetail)
-        : { ...baseSummary, rawDetail };
+      const detail: RawJobDetail = adapter.parseRawPayload(baseSummary, rawSummary, rawDetail);
 
       const meta = parseJsonRecord(row.extraction_meta_json);
       const wasPending = meta["detailPending"] === true;

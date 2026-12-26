@@ -1,0 +1,581 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-26",
+  "candidates": [
+    {
+      "slug": "riverside-research",
+      "name": "Riverside Research",
+      "status": "dns_unreachable",
+      "suspectedAts": "icims",
+      "ohioLocations": ["Beavercreek, OH", "Dayton, OH"],
+      "careersUrl": "https://riversideresearch.icims.com",
+      "notes": "Not-for-profit defense R&D near WPAFB; DNS Errno 8 on *.icims.com in this environment."
+    },
+    {
+      "slug": "joby-aviation",
+      "name": "Joby Aviation",
+      "status": "dns_unreachable",
+      "suspectedAts": "icims",
+      "ohioLocations": ["Dayton, OH", "Vandalia, OH"],
+      "careersUrl": "https://careers-jobyaviation.icims.com/jobs",
+      "notes": "Previous HTTP probe timed out (504); DNS Errno 8 on *.icims.com in this environment."
+    },
+    {
+      "slug": "sierra-lobo",
+      "name": "Sierra Lobo",
+      "status": "dns_unreachable",
+      "suspectedAts": "icims",
+      "notes": "DNS Errno 8 on *.icims.com in this environment."
+    },
+    {
+      "slug": "morgan-advanced-materials",
+      "name": "Morgan Advanced Materials",
+      "status": "dns_unreachable",
+      "suspectedAts": "icims",
+      "notes": "DNS Errno 8 on *.icims.com in this environment."
+    },
+    {
+      "slug": "wisc-enterprises",
+      "name": "WISC Enterprises",
+      "status": "dns_unreachable",
+      "suspectedAts": "icims",
+      "notes": "DNS Errno 8 on *.icims.com in this environment."
+    },
+    {
+      "slug": "apogee-engineering",
+      "name": "Apogee Engineering",
+      "status": "dns_unreachable",
+      "suspectedAts": "icims",
+      "notes": "DNS Errno 8 on *.icims.com in this environment."
+    },
+    {
+      "slug": "odyssey-systems",
+      "name": "Odyssey Systems",
+      "status": "dns_unreachable",
+      "suspectedAts": "icims",
+      "notes": "DNS Errno 8 on *.icims.com in this environment."
+    },
+    {
+      "slug": "decisionpoint",
+      "name": "DecisionPoint",
+      "status": "dns_unreachable",
+      "suspectedAts": "icims",
+      "notes": "DNS Errno 8 on *.icims.com in this environment."
+    },
+    {
+      "slug": "american-systems",
+      "name": "American Systems",
+      "status": "dns_unreachable",
+      "suspectedAts": "icims",
+      "notes": "DNS Errno 8 on *.icims.com in this environment."
+    },
+    {
+      "slug": "qinetiq-us",
+      "name": "QinetiQ US",
+      "status": "dns_unreachable",
+      "suspectedAts": "icims",
+      "notes": "DNS Errno 8 on *.icims.com in this environment."
+    },
+    {
+      "slug": "bwxt",
+      "name": "BWX Technologies (BWXT)",
+      "status": "dns_unreachable",
+      "suspectedAts": "successfactors",
+      "notes": "DNS Errno 8 on jobs.bwxt.com."
+    },
+    {
+      "slug": "dana",
+      "name": "Dana Incorporated",
+      "status": "dns_unreachable",
+      "suspectedAts": "successfactors",
+      "notes": "DNS Errno 8 on careers.dana.com."
+    },
+    {
+      "slug": "crown-equipment",
+      "name": "Crown Equipment",
+      "status": "dns_unreachable",
+      "suspectedAts": "successfactors",
+      "notes": "DNS Errno 8 on jobs/careers.crown.com."
+    },
+    {
+      "slug": "hyperion-mt",
+      "name": "Hyperion Materials & Technologies",
+      "status": "dns_unreachable",
+      "suspectedAts": "successfactors",
+      "notes": "DNS Errno 8 on jobs.hyperionmt.com."
+    },
+    {
+      "slug": "atsg-ames",
+      "name": "ATSG / AMES",
+      "status": "dns_unreachable",
+      "suspectedAts": "phenom",
+      "notes": "DNS Errno 8 on atsginc.phenompeople.com and jobs.atsginc.com."
+    },
+    {
+      "slug": "nordson",
+      "name": "Nordson Corporation",
+      "status": "blocked",
+      "suspectedAts": "workday",
+      "ohioLocations": ["Westlake, OH", "Amherst, OH"],
+      "notes": "nordsonhcm.wd5.myworkdayjobs.com/nordsoncareers returns HTTP 422 on CXS API and 500 on GET (nordson.wd5/Nordson_Careers also 422)."
+    },
+    {
+      "slug": "mtsi",
+      "name": "Modern Technology Solutions, Inc. (MTSI)",
+      "status": "blocked",
+      "suspectedAts": "eightfold",
+      "ohioLocations": ["Beavercreek, OH", "Dayton, OH"],
+      "notes": "Eightfold /api/pcsx/search returns 404 HTML; /api/apply/v2 returns HTML."
+    },
+    {
+      "slug": "saic",
+      "name": "SAIC",
+      "status": "blocked",
+      "suspectedAts": "talemetry",
+      "ohioLocations": ["Dayton, OH"],
+      "careersUrl": "https://jobs.saic.com",
+      "notes": "Talemetry front-end returns HTTP 403; likely bot-protected."
+    },
+    {
+      "slug": "mettler-toledo",
+      "name": "Mettler-Toledo",
+      "status": "needs_adapter",
+      "suspectedAts": "avature",
+      "notes": "careers.mt.com/en_US/careers is Avature (not Radancy); exposes /en_US/careers/SearchJobs/feed/."
+    },
+    {
+      "slug": "gdls",
+      "name": "General Dynamics Land Systems",
+      "status": "needs_adapter",
+      "suspectedAts": "ttc_portals",
+      "ohioLocations": ["Lima, OH"],
+      "careersUrl": "https://www.gdls.com/careers/",
+      "notes": "Uses TTC Portals (generaldynamics-us-careers.ttcportals.com), not iCIMS. Structured 10-12 wk internships and co-ops."
+    },
+    {
+      "slug": "parker-hannifin",
+      "name": "Parker Hannifin",
+      "status": "needs_adapter",
+      "suspectedAts": "peoplesoft",
+      "ohioLocations": ["Mayfield Heights, OH", "Cleveland, OH", "Akron, OH"],
+      "notes": "Oracle PeopleSoft; phmi.fa.us2.oraclecloud.com belongs to unrelated Parker Health Group."
+    },
+    {
+      "slug": "pcc-airfoils",
+      "name": "PCC Airfoils (Precision Castparts Corp.)",
+      "status": "needs_adapter",
+      "suspectedAts": "oleeo",
+      "ohioLocations": ["Mentor, OH", "Wickliffe, OH", "Eastlake, OH", "Minerva, OH"],
+      "notes": "Oleeo (careers.precast.com)."
+    },
+    {
+      "slug": "lockheed-martin",
+      "name": "Lockheed Martin",
+      "status": "needs_adapter",
+      "suspectedAts": "brassring",
+      "ohioLocations": ["Dayton, OH", "Fairborn, OH", "Wright-Patterson AFB, OH", "Akron, OH"],
+      "careersUrl": "https://lockheedmartin.com/jobs",
+      "notes": "sjobs.brassring.com"
+    },
+    {
+      "slug": "hx5",
+      "name": "HX5, LLC",
+      "status": "needs_adapter",
+      "suspectedAts": "taleo",
+      "ohioLocations": ["Brook Park, OH", "Cleveland, OH"],
+      "careersUrl": "https://www.hxfive.com",
+      "notes": "NASA Glenn GEARS/TFOME contractor."
+    },
+    {
+      "slug": "dcs-corp",
+      "name": "DCS Corporation",
+      "status": "needs_adapter",
+      "suspectedAts": "taleo",
+      "ohioLocations": ["Dayton, OH", "Beavercreek, OH"],
+      "careersUrl": "https://www.dcscorp.com/careers/",
+      "notes": "Includes merged Infoscitex (AFRL/WPAFB)."
+    },
+    {
+      "slug": "nasa-glenn-ostem",
+      "name": "NASA Glenn Research Center (OSTEM Internships)",
+      "status": "needs_adapter",
+      "suspectedAts": "custom",
+      "ohioLocations": ["Cleveland, OH", "Sandusky, OH"],
+      "careersUrl": "https://stemgateway.nasa.gov/",
+      "notes": "Separate portal from USAJobs Pathways."
+    },
+    {
+      "slug": "nidec-minster",
+      "name": "Nidec Minster",
+      "status": "needs_adapter",
+      "suspectedAts": "applicantpro_applicantpool"
+    },
+    {
+      "slug": "cincinnati-test-systems",
+      "name": "Cincinnati Test Systems",
+      "status": "needs_adapter",
+      "suspectedAts": "applicantpro_applicantpool"
+    },
+    {
+      "slug": "precision-strip",
+      "name": "Precision Strip",
+      "status": "needs_adapter",
+      "suspectedAts": "applicantpro_applicantpool"
+    },
+    {
+      "slug": "survice-engineering",
+      "name": "SURVICE Engineering",
+      "status": "needs_adapter",
+      "suspectedAts": "applicantpro_applicantpool"
+    },
+    {
+      "slug": "dayton-t-brown",
+      "name": "Dayton T. Brown",
+      "status": "needs_adapter",
+      "suspectedAts": "applicantpro_applicantpool"
+    },
+    {
+      "slug": "cfd-research",
+      "name": "CFD Research",
+      "status": "needs_adapter",
+      "suspectedAts": "applicantpro_applicantpool"
+    },
+    {
+      "slug": "matrix-research",
+      "name": "Matrix Research",
+      "status": "needs_adapter",
+      "suspectedAts": "applicantpro_applicantpool"
+    },
+    {
+      "slug": "lake-shore-cryotronics",
+      "name": "Lake Shore Cryotronics",
+      "status": "needs_adapter",
+      "suspectedAts": "paylocity"
+    },
+    {
+      "slug": "alloy-engineering",
+      "name": "Alloy Engineering",
+      "status": "needs_adapter",
+      "suspectedAts": "paylocity"
+    },
+    {
+      "slug": "zircoa",
+      "name": "Zircoa",
+      "status": "needs_adapter",
+      "suspectedAts": "paylocity"
+    },
+    {
+      "slug": "hartzell-propeller",
+      "name": "Hartzell Propeller",
+      "status": "needs_adapter",
+      "suspectedAts": "paylocity"
+    },
+    {
+      "slug": "aptima",
+      "name": "Aptima",
+      "status": "needs_adapter",
+      "suspectedAts": "paylocity"
+    },
+    {
+      "slug": "mile-two",
+      "name": "Mile Two",
+      "status": "needs_adapter",
+      "suspectedAts": "paylocity"
+    },
+    {
+      "slug": "yaskawa-motoman",
+      "name": "Yaskawa Motoman",
+      "status": "needs_adapter",
+      "suspectedAts": "ukg_ultipro"
+    },
+    {
+      "slug": "barnes-aerospace",
+      "name": "Barnes Aerospace",
+      "status": "needs_adapter",
+      "suspectedAts": "ukg_ultipro"
+    },
+    {
+      "slug": "applied-research-solutions",
+      "name": "Applied Research Solutions",
+      "status": "needs_adapter",
+      "suspectedAts": "ukg_ultipro"
+    },
+    {
+      "slug": "ara",
+      "name": "Applied Research Associates (ARA)",
+      "status": "needs_adapter",
+      "suspectedAts": "ukg_ultipro"
+    },
+    {
+      "slug": "preformed-line-products",
+      "name": "Preformed Line Products",
+      "status": "needs_adapter",
+      "suspectedAts": "adp_workforce_now"
+    },
+    {
+      "slug": "meyer-tool",
+      "name": "Meyer Tool",
+      "status": "needs_adapter",
+      "suspectedAts": "adp_workforce_now"
+    },
+    {
+      "slug": "babcock-wilcox",
+      "name": "Babcock & Wilcox",
+      "status": "needs_adapter",
+      "suspectedAts": "adp_workforce_now",
+      "ohioLocations": ["Akron, OH"]
+    },
+    {
+      "slug": "gw-products",
+      "name": "GW Products",
+      "status": "needs_adapter",
+      "suspectedAts": "adp_workforce_now"
+    },
+    {
+      "slug": "crg-defense",
+      "name": "Cornerstone Research Group (CRG Defense)",
+      "status": "needs_adapter",
+      "suspectedAts": "workable",
+      "ohioLocations": ["Miamisburg, OH"]
+    },
+    {
+      "slug": "galois",
+      "name": "Galois",
+      "status": "needs_adapter",
+      "suspectedAts": "workable"
+    },
+    {
+      "slug": "kihomac",
+      "name": "KIHOMAC",
+      "status": "needs_adapter",
+      "suspectedAts": "workable"
+    },
+    {
+      "slug": "src-inc",
+      "name": "SRC, Inc.",
+      "status": "needs_adapter",
+      "suspectedAts": "jobvite"
+    },
+    {
+      "slug": "altamira",
+      "name": "Altamira",
+      "status": "needs_adapter",
+      "suspectedAts": "jobvite"
+    },
+    {
+      "slug": "general-tool",
+      "name": "General Tool",
+      "status": "needs_adapter",
+      "suspectedAts": "jazzhr"
+    },
+    {
+      "slug": "rittal",
+      "name": "Rittal",
+      "status": "needs_adapter",
+      "suspectedAts": "jazzhr"
+    },
+    {
+      "slug": "beehive-industries",
+      "name": "Beehive Industries",
+      "status": "needs_adapter",
+      "suspectedAts": "rippling",
+      "notes": "High-value Loveland/Blue Ash/Mt. Vernon jet-engine startup."
+    },
+    {
+      "slug": "ewi",
+      "name": "EWI",
+      "status": "needs_adapter",
+      "suspectedAts": "paycom"
+    },
+    {
+      "slug": "oi-glass",
+      "name": "O-I Glass",
+      "status": "needs_adapter",
+      "suspectedAts": "smartrecruiters"
+    },
+    {
+      "slug": "udri",
+      "name": "University of Dayton Research Institute (UDRI)",
+      "status": "needs_adapter",
+      "suspectedAts": "pageup",
+      "ohioLocations": ["Dayton, OH"],
+      "notes": "Inspect udayton.edu/careers/search.php."
+    },
+    {
+      "slug": "trc-ohio",
+      "name": "Transportation Research Center Inc. (TRC)",
+      "status": "needs_adapter",
+      "suspectedAts": "centric_hc_talent",
+      "ohioLocations": ["East Liberty, OH"]
+    },
+    {
+      "slug": "parallax-research",
+      "name": "Parallax Advanced Research",
+      "status": "needs_adapter",
+      "suspectedAts": "paycor",
+      "ohioLocations": ["Beavercreek, OH", "Dayton, OH"]
+    },
+    {
+      "slug": "oai",
+      "name": "Ohio Aerospace Institute (OAI)",
+      "status": "unprobed",
+      "suspectedAts": "paycor",
+      "ohioLocations": ["Cleveland, OH", "Beavercreek, OH"],
+      "notes": "Check if shared with Parallax."
+    },
+    {
+      "slug": "safran",
+      "name": "Safran",
+      "status": "unprobed",
+      "ohioLocations": ["Cincinnati, OH"],
+      "notes": "Inspect safran-group.com/jobs ATS."
+    },
+    {
+      "slug": "worthington-steel-cx-2001",
+      "name": "Worthington Steel (CX_2001)",
+      "status": "deduplicated",
+      "notes": "Identical 36 requisition IDs to Worthington Enterprises CX_1."
+    },
+    {
+      "slug": "qdss-uc-coop",
+      "name": "QDSS UC Co-op board (qdssuccoop)",
+      "status": "deduplicated",
+      "notes": "HTTP 200 with 0 open jobs; primary qdssjobsohio added instead."
+    },
+    {
+      "slug": "formlabs-internships",
+      "name": "Formlabs Internships (formlabsinternships)",
+      "status": "disqualified",
+      "notes": "HTTP 200 with 11 jobs, 0 Ohio hits (Somerville, MA only)."
+    },
+    {
+      "slug": "cenovus-energy",
+      "name": "Cenovus Energy",
+      "status": "disqualified",
+      "notes": "Workday HTTP 200 (35 jobs, 12 OH in Lima/Toledo/Dublin) skipped as large oil & gas rather than smaller aerospace/R&D focus."
+    }
+  ],
+  "companyResearch": {
+    "rtx-collins": {
+      "parent": "RTX Corporation",
+      "internProgramUrl": "https://www.rtx.com/careers",
+      "lastProbeCount": 3492,
+      "notes": "RTX shared Workday gateway covers Collins Aerospace, Pratt & Whitney, and Raytheon."
+    },
+    "northrop-grumman": {
+      "internProgramUrl": "https://ngc.wd1.myworkdayjobs.com/Northrop_Grumman_External_Site",
+      "lastProbeCount": 3493
+    },
+    "bae-systems": {
+      "internProgramUrl": "https://jobs.baesystems.com/global/en/students-graduates",
+      "lastProbeCount": 2058
+    },
+    "leidos": {
+      "internProgramUrl": "https://careers.leidos.com",
+      "lastProbeCount": 2000
+    },
+    "booz-allen": {
+      "internProgramUrl": "https://careers.boozallen.com",
+      "lastProbeCount": 1979
+    },
+    "caci": {
+      "internProgramUrl": "https://searchcareers.caci.com/careers",
+      "lastProbeCount": 1517,
+      "notes": "Eightfold PCSX rate-limits aggressively; use polite pageDelayMs. Reprobed 2026-12-26 at count=1,512 (maxPages=160)."
+    },
+    "boeing": { "lastProbeCount": 890 },
+    "howmet": {
+      "lastProbeCount": 839,
+      "notes": "CX_1001 returned 31 jobs in Pass 1 and empty list on 2026-12-26 reprobe."
+    },
+    "moog": {
+      "internProgramUrl": "https://www.moog.com/careers/students-graduates.html",
+      "lastProbeCount": 565
+    },
+    "aerospace-corp": {
+      "internProgramUrl": "https://aerospace.org/careers/students-and-recent-graduates",
+      "lastProbeCount": 490
+    },
+    "swagelok": { "lastProbeCount": 358 },
+    "honda-america": { "parent": "Honda Motor Co., Ltd.", "lastProbeCount": 319 },
+    "crane-ae": { "parent": "Crane Co.", "lastProbeCount": 311 },
+    "standardaero": { "lastProbeCount": 284 },
+    "materion": { "lastProbeCount": 148 },
+    "radiance-tech": {
+      "internProgramUrl": "https://radiancetech.wd12.myworkdayjobs.com/Radiance_External",
+      "lastProbeCount": 121
+    },
+    "goodyear": {
+      "internProgramUrl": "https://goodyear.wd1.myworkdayjobs.com/GoodyearCareers",
+      "lastProbeCount": 106
+    },
+    "path-robotics": {
+      "internProgramUrl": "https://www.path-robotics.com/careers",
+      "lastProbeCount": 78
+    },
+    "nasa-glenn-pathways": {
+      "parent": "NASA",
+      "internProgramUrl": "https://www.usajobs.gov/",
+      "notes": "Requires USAJOBS_API_KEY and USAJOBS_USER_AGENT."
+    },
+    "l3harris": {
+      "lastProbeCount": 2217,
+      "notes": "AJAX endpoint returns 2,217 jobs (23 pages at 100/pg)."
+    },
+    "owens-corning": { "lastProbeCount": 214, "notes": "pageSize=20 returns 214 jobs." },
+    "lincoln-electric": { "lastProbeCount": 242, "notes": "pageSize=50 returns 242 jobs." },
+    "str": { "lastProbeCount": 156, "ohioHits": 13 },
+    "aevex-aerospace": { "lastProbeCount": 42, "ohioHits": 1 },
+    "tenet3": { "lastProbeCount": 5, "ohioHits": 4 },
+    "accredited-labs": { "lastProbeCount": 38, "ohioHits": 5 },
+    "woolpert": { "lastProbeCount": 90, "ohioHits": 10 },
+    "makai-defense": { "lastProbeCount": 12, "ohioHits": 2 },
+    "aerovironment": { "lastProbeCount": 361, "ohioHits": 16 },
+    "torch-technologies": { "lastProbeCount": 168, "ohioHits": 20 },
+    "lta-research": { "lastProbeCount": 10, "ohioHits": 3 },
+    "ursa-major": { "lastProbeCount": 121, "ohioHits": 3 },
+    "electra-aero": { "lastProbeCount": 27, "ohioHits": 2 },
+    "beta-technologies": { "lastProbeCount": 126, "ohioHits": 1 },
+    "voyager-technologies": { "lastProbeCount": 230, "ohioHits": 1 },
+    "shield-ai": {
+      "lastProbeCount": 726,
+      "ohioHits": 1,
+      "notes": "Ashby includeCompensation: false keeps JSON at 10.47 MB under the 12 MB HTTP cap. Legacy Lever board returned 0 postings."
+    },
+    "addtronics-bow-robotics": { "lastProbeCount": 6, "ohioHits": 1 },
+    "jbt-marel": { "lastProbeCount": 291, "ohioHits": 46 },
+    "bendix-cvs": { "lastProbeCount": 364, "ohioHits": 68 },
+    "rebuild-manufacturing": { "lastProbeCount": 125, "ohioHits": 22 },
+    "quest-defense": { "lastProbeCount": 1, "ohioHits": 1 },
+    "formlabs": { "lastProbeCount": 302, "ohioHits": 14 },
+    "atricure": { "lastProbeCount": 52, "ohioHits": 24 },
+    "oklo": {
+      "lastProbeCount": 63,
+      "ohioHits": 0,
+      "notes": "Piketon OH campus under development."
+    },
+    "momentive-technologies": { "lastProbeCount": 45, "ohioHits": 33 },
+    "stoneridge": { "lastProbeCount": 11, "ohioHits": 1 },
+    "curtiss-wright": { "lastProbeCount": 364, "ohioHits": 37 },
+    "flowserve": { "lastProbeCount": 317, "ohioHits": 1 },
+    "copeland": { "lastProbeCount": 424, "ohioHits": 12 },
+    "nvent": { "lastProbeCount": 556, "ohioHits": 57 },
+    "regal-rexnord": { "lastProbeCount": 669, "ohioHits": 66 },
+    "rockwell-automation": { "lastProbeCount": 427, "ohioHits": 53 },
+    "centrus-energy": { "lastProbeCount": 78, "ohioHits": 37 },
+    "worthington-enterprises": {
+      "lastProbeCount": 36,
+      "notes": "CX_2001 returns identical 36 requisition IDs; deduplicated into one entry."
+    },
+    "avient": { "lastProbeCount": 209, "ohioHits": 43 },
+    "first-solar": { "lastProbeCount": 301, "ohioHits": 102 },
+    "vertiv": {
+      "lastProbeCount": 2411,
+      "ohioHits": 19,
+      "notes": "Pass 1 timed out on wrong host vertiv.fa.us2.oraclecloud.com; real host discovered from vertiv.com career center."
+    },
+    "peraton": {
+      "notes": "Structured 10-week summer engineering internship program; paused in production pending Algolia/Browser Rendering."
+    }
+  }
+}

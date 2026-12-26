@@ -132,57 +132,62 @@ if (exists("docs/catalog.md")) {
   errors.push("Obsolete file present: docs/catalog.md (source of truth is src/config/companies/)");
 }
 
-if (exists("src/config/companies")) {
-  const companyDir = path.resolve("src/config/companies");
-  const companySlugs = new Set();
-  let enabledCount = 0;
-  let pausedCount = 0;
-  for (const file of fs.readdirSync(companyDir)) {
-    if (!file.endsWith(".ts") || file === "index.ts" || file === "schema.ts") continue;
-    const text = fs.readFileSync(path.join(companyDir, file), "utf8");
-    const slugMatches = [...text.matchAll(/\bslug:\s*["']([a-z0-9-]+)["']/g)];
-    for (const m of slugMatches) {
-      if (m[1]) companySlugs.add(m[1]);
-    }
-    const disabledMatches = text.match(/\benabled:\s*false\b/g) ?? [];
-    pausedCount += disabledMatches.length;
-    enabledCount += slugMatches.length - disabledMatches.length;
+function walkFiles(dir, predicate) {
+  const out = [];
+  if (!fs.existsSync(dir)) return out;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...walkFiles(full, predicate));
+    else if (predicate(full)) out.push(full);
   }
-  const totalCount = enabledCount + pausedCount;
+  return out;
+}
 
-  if (exists("data/research-backlog.json")) {
-    const backlog = JSON.parse(read("data/research-backlog.json"));
-    const candidateSlugs = new Set();
-    for (const c of backlog.candidates ?? []) {
-      if (candidateSlugs.has(c.slug)) {
-        errors.push(`Duplicate slug in data/research-backlog.json candidates: ${c.slug}`);
-      }
-      candidateSlugs.add(c.slug);
-      if (companySlugs.has(c.slug)) {
-        errors.push(
-          `Research/production overlap: "${c.slug}" is in both src/config/companies/ and data/research-backlog.json candidates`
-        );
-      }
-    }
-    for (const slug of Object.keys(backlog.companyResearch ?? {})) {
-      if (!companySlugs.has(slug)) {
-        errors.push(
-          `Stale research overlay: "${slug}" in data/research-backlog.json companyResearch is missing from src/config/companies/`
-        );
-      }
-    }
-  }
-
-  const readme = read("README.md");
-  const readmeMatch = readme.match(
-    /\*\*(\d+)\s+curated companies\*\*\s*\(`(\d+)`\s+enabled,\s*`(\d+)`\s+paused\)/
+if (exists("src/types/enums.ts")) {
+  const enumsSrc = read("src/types/enums.ts");
+  const enumSymbols = new Set(
+    [...enumsSrc.matchAll(/^export\s+const\s+([A-Z][A-Z0-9_]*)\s*[:=]/gm)].map((m) => m[1])
   );
-  if (readmeMatch) {
-    const [, rt, re, rp] = readmeMatch;
-    if (Number(rt) !== totalCount || Number(re) !== enabledCount || Number(rp) !== pausedCount) {
-      errors.push(
-        `README company count (${rt}: ${re} enabled, ${rp} paused) differs from config (${totalCount}: ${enabledCount} enabled, ${pausedCount} paused)`
-      );
+  for (const file of walkFiles(
+    path.resolve("src"),
+    (f) => f.endsWith(".ts") || f.endsWith(".tsx")
+  )) {
+    if (file === path.resolve("src/types/enums.ts")) continue;
+    const content = fs.readFileSync(file, "utf8");
+    const rel = path.relative(process.cwd(), file);
+    for (const m of content.matchAll(/^(?:export\s+)?const\s+([A-Z][A-Z0-9_]*)\s*[:=]/gm)) {
+      if (m[1] && enumSymbols.has(m[1])) {
+        errors.push(`Duplicate enum constant "${m[1]}" in ${rel} (import from src/types/enums.ts)`);
+      }
+    }
+  }
+}
+
+const mdFiles = [
+  ...["README.md", "AGENTS.md"].filter(exists).map((f) => path.resolve(f)),
+  ...walkFiles(path.resolve("docs"), (f) => f.endsWith(".md")),
+  ...walkFiles(path.resolve(".agents/skills"), (f) => f.endsWith(".md")),
+];
+for (const mdFile of mdFiles) {
+  const raw = fs.readFileSync(mdFile, "utf8");
+  const stripped = raw.replace(/```[\s\S]*?```/g, "");
+  const dir = path.dirname(mdFile);
+  const relFile = path.relative(process.cwd(), mdFile);
+  for (const m of stripped.matchAll(/\]\(([^)\s]+)\)/g)) {
+    const target = m[1];
+    if (
+      !target ||
+      /^(?:https?:|mailto:|#)/.test(target) ||
+      target.includes("{") ||
+      target.includes("<")
+    ) {
+      continue;
+    }
+    const clean = target.split("#")[0];
+    if (!clean) continue;
+    const resolved = path.resolve(dir, clean);
+    if (!fs.existsSync(resolved)) {
+      errors.push(`Broken relative link in ${relFile}: "${target}"`);
     }
   }
 }

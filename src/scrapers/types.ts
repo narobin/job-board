@@ -27,7 +27,7 @@ export interface JobBoardAdapter {
     summary: RawJobSummary
   ): Promise<RawJobDetail>;
   /** Re-normalizes an already-fetched R2 raw payload without issuing HTTP requests. */
-  parseRawPayload?(
+  parseRawPayload(
     summary: RawJobSummary,
     rawSummary: Record<string, unknown>,
     rawDetail: Record<string, unknown>

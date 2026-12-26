@@ -134,6 +134,211 @@ describe("company catalog integrity", () => {
       expect(prodSlugs.has(slug)).toBe(true);
     }
   });
+
+  it("keeps README headline company counts aligned with COMPANIES", () => {
+    const readme = fs.readFileSync(path.resolve("README.md"), "utf8");
+    const match = readme.match(
+      /\*\*(\d+)\s+curated companies\*\*\s*\(`(\d+)`\s+enabled,\s*`(\d+)`\s+paused\)/
+    );
+    expect(match).not.toBeNull();
+    const enabledCount = COMPANIES.filter((c) => c.enabled).length;
+    const pausedCount = COMPANIES.length - enabledCount;
+    expect(Number(match?.[1])).toBe(COMPANIES.length);
+    expect(Number(match?.[2])).toBe(enabledCount);
+    expect(Number(match?.[3])).toBe(pausedCount);
+  });
+
+  it("enforces pausedReason parity and Workday tenant/host prefix in schema", () => {
+    const base = {
+      slug: "demo-co",
+      name: "Demo Co",
+      websiteUrl: "https://example.com",
+      careersUrl: "https://example.com/careers",
+      ohioLocations: ["Dayton, OH"],
+      sectors: ["defense"],
+      fetchMode: "http" as const,
+      adapter: { type: "greenhouse" as const, boardToken: "demo", includeContent: true },
+    };
+
+    expect(CompanyConfigSchema.safeParse({ ...base, enabled: false }).success).toBe(false);
+    expect(
+      CompanyConfigSchema.safeParse({ ...base, enabled: true, pausedReason: "stale" }).success
+    ).toBe(false);
+    expect(
+      CompanyConfigSchema.safeParse({ ...base, enabled: false, pausedReason: "HTTP 403" }).success
+    ).toBe(true);
+    expect(
+      CompanyConfigSchema.safeParse({
+        ...base,
+        enabled: true,
+        adapter: {
+          type: "workday",
+          host: "other.wd1.myworkdayjobs.com",
+          tenant: "demo",
+          site: "External",
+        },
+      }).success
+    ).toBe(false);
+  });
+});
+
+describe("adapter parseRawPayload round-trip parity", () => {
+  it("preserves key fields across Ashby, Lever, Workday, Oracle HCM, and USAJobs", async () => {
+    const ashbyRaw = {
+      location: "Dayton, OH",
+      descriptionHtml: "<p>Ashby desc</p>",
+      compensation: {
+        summaryComponents: [
+          {
+            compensationType: "Salary",
+            minValue: 32,
+            maxValue: 42,
+            currencyCode: "USD",
+            interval: "HOUR",
+          },
+        ],
+      },
+    };
+    const ashbySum: RawJobSummary = {
+      externalId: "a1",
+      title: "Ashby Intern",
+      sourceUrl: "https://jobs.ashbyhq.com/ex/a1",
+      raw: ashbyRaw,
+    };
+    const ashbyLive = await callDetail(
+      ashbyAdapter,
+      makeCtx(),
+      makeCompany({ type: "ashby", boardName: "ex", includeCompensation: true }),
+      ashbySum
+    );
+    const ashbyReparsed = ashbyAdapter.parseRawPayload(ashbySum, ashbyRaw, {});
+    expect(ashbyReparsed.payMin).toBe(ashbyLive.payMin);
+    expect(ashbyReparsed.payMax).toBe(ashbyLive.payMax);
+    expect(ashbyReparsed.payPeriod).toBe(ashbyLive.payPeriod);
+    expect(ashbyReparsed.descriptionHtml).toBe(ashbyLive.descriptionHtml);
+
+    const leverRaw = {
+      description: "<p>Lever desc</p>",
+      lists: [{ text: "Reqs", content: "<ul><li>BS</li></ul>" }],
+      salaryRange: { min: 28, max: 36, currency: "USD", interval: "per-hour-wage" },
+    };
+    const leverSum: RawJobSummary = {
+      externalId: "l1",
+      title: "Lever Intern",
+      sourceUrl: "https://jobs.lever.co/ex/l1",
+      raw: leverRaw,
+    };
+    const leverLive = await callDetail(
+      leverAdapter,
+      makeCtx(),
+      makeCompany({ type: "lever", site: "ex" }),
+      leverSum
+    );
+    const leverReparsed = leverAdapter.parseRawPayload(leverSum, leverRaw, {});
+    expect(leverReparsed.payMin).toBe(leverLive.payMin);
+    expect(leverReparsed.payPeriod).toBe(leverLive.payPeriod);
+    expect(leverReparsed.descriptionHtml).toBe(leverLive.descriptionHtml);
+
+    const wdRaw = { locationsText: "2 Locations", externalPath: "/job/R1" };
+    const wdDetail = {
+      jobPostingInfo: {
+        location: "Dayton, OH",
+        additionalLocations: ["Evendale, OH"],
+        remoteType: "Hybrid",
+        jobDescription: "<p>WD desc</p>",
+      },
+    };
+    const wdSum: RawJobSummary = {
+      externalId: "R1",
+      title: "WD Intern",
+      sourceUrl: "https://ex.wd1.myworkdayjobs.com/Ext/job/R1",
+      locationHints: ["2 Locations"],
+      raw: wdRaw,
+    };
+    const wdLive = await callDetail(
+      workdayAdapter,
+      makeCtx({ fetchJson: <T>() => Promise.resolve(wdDetail as T) }),
+      makeCompany({
+        type: "workday",
+        host: "ex.wd1.myworkdayjobs.com",
+        tenant: "ex",
+        site: "Ext",
+        pageSize: 20,
+        fetchDetails: true,
+        maxPages: 1,
+      }),
+      wdSum
+    );
+    const wdReparsed = workdayAdapter.parseRawPayload(wdSum, wdRaw, wdDetail);
+    expect(wdReparsed.locationHints).toEqual(wdLive.locationHints);
+    expect(wdReparsed.workModeHint).toBe(wdLive.workModeHint);
+    expect(wdReparsed.descriptionHtml).toBe(wdLive.descriptionHtml);
+
+    const oraRaw = { Id: "99", PrimaryLocation: "Urbana, OH" };
+    const oraDetail = {
+      PrimaryLocation: "Urbana, OH",
+      secondaryLocations: [{ Name: "Heath, OH" }],
+      WorkplaceType: "Onsite",
+      ExternalDescriptionStr: "<p>Oracle desc</p>",
+    };
+    const oraSum: RawJobSummary = {
+      externalId: "99",
+      title: "Oracle Intern",
+      sourceUrl: "https://fa.example.oraclecloud.com/99",
+      locationHints: ["Urbana, OH"],
+      raw: oraRaw,
+    };
+    const oraLive = await callDetail(
+      oracleHcmAdapter,
+      makeCtx({ fetchJson: <T>() => Promise.resolve({ items: [oraDetail] } as T) }),
+      makeCompany({
+        type: "oracle_hcm",
+        host: "fa.example.oraclecloud.com",
+        siteNumber: "CX_1",
+        lang: "en",
+        pageSize: 50,
+        maxPages: 1,
+        fetchDetails: true,
+      }),
+      oraSum
+    );
+    const oraReparsed = oracleHcmAdapter.parseRawPayload(oraSum, oraRaw, oraDetail);
+    expect(oraReparsed.locationHints).toEqual(oraLive.locationHints);
+    expect(oraReparsed.workModeHint).toBe(oraLive.workModeHint);
+    expect(oraReparsed.descriptionHtml).toBe(oraLive.descriptionHtml);
+
+    const usaRaw = {
+      QualificationSummary: "Enrolled in BS",
+      PositionRemuneration: [{ MinimumRange: "25", MaximumRange: "35", RateIntervalCode: "PH" }],
+      UserArea: {
+        Details: { JobSummary: "AFRL intern", MajorDuties: ["Test"], TeleworkEligible: true },
+      },
+    };
+    const usaSum: RawJobSummary = {
+      externalId: "AF-1",
+      title: "Student Trainee",
+      sourceUrl: "https://www.usajobs.gov/job/1",
+      raw: usaRaw,
+    };
+    const usaLive = await callDetail(
+      usajobsAdapter,
+      makeCtx(),
+      makeCompany({
+        type: "usajobs",
+        organizationCodes: ["AF1M"],
+        keywords: [],
+        resultsPerPage: 25,
+        maxPages: 1,
+      }),
+      usaSum
+    );
+    const usaReparsed = usajobsAdapter.parseRawPayload(usaSum, usaRaw, {});
+    expect(usaReparsed.payMin).toBe(usaLive.payMin);
+    expect(usaReparsed.payMax).toBe(usaLive.payMax);
+    expect(usaReparsed.qualificationsText).toBe(usaLive.qualificationsText);
+    expect(usaReparsed.descriptionText).toBe(usaLive.descriptionText);
+    expect(usaReparsed.workModeHint).toBe(usaLive.workModeHint);
+  });
 });
 
 describe("SuccessFactors RMK adapter", () => {

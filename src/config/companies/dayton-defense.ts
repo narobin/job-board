@@ -172,7 +172,8 @@ export const DAYTON_DEFENSE_COMPANIES: CompanyConfig[] = [
     adapter: {
       type: "usajobs",
       organizationCodes: ["AF1M", "AF"],
-      keywords: ["aerospace", "engineer", "intern"],
+      keywords: [],
+      locationName: "Ohio",
       resultsPerPage: 250,
       maxPages: 3,
     },
