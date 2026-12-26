@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-20",
-  "pass": 1,
+  "generated_at": "2026-12-26",
+  "pass": 2,
   "criteria": {
     "ohio_location_required": true,
     "intern_evidence": "documented_program_page_or_postings",
@@ -608,5 +608,485 @@
       "probe_result": "unprobed",
       "next_action": "Inspect worthingtonenterprises.com careers."
     }
-  ]
+  ],
+  "pass_2": {
+    "date": "2026-12-26",
+    "focus": "Smaller, mid-size, specialty, and startup Ohio-facility employers plus Pass 1 backlog resolution",
+    "catalog_before": { "total": 33, "enabled": 30, "paused": 3 },
+    "catalog_after": { "total": 68, "enabled": 65, "paused": 3 },
+    "added_enabled": [
+      {
+        "slug": "str",
+        "name": "STR (Systems & Technology Research)",
+        "module": "dayton-defense.ts",
+        "adapter": "greenhouse",
+        "boardToken": "systemstechnologyresearch",
+        "live_job_count": 156,
+        "ohio_hits": 13
+      },
+      {
+        "slug": "aevex-aerospace",
+        "name": "AEVEX Aerospace",
+        "module": "dayton-defense.ts",
+        "adapter": "greenhouse",
+        "boardToken": "aevexaerospace",
+        "live_job_count": 42,
+        "ohio_hits": 1
+      },
+      {
+        "slug": "tenet3",
+        "name": "Tenet3",
+        "module": "dayton-defense.ts",
+        "adapter": "greenhouse",
+        "boardToken": "tenet3",
+        "live_job_count": 5,
+        "ohio_hits": 4
+      },
+      {
+        "slug": "accredited-labs",
+        "name": "Accredited Labs (Cal Tec Process Management)",
+        "module": "dayton-defense.ts",
+        "adapter": "greenhouse",
+        "boardToken": "accreditedlabs",
+        "live_job_count": 38,
+        "ohio_hits": 5
+      },
+      {
+        "slug": "woolpert",
+        "name": "Woolpert",
+        "module": "dayton-defense.ts",
+        "adapter": "greenhouse",
+        "boardToken": "woolpert",
+        "live_job_count": 90,
+        "ohio_hits": 10
+      },
+      {
+        "slug": "makai-defense",
+        "name": "Makai, LLC",
+        "module": "dayton-defense.ts",
+        "adapter": "ashby",
+        "boardName": "makai",
+        "live_job_count": 12,
+        "ohio_hits": 2
+      },
+      {
+        "slug": "aerovironment",
+        "name": "AeroVironment (incl. BlueHalo)",
+        "module": "dayton-defense.ts",
+        "adapter": "workday",
+        "host": "avav.wd1.myworkdayjobs.com",
+        "site": "AVAV",
+        "live_job_count": 361,
+        "ohio_hits": 16
+      },
+      {
+        "slug": "torch-technologies",
+        "name": "Torch Technologies",
+        "module": "dayton-defense.ts",
+        "adapter": "workday",
+        "host": "starfish.wd501.myworkdayjobs.com",
+        "site": "Careers",
+        "live_job_count": 168,
+        "ohio_hits": 20
+      },
+      {
+        "slug": "lta-research",
+        "name": "LTA Research",
+        "module": "autonomy-adjacent.ts",
+        "adapter": "lever",
+        "site": "ltaresearch",
+        "live_job_count": 10,
+        "ohio_hits": 3
+      },
+      {
+        "slug": "ursa-major",
+        "name": "Ursa Major Technologies",
+        "module": "autonomy-adjacent.ts",
+        "adapter": "greenhouse",
+        "boardToken": "ursamajor",
+        "live_job_count": 121,
+        "ohio_hits": 3
+      },
+      {
+        "slug": "electra-aero",
+        "name": "Electra.aero",
+        "module": "autonomy-adjacent.ts",
+        "adapter": "greenhouse",
+        "boardToken": "electraaero",
+        "live_job_count": 27,
+        "ohio_hits": 2
+      },
+      {
+        "slug": "beta-technologies",
+        "name": "BETA Technologies",
+        "module": "autonomy-adjacent.ts",
+        "adapter": "greenhouse",
+        "boardToken": "betatechnologiesinc",
+        "live_job_count": 126,
+        "ohio_hits": 1
+      },
+      {
+        "slug": "voyager-technologies",
+        "name": "Voyager Technologies (ZIN Technologies)",
+        "module": "autonomy-adjacent.ts",
+        "adapter": "greenhouse",
+        "boardToken": "voyagertechnologiesinc",
+        "live_job_count": 230,
+        "ohio_hits": 1
+      },
+      {
+        "slug": "shield-ai",
+        "name": "Shield AI",
+        "module": "autonomy-adjacent.ts",
+        "adapter": "ashby",
+        "boardName": "shield",
+        "live_job_count": 726,
+        "ohio_hits": 1,
+        "notes": "includeCompensation: false keeps JSON at 10.47 MB under the 12 MB HTTP cap."
+      },
+      {
+        "slug": "addtronics-bow-robotics",
+        "name": "Bow Robotics (Addtronics)",
+        "module": "autonomy-adjacent.ts",
+        "adapter": "greenhouse",
+        "boardToken": "addtronics",
+        "live_job_count": 6,
+        "ohio_hits": 1
+      },
+      {
+        "slug": "jbt-marel",
+        "name": "JBT Marel",
+        "module": "autonomy-adjacent.ts",
+        "adapter": "workday",
+        "host": "jbtm.wd108.myworkdayjobs.com",
+        "site": "JBT_Marel_Career_Site",
+        "live_job_count": 291,
+        "ohio_hits": 46
+      },
+      {
+        "slug": "bendix-cvs",
+        "name": "Bendix Commercial Vehicle Systems (Knorr-Bremse)",
+        "module": "autonomy-adjacent.ts",
+        "adapter": "successfactors",
+        "origin": "https://careers.knorr-bremse.com",
+        "live_job_count": 364,
+        "ohio_hits": 68
+      },
+      {
+        "slug": "rebuild-manufacturing",
+        "name": "Re:Build Manufacturing (Cutting Dynamics)",
+        "module": "supply-chain.ts",
+        "adapter": "greenhouse",
+        "boardToken": "rebuildmanufacturing",
+        "live_job_count": 125,
+        "ohio_hits": 22
+      },
+      {
+        "slug": "quest-defense",
+        "name": "Quest Defense Systems and Solutions (QDSS)",
+        "module": "supply-chain.ts",
+        "adapter": "greenhouse",
+        "boardToken": "qdssjobsohio",
+        "live_job_count": 1,
+        "ohio_hits": 1
+      },
+      {
+        "slug": "formlabs",
+        "name": "Formlabs",
+        "module": "supply-chain.ts",
+        "adapter": "greenhouse",
+        "boardToken": "formlabs",
+        "live_job_count": 302,
+        "ohio_hits": 14
+      },
+      {
+        "slug": "atricure",
+        "name": "AtriCure",
+        "module": "supply-chain.ts",
+        "adapter": "greenhouse",
+        "boardToken": "atricure",
+        "live_job_count": 52,
+        "ohio_hits": 24
+      },
+      {
+        "slug": "oklo",
+        "name": "Oklo",
+        "module": "supply-chain.ts",
+        "adapter": "greenhouse",
+        "boardToken": "oklo",
+        "live_job_count": 63,
+        "ohio_hits": 0,
+        "notes": "Piketon OH campus under development."
+      },
+      {
+        "slug": "momentive-technologies",
+        "name": "Momentive Technologies",
+        "module": "supply-chain.ts",
+        "adapter": "workday",
+        "host": "mqt.wd1.myworkdayjobs.com",
+        "site": "MOMT",
+        "live_job_count": 45,
+        "ohio_hits": 33
+      },
+      {
+        "slug": "stoneridge",
+        "name": "Stoneridge",
+        "module": "supply-chain.ts",
+        "adapter": "workday",
+        "host": "stoneridge.wd5.myworkdayjobs.com",
+        "site": "Careers",
+        "live_job_count": 11,
+        "ohio_hits": 1
+      },
+      {
+        "slug": "curtiss-wright",
+        "name": "Curtiss-Wright Corporation",
+        "module": "supply-chain.ts",
+        "adapter": "workday",
+        "host": "curtisswright.wd1.myworkdayjobs.com",
+        "site": "CW_External_Career_Site",
+        "live_job_count": 364,
+        "ohio_hits": 37
+      },
+      {
+        "slug": "flowserve",
+        "name": "Flowserve",
+        "module": "supply-chain.ts",
+        "adapter": "workday",
+        "host": "flowserve.wd1.myworkdayjobs.com",
+        "site": "applied",
+        "live_job_count": 317,
+        "ohio_hits": 1
+      },
+      {
+        "slug": "copeland",
+        "name": "Copeland",
+        "module": "supply-chain.ts",
+        "adapter": "workday",
+        "host": "copeland.wd5.myworkdayjobs.com",
+        "site": "Copeland_External_Careers_Page",
+        "live_job_count": 424,
+        "ohio_hits": 12
+      },
+      {
+        "slug": "nvent",
+        "name": "nVent",
+        "module": "supply-chain.ts",
+        "adapter": "workday",
+        "host": "nvent.wd5.myworkdayjobs.com",
+        "site": "nVent",
+        "live_job_count": 556,
+        "ohio_hits": 57
+      },
+      {
+        "slug": "regal-rexnord",
+        "name": "Regal Rexnord",
+        "module": "supply-chain.ts",
+        "adapter": "workday",
+        "host": "regalrexnord.wd1.myworkdayjobs.com",
+        "site": "careers",
+        "live_job_count": 669,
+        "ohio_hits": 66
+      },
+      {
+        "slug": "rockwell-automation",
+        "name": "Rockwell Automation",
+        "module": "supply-chain.ts",
+        "adapter": "workday",
+        "host": "rockwellautomation.wd1.myworkdayjobs.com",
+        "site": "External_Rockwell_Automation",
+        "live_job_count": 427,
+        "ohio_hits": 53
+      },
+      {
+        "slug": "centrus-energy",
+        "name": "Centrus Energy",
+        "module": "supply-chain.ts",
+        "adapter": "oracle_hcm",
+        "host": "eese.fa.us8.oraclecloud.com",
+        "siteNumber": "CX_1",
+        "live_job_count": 78,
+        "ohio_hits": 37
+      },
+      {
+        "slug": "worthington-enterprises",
+        "name": "Worthington Enterprises (incl. Worthington Steel)",
+        "module": "supply-chain.ts",
+        "adapter": "oracle_hcm",
+        "host": "cbdt.fa.us2.oraclecloud.com",
+        "siteNumber": "CX_1",
+        "live_job_count": 36,
+        "notes": "CX_2001 returns identical 36 requisition IDs; deduplicated into one entry."
+      },
+      {
+        "slug": "avient",
+        "name": "Avient Corporation",
+        "module": "supply-chain.ts",
+        "adapter": "oracle_hcm",
+        "host": "fa-eqzh-saasfaprod1.fa.ocs.oraclecloud.com",
+        "siteNumber": "CX_1",
+        "live_job_count": 209,
+        "ohio_hits": 43
+      },
+      {
+        "slug": "first-solar",
+        "name": "First Solar",
+        "module": "supply-chain.ts",
+        "adapter": "oracle_hcm",
+        "host": "fa-esbv-saasfaprod1.fa.ocs.oraclecloud.com",
+        "siteNumber": "CX",
+        "live_job_count": 301,
+        "ohio_hits": 102
+      },
+      {
+        "slug": "vertiv",
+        "name": "Vertiv",
+        "module": "supply-chain.ts",
+        "adapter": "oracle_hcm",
+        "host": "egup.fa.us2.oraclecloud.com",
+        "siteNumber": "CX",
+        "live_job_count": 2411,
+        "ohio_hits": 19,
+        "notes": "Pass 1 timed out on wrong host vertiv.fa.us2.oraclecloud.com; real host discovered from vertiv.com career center."
+      }
+    ],
+    "deduplicated_or_skipped": [
+      {
+        "name": "Worthington Steel (CX_2001)",
+        "reason": "Identical 36 requisition IDs to Worthington Enterprises CX_1."
+      },
+      {
+        "name": "QDSS UC Co-op board (qdssuccoop)",
+        "reason": "HTTP 200 with 0 open jobs; primary qdssjobsohio added instead."
+      },
+      {
+        "name": "Formlabs Internships (formlabsinternships)",
+        "reason": "HTTP 200 with 11 jobs, 0 Ohio hits (Somerville, MA only)."
+      },
+      {
+        "name": "Cenovus Energy",
+        "reason": "Workday HTTP 200 (35 jobs, 12 OH in Lima/Toledo/Dublin) skipped as large oil & gas rather than smaller aerospace/R&D focus."
+      }
+    ],
+    "dns_unreachable_in_env": [
+      {
+        "ats": "icims",
+        "companies": [
+          "riverside-research",
+          "joby-aviation",
+          "sierra-lobo",
+          "morgan-advanced-materials",
+          "wisc-enterprises",
+          "apogee-engineering",
+          "odyssey-systems",
+          "decisionpoint",
+          "american-systems",
+          "qinetiq-us"
+        ],
+        "error": "DNS Errno 8 (same as careers-peraton.icims.com)"
+      },
+      {
+        "ats": "successfactors",
+        "companies": ["bwxt", "dana", "crown-equipment", "hyperion-mt"],
+        "error": "DNS Errno 8 on jobs.bwxt.com, careers.dana.com, jobs/careers.crown.com, jobs.hyperionmt.com"
+      },
+      {
+        "ats": "phenom",
+        "companies": ["atsg-ames"],
+        "error": "DNS Errno 8 on atsginc.phenompeople.com and jobs.atsginc.com"
+      }
+    ],
+    "probe_blocked_or_wrong_ats": [
+      {
+        "slug": "nordson",
+        "status": "422/500",
+        "reason": "nordsonhcm.wd5.myworkdayjobs.com/nordsoncareers returns HTTP 422 on CXS API and 500 on GET."
+      },
+      {
+        "slug": "mtsi",
+        "status": "404",
+        "reason": "Eightfold /api/pcsx/search returns 404 HTML; /api/apply/v2 returns HTML."
+      },
+      {
+        "slug": "mettler-toledo",
+        "status": "wrong_ats",
+        "reason": "careers.mt.com/en_US/careers is Avature (not Radancy); exposes /en_US/careers/SearchJobs/feed/."
+      },
+      { "slug": "saic", "status": "403", "reason": "Talemetry front-end returns HTTP 403." },
+      {
+        "slug": "gdls",
+        "status": "unsupported",
+        "reason": "TTC Portals (generaldynamics-us-careers.ttcportals.com), not iCIMS."
+      },
+      {
+        "slug": "parker-hannifin",
+        "status": "unsupported",
+        "reason": "Oracle PeopleSoft; phmi.fa.us2.oraclecloud.com belongs to unrelated Parker Health Group."
+      },
+      { "slug": "pcc-airfoils", "status": "unsupported", "reason": "Oleeo (careers.precast.com)." }
+    ],
+    "new_adapter_clusters": [
+      {
+        "ats": "applicantpro_applicantpool",
+        "count": 7,
+        "sample_companies": [
+          "nidec-minster",
+          "cincinnati-test-systems",
+          "precision-strip",
+          "survice-engineering",
+          "dayton-t-brown",
+          "cfd-research",
+          "matrix-research"
+        ]
+      },
+      {
+        "ats": "paylocity",
+        "count": 6,
+        "sample_companies": [
+          "lake-shore-cryotronics",
+          "alloy-engineering",
+          "zircoa",
+          "hartzell-propeller",
+          "aptima",
+          "mile-two"
+        ]
+      },
+      {
+        "ats": "ukg_ultipro",
+        "count": 4,
+        "sample_companies": [
+          "yaskawa-motoman",
+          "barnes-aerospace",
+          "applied-research-solutions",
+          "ara"
+        ]
+      },
+      {
+        "ats": "adp_workforce_now",
+        "count": 4,
+        "sample_companies": [
+          "preformed-line-products",
+          "meyer-tool",
+          "babcock-wilcox",
+          "gw-products"
+        ]
+      },
+      { "ats": "workable", "count": 3, "sample_companies": ["crg-defense", "galois", "kihomac"] },
+      { "ats": "jobvite", "count": 2, "sample_companies": ["src-inc", "altamira"] },
+      { "ats": "jazzhr", "count": 2, "sample_companies": ["general-tool", "rittal"] },
+      {
+        "ats": "rippling",
+        "count": 1,
+        "sample_companies": ["beehive-industries"],
+        "notes": "High-value Loveland/Blue Ash/Mt. Vernon jet-engine startup."
+      },
+      { "ats": "paycom", "count": 1, "sample_companies": ["ewi"] },
+      { "ats": "smartrecruiters", "count": 1, "sample_companies": ["oi-glass"] },
+      { "ats": "avature", "count": 1, "sample_companies": ["mettler-toledo"] },
+      { "ats": "taleo", "count": 1, "sample_companies": ["dcs-corp"] },
+      { "ats": "pageup", "count": 1, "sample_companies": ["udri"] },
+      { "ats": "centric_hc_talent", "count": 1, "sample_companies": ["trc-ohio"] },
+      { "ats": "paycor", "count": 1, "sample_companies": ["parallax-research"] }
+    ]
+  }
 }
