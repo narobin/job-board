@@ -73,6 +73,7 @@ export const DAYTON_DEFENSE_COMPANIES: CompanyConfig[] = [
     sectors: ["defense", "systems", "research"],
     description:
       "Defense and national security engineering firm recruiting in the Dayton/Beavercreek corridor.",
+    maxDetailFetches: 50,
     fetchMode: "http",
     adapter: {
       type: "eightfold",
@@ -82,7 +83,7 @@ export const DAYTON_DEFENSE_COMPANIES: CompanyConfig[] = [
       pageSize: 10,
       maxPages: 160,
       pageDelayMs: 1200,
-      fetchDetails: false,
+      fetchDetails: true,
     },
   },
   {

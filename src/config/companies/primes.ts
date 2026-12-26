@@ -127,6 +127,7 @@ export const PRIMES_COMPANIES: CompanyConfig[] = [
     sectors: ["defense", "space", "avionics", "systems"],
     description:
       "Global defense prime supporting Space & Mission Systems and Electronic Warfare near Wright-Patterson AFB.",
+    maxDetailFetches: 100,
     fetchMode: "http",
     adapter: {
       type: "phenom",
@@ -141,7 +142,7 @@ export const PRIMES_COMPANIES: CompanyConfig[] = [
       maxPages: 50,
       selectedFields: { country: ["United States"] },
       jobPathPrefix: "/global/en/job/",
-      fetchDetails: false,
+      fetchDetails: true,
     },
   },
   {
@@ -198,6 +199,7 @@ export const PRIMES_COMPANIES: CompanyConfig[] = [
     sectors: ["propulsion", "manufacturing", "defense"],
     description:
       "Major independent aerospace MRO provider performing engine/component repair and tooling across Southwest Ohio.",
+    maxDetailFetches: 100,
     fetchMode: "http",
     adapter: {
       type: "oracle_hcm",
@@ -206,7 +208,7 @@ export const PRIMES_COMPANIES: CompanyConfig[] = [
       lang: "en",
       pageSize: 50,
       maxPages: 20,
-      fetchDetails: false,
+      fetchDetails: true,
     },
   },
   {

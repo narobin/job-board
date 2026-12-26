@@ -45,6 +45,7 @@ export const AUTONOMY_ADJACENT_COMPANIES: CompanyConfig[] = [
     sectors: ["manufacturing", "research", "systems", "materials"],
     description:
       "Major Ohio R&D and manufacturing hub performing aerodynamics, wind-tunnel testing, CAE/FEA, and materials engineering.",
+    maxDetailFetches: 100,
     fetchMode: "http",
     adapter: {
       type: "phenom",
@@ -59,7 +60,7 @@ export const AUTONOMY_ADJACENT_COMPANIES: CompanyConfig[] = [
       maxPages: 25,
       selectedFields: {},
       jobPathPrefix: "/us/en/job/",
-      fetchDetails: false,
+      fetchDetails: true,
     },
   },
   {

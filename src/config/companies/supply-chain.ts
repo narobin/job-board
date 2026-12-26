@@ -34,6 +34,7 @@ export const SUPPLY_CHAIN_COMPANIES: CompanyConfig[] = [
     sectors: ["propulsion", "structures", "materials", "manufacturing"],
     description:
       "Engineered aerospace metal components, jet engine forgings/castings, and structural products in NE Ohio.",
+    maxDetailFetches: 100,
     fetchMode: "http",
     adapter: {
       type: "oracle_hcm",
@@ -42,7 +43,7 @@ export const SUPPLY_CHAIN_COMPANIES: CompanyConfig[] = [
       lang: "en",
       pageSize: 50,
       maxPages: 25,
-      fetchDetails: false,
+      fetchDetails: true,
     },
   },
   {
@@ -55,6 +56,7 @@ export const SUPPLY_CHAIN_COMPANIES: CompanyConfig[] = [
     sectors: ["manufacturing", "systems"],
     description:
       "Solon-headquartered developer of high-reliability fluid system components, valves, and fittings.",
+    maxDetailFetches: 100,
     fetchMode: "http",
     adapter: {
       type: "phenom",
@@ -69,7 +71,7 @@ export const SUPPLY_CHAIN_COMPANIES: CompanyConfig[] = [
       maxPages: 20,
       selectedFields: {},
       jobPathPrefix: "/us/en/job/",
-      fetchDetails: false,
+      fetchDetails: true,
     },
   },
   {
