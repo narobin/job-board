@@ -3,22 +3,30 @@ import { APP_CONFIG } from "../config/app.config.ts";
 import { formatCronUtcSummary } from "../utils/format.ts";
 
 // Verified against public/styles.css by scripts/check-repo-invariants.mjs
-const STYLES_VERSION = "1si68nn";
+const STYLES_VERSION = "1rexttj";
 
 const APP_NAME_PARTS = APP_CONFIG.appName.split(" ");
 const APP_NAME_LEAD = APP_NAME_PARTS[0] ?? APP_CONFIG.appName;
 const APP_NAME_SUFFIX = APP_NAME_PARTS.slice(1).join(" ");
 
+interface AlternateFeedLink {
+  title: string;
+  href: string;
+  type: "application/atom+xml" | "application/rss+xml";
+}
+
 interface LayoutProps {
   title: string;
   activeNav?: "jobs" | "companies" | "status";
   width?: "feed" | "read" | "wide";
+  alternateFeeds?: AlternateFeedLink[];
 }
 
 export const Layout: FC<PropsWithChildren<LayoutProps>> = ({
   title,
   activeNav,
   width = "feed",
+  alternateFeeds,
   children,
 }) => {
   const mainClass =
@@ -51,6 +59,9 @@ export const Layout: FC<PropsWithChildren<LayoutProps>> = ({
           crossorigin=""
         />
         <link rel="stylesheet" href={`/styles.css?v=${STYLES_VERSION}`} />
+        {alternateFeeds?.map((feed) => (
+          <link rel="alternate" type={feed.type} title={feed.title} href={feed.href} />
+        ))}
       </head>
       <body>
         <header class="site-header">
@@ -97,6 +108,7 @@ export const Layout: FC<PropsWithChildren<LayoutProps>> = ({
             <span>{APP_CONFIG.appName} · Direct links to official employer postings.</span>
             <span>
               Scheduled {formatCronUtcSummary(APP_CONFIG.scrapeCron)} ·{" "}
+              <a href="/jobs.atom">Atom</a> · <a href="/jobs.rss">RSS</a> ·{" "}
               <a href="/status">scrape status</a>
             </span>
           </div>

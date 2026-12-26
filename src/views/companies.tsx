@@ -2,7 +2,9 @@ import type { FC } from "hono/jsx";
 import { APP_CONFIG } from "../config/app.config.ts";
 import type { CompanyDirectoryRow, CompanyLocationRow } from "../db/companies.ts";
 import type { JobListItem } from "../db/jobs.ts";
+import { buildFeedTitle } from "../utils/feeds.ts";
 import { JobRow } from "./components/job-row.tsx";
+import { RssIcon } from "./components/rss-icon.tsx";
 import { Layout } from "./layout.tsx";
 
 interface CompaniesPageProps {
@@ -79,14 +81,28 @@ export const CompaniesDirectoryPage: FC<CompaniesPageProps> = ({
                     <strong>{c.active_count}</strong> US
                   </span>
                 </div>
-                <a
-                  href={c.careers_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="company-careers-link"
-                >
-                  careers ↗
-                </a>
+                <div class="company-row-links">
+                  <a
+                    href={`/companies/${c.slug}/feed.xml`}
+                    class="company-feed-link"
+                    title={`Atom feed for ${c.name}`}
+                    aria-label={`Feed for ${c.name}`}
+                  >
+                    <RssIcon size={11} />
+                    <span>feed</span>
+                  </a>
+                  <span class="meta-sep" aria-hidden="true">
+                    ·
+                  </span>
+                  <a
+                    href={c.careers_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="company-careers-link"
+                  >
+                    careers ↗
+                  </a>
+                </div>
               </div>
             </li>
           ))}
@@ -109,8 +125,22 @@ export const CompanyProfilePage: FC<CompanyProfileProps> = ({ company, jobs, loc
       ? company.ohio_locations
       : locations.filter((l) => l.state === "OH").map((l) => l.display_name);
 
+  const companyFeedHref =
+    tab === "all"
+      ? `/companies/${company.slug}/feed.xml`
+      : `/companies/${company.slug}/feed.xml?tab=${tab}`;
+  const companyFeedTitle = buildFeedTitle({}, { companyName: company.name, tab });
+  const feedTabLabel = tab === "intern" ? "interns" : tab === "ohio" ? "OH" : "all";
+
   return (
-    <Layout title={company.name} activeNav="companies" width="feed">
+    <Layout
+      title={company.name}
+      activeNav="companies"
+      width="feed"
+      alternateFeeds={[
+        { title: companyFeedTitle, href: companyFeedHref, type: "application/atom+xml" },
+      ]}
+    >
       <nav class="breadcrumb" aria-label="Breadcrumb">
         <a href="/companies">← Companies</a>
       </nav>
@@ -125,14 +155,26 @@ export const CompanyProfilePage: FC<CompanyProfileProps> = ({ company, jobs, loc
             )}
           </div>
         </div>
-        <a
-          href={company.careers_url}
-          target="_blank"
-          rel="noopener noreferrer"
-          class="btn btn-accent"
-        >
-          Official careers ↗
-        </a>
+        <div class="profile-head-actions">
+          <a
+            href={companyFeedHref}
+            class="btn btn-subtle feed-btn"
+            title={`Subscribe: ${companyFeedTitle}`}
+            aria-label={`Feed for ${companyFeedTitle}`}
+          >
+            <RssIcon />
+            <span>RSS feed</span>
+            <span class="feed-btn-scope">{feedTabLabel}</span>
+          </a>
+          <a
+            href={company.careers_url}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="btn btn-accent"
+          >
+            Official careers ↗
+          </a>
+        </div>
       </header>
 
       {company.description && <p class="profile-desc">{company.description}</p>}

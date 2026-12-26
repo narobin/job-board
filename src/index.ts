@@ -6,6 +6,7 @@ import { triggerAllScrapes } from "./jobs/orchestrator.ts";
 import { scrapeCompany } from "./jobs/scrape-company.ts";
 import { apiRoutes } from "./routes/api.ts";
 import { devRoutes } from "./routes/dev.ts";
+import { feedRoutes } from "./routes/feeds.ts";
 import { pageRoutes } from "./routes/pages.tsx";
 import type { AppEnv, EnrichQueueMessage, ScrapeQueueMessage } from "./types/env.ts";
 
@@ -15,6 +16,7 @@ app.get("/health", (c) => c.json({ ok: true, env: c.env.ENVIRONMENT }));
 
 app.route("/api", apiRoutes);
 app.route("/__dev", devRoutes);
+app.route("/", feedRoutes);
 app.route("/", pageRoutes);
 
 app.onError((err, c) => {

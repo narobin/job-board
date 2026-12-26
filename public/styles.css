@@ -471,12 +471,47 @@ summary:focus-visible {
 .strip-right {
   display: flex;
   align-items: center;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 8px 12px;
   font-family: var(--font-mono);
   font-size: 0.76rem;
   font-variant-numeric: tabular-nums;
   color: var(--ink-muted);
   white-space: nowrap;
+}
+
+.rss-icon {
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.feed-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  font-family: var(--font-mono);
+  font-size: 0.71rem;
+  line-height: 1.3;
+  color: var(--ink-secondary);
+  background: var(--surface);
+  transition:
+    border-color 120ms ease,
+    color 120ms ease,
+    background-color 120ms ease;
+}
+
+.feed-link:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.feed-link.is-filtered {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--rule));
+  background: var(--accent-soft);
 }
 
 .strip-right strong {
@@ -1283,6 +1318,24 @@ summary:focus-visible {
   color: var(--oh-ink);
 }
 
+.company-row-links {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.company-feed-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 0.74rem;
+  color: var(--ink-muted);
+}
+
+.company-feed-link:hover {
+  color: var(--accent);
+}
+
 .company-careers-link {
   font-size: 0.74rem;
   color: var(--ink-muted);
@@ -1299,6 +1352,37 @@ summary:focus-visible {
   flex-wrap: wrap;
   gap: 14px 20px;
   padding-bottom: 18px;
+}
+
+.profile-head-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.feed-btn {
+  height: 36px;
+  padding: 0 12px;
+  gap: 6px;
+}
+
+.feed-btn .rss-icon {
+  color: var(--accent);
+}
+
+.feed-btn:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.feed-btn-scope {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 400;
+  color: var(--ink-muted);
+  padding-left: 4px;
+  border-left: 1px solid var(--rule);
 }
 
 .profile-head h1 {

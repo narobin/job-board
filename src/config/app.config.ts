@@ -17,6 +17,7 @@ interface AppConfig {
   readonly db: {
     readonly inClauseChunkSize: number;
     readonly defaultPageSize: number;
+    readonly feedPageSize: number;
     readonly maxPageSize: number;
     readonly companyProfilePageSize: number;
     readonly recentRunsLimit: number;
@@ -104,6 +105,7 @@ export const APP_CONFIG: AppConfig = {
   db: {
     inClauseChunkSize: 90,
     defaultPageSize: 25,
+    feedPageSize: 50,
     maxPageSize: 100,
     companyProfilePageSize: 50,
     recentRunsLimit: 50,

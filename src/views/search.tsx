@@ -2,6 +2,7 @@ import type { FC } from "hono/jsx";
 import { APP_CONFIG } from "../config/app.config.ts";
 import type { JobListItem, SearchFacets } from "../db/jobs.ts";
 import type { SearchFilters } from "../types/domain.ts";
+import { buildFeedQueryString, buildFeedTitle, hasActiveSearchFilters } from "../utils/feeds.ts";
 import {
   buildFilterUrl,
   CLEARANCE_LABELS,
@@ -13,6 +14,7 @@ import {
   WORK_MODE_LABELS,
 } from "../utils/format.ts";
 import { JobRow } from "./components/job-row.tsx";
+import { RssIcon } from "./components/rss-icon.tsx";
 import { Layout } from "./layout.tsx";
 
 const DEFAULT_ROLE_FILTER_PARAM = APP_CONFIG.ingest.defaultUiRoleFilter.join(",");
@@ -81,8 +83,22 @@ export const SearchPage: FC<SearchPageProps> = ({
     filters.includeArchived
   );
 
+  const feedQuery = buildFeedQueryString(url);
+  const rssHref = feedQuery ? `/jobs.rss?${feedQuery}` : "/jobs.rss";
+  const atomHref = feedQuery ? `/jobs.atom?${feedQuery}` : "/jobs.atom";
+  const feedTitle = buildFeedTitle(filters);
+  const isFilteredFeed = hasActiveSearchFilters(url);
+
   return (
-    <Layout title="Search Internships & Jobs" activeNav="jobs" width="feed">
+    <Layout
+      title="Search Internships & Jobs"
+      activeNav="jobs"
+      width="feed"
+      alternateFeeds={[
+        { title: feedTitle, href: atomHref, type: "application/atom+xml" },
+        { title: `${feedTitle} (RSS)`, href: rssHref, type: "application/rss+xml" },
+      ]}
+    >
       <div class="page-head">
         <h1>Aerospace Internships</h1>
         <p class="page-kicker">US-wide search · Ohio focus</p>
@@ -195,6 +211,15 @@ export const SearchPage: FC<SearchPageProps> = ({
                 preview
               </a>
             </span>
+            <a
+              href={rssHref}
+              class={`feed-link ${isFilteredFeed ? "is-filtered" : ""}`}
+              title={`Subscribe: ${feedTitle}`}
+              aria-label={`RSS feed for ${feedTitle}`}
+            >
+              <RssIcon size={11} />
+              <span>{isFilteredFeed ? "RSS · filtered" : "RSS"}</span>
+            </a>
           </div>
         </div>
 

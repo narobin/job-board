@@ -37,6 +37,7 @@ export interface JobListItem {
   skills_json: string;
   summary_snippet: string;
   posted_at: string | null;
+  first_seen_at: string;
   last_seen_at: string;
   archived_at: string | null;
   has_ohio: number;
@@ -649,7 +650,7 @@ export async function searchJobs(
       j.pay_min, j.pay_max, j.pay_currency, j.pay_period,
       j.us_citizenship_required, j.export_control, j.clearance_level,
       j.locations_text, j.majors_text, j.terms_text, j.skills_json,
-      j.summary_snippet, j.posted_at, j.last_seen_at, j.archived_at,
+      j.summary_snippet, j.posted_at, j.first_seen_at, j.last_seen_at, j.archived_at,
       j.has_ohio,
       ${snippetSelect}
     ${fromSql}
