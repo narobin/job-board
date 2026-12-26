@@ -66,7 +66,7 @@ xh POST localhost:5173/__dev/enrich/123
 
 1. Request a free API key at https://developer.usajobs.gov/.
 2. Copy [`.dev.vars.example`](../.dev.vars.example) to `.dev.vars` (gitignored) and populate `USAJOBS_API_KEY` and `USAJOBS_USER_AGENT` (your registered email). In production, set both as Worker secrets via `cf`.
-3. Uncomment `USAJOBS_API_KEY` / `USAJOBS_USER_AGENT` for dev in `cloudflare.config.ts` if testing locally, and set `enabled: true` on `afrl-usajobs` ([`dayton-defense.ts`](../src/config/companies/dayton-defense.ts)) and `nasa-glenn-pathways` ([`autonomy-adjacent.ts`](../src/config/companies/autonomy-adjacent.ts)).
+3. Set `enabled: true` on `afrl-usajobs` ([`dayton-defense.ts`](../src/config/companies/dayton-defense.ts)) and `nasa-glenn-pathways` ([`autonomy-adjacent.ts`](../src/config/companies/autonomy-adjacent.ts)). Both secret bindings are declared unconditionally in [`cloudflare.config.ts`](../cloudflare.config.ts) so `cf dev` loads them from `.dev.vars`.
 
 _(Note: when running `npm test`, Vitest may print a harmless warning that `USAJOBS_API_KEY`/`USAJOBS_USER_AGENT` aren't set in `.dev.vars.test`.)_
 

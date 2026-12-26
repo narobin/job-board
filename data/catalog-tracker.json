@@ -32,9 +32,9 @@
     { "slug": "eaton", "name": "Eaton Corporation", "adapter": "eightfold", "status": "active" },
     {
       "slug": "afrl-usajobs",
-      "name": "Air Force Research Laboratory (USAJobs)",
+      "name": "Air Force Research Laboratory",
       "adapter": "usajobs",
-      "status": "disabled_needs_key"
+      "status": "active"
     },
     {
       "slug": "battelle",
@@ -45,8 +45,8 @@
   ],
   "summary": {
     "total": 68,
-    "enabled": 65,
-    "paused": 3,
+    "enabled": 67,
+    "paused": 1,
     "total_new_candidates_researched": 48,
     "tier_a_ready_now_live_200": 18,
     "tier_a_needs_api_key": 1,

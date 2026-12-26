@@ -39,6 +39,7 @@ export default defineConfig(({ mode }) => ({
       ENVIRONMENT: bindings.text(mode === "development" ? "development" : "production"),
 
       DB: bindings.d1({
+        id: "06172f8d-57b5-4afe-9bec-f47872e1f19a",
         name: "ohio-aero-jobs-db",
       }),
 
@@ -58,12 +59,8 @@ export default defineConfig(({ mode }) => ({
       // AI: bindings.ai(),
 
       // Optional secrets for federal USAJobs adapter (configured via .dev.vars or Worker secrets)
-      ...(mode === "development"
-        ? {}
-        : {
-            USAJOBS_API_KEY: bindings.secret(),
-            USAJOBS_USER_AGENT: bindings.secret(),
-          }),
+      USAJOBS_API_KEY: bindings.secret(),
+      USAJOBS_USER_AGENT: bindings.secret(),
     },
   },
 }));

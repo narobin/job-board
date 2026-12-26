@@ -160,8 +160,8 @@ export const DAYTON_DEFENSE_COMPANIES: CompanyConfig[] = [
   },
   {
     slug: "afrl-usajobs",
-    name: "Air Force Research Laboratory (USAJobs)",
-    enabled: false, // Enable once USAJOBS_API_KEY secret is configured
+    name: "Air Force Research Laboratory",
+    enabled: true,
     websiteUrl: "https://www.afrl.af.mil",
     careersUrl: "https://www.usajobs.gov",
     ohioLocations: ["Wright-Patterson AFB, OH", "Dayton, OH"],

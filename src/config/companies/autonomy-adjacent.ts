@@ -66,7 +66,7 @@ export const AUTONOMY_ADJACENT_COMPANIES: CompanyConfig[] = [
   {
     slug: "nasa-glenn-pathways",
     name: "NASA Glenn Research Center (Pathways)",
-    enabled: false, // Enable once USAJOBS_API_KEY secret is configured
+    enabled: true,
     websiteUrl: "https://www.nasa.gov/glenn/",
     careersUrl: "https://www.usajobs.gov/",
     ohioLocations: ["Cleveland, OH", "Sandusky, OH"],

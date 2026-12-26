@@ -2,7 +2,7 @@
 
 The curated employer catalog lives in [`src/config/companies/`](../src/config/companies/) and is validated at module load with Zod ([`schema.ts`](../src/config/companies/schema.ts)).
 
-- **Total entries:** **68** (**65 enabled**, **3 paused**)
+- **Total entries:** **68** (**67 enabled**, **1 paused**)
 - **Sector modules:**
   - [`primes.ts`](../src/config/companies/primes.ts) — 10 defense primes, propulsion OEMs, and MROs
   - [`dayton-defense.ts`](../src/config/companies/dayton-defense.ts) — 17 Dayton / Wright-Patterson corridor contractors & research orgs
@@ -46,7 +46,7 @@ The curated employer catalog lives in [`src/config/companies/`](../src/config/co
 | `makai-defense`      | Makai, LLC                              | Wright-Patterson AFB, Dayton      | `ashby`      | enabled                                                                     |
 | `aerovironment`      | AeroVironment (incl. BlueHalo)          | Dayton, Beavercreek, Xenia, WPAFB | `workday`    | enabled                                                                     |
 | `torch-technologies` | Torch Technologies                      | Kettering, Beavercreek, Dayton    | `workday`    | enabled                                                                     |
-| `afrl-usajobs`       | Air Force Research Laboratory (USAJobs) | Wright-Patterson AFB, Dayton      | `usajobs`    | paused _(needs API key)_                                                    |
+| `afrl-usajobs`       | Air Force Research Laboratory           | Wright-Patterson AFB, Dayton      | `usajobs`    | enabled                                                                     |
 | `peraton`            | Peraton                                 | Dayton, Beavercreek               | `radancy`    | paused _(client-side Algolia; `careers-peraton.icims.com` DNS unreachable)_ |
 
 ### Supply Chain & Materials (`supply-chain.ts` — 28)
@@ -84,21 +84,21 @@ The curated employer catalog lives in [`src/config/companies/`](../src/config/co
 
 ### Robotics, Mobility R&D & Federal (`autonomy-adjacent.ts` — 13)
 
-| Slug                      | Name                                             | Ohio Site(s)                   | Adapter          | Status                   |
-| ------------------------- | ------------------------------------------------ | ------------------------------ | ---------------- | ------------------------ |
-| `pivot-robotics`          | Pivot Robotics                                   | New Boston                     | `ashby`          | enabled                  |
-| `path-robotics`           | Path Robotics                                    | Columbus                       | `greenhouse`     | enabled                  |
-| `honda-america`           | Honda Development & Manufacturing of America     | Raymond, Marysville, Troy      | `phenom`         | enabled                  |
-| `lta-research`            | LTA Research                                     | Akron                          | `lever`          | enabled                  |
-| `ursa-major`              | Ursa Major Technologies                          | Youngstown                     | `greenhouse`     | enabled                  |
-| `electra-aero`            | Electra.aero                                     | Springfield                    | `greenhouse`     | enabled                  |
-| `beta-technologies`       | BETA Technologies                                | Springfield                    | `greenhouse`     | enabled                  |
-| `voyager-technologies`    | Voyager Technologies (ZIN Technologies)          | Middleburg Heights, Brook Park | `greenhouse`     | enabled                  |
-| `shield-ai`               | Shield AI                                        | Dayton                         | `ashby`          | enabled                  |
-| `addtronics-bow-robotics` | Bow Robotics (Addtronics)                        | West Chester                   | `greenhouse`     | enabled                  |
-| `jbt-marel`               | JBT Marel                                        | Sandusky                       | `workday`        | enabled                  |
-| `bendix-cvs`              | Bendix Commercial Vehicle Systems (Knorr-Bremse) | Avon                           | `successfactors` | enabled                  |
-| `nasa-glenn-pathways`     | NASA Glenn Research Center (Pathways)            | Cleveland, Sandusky            | `usajobs`        | paused _(needs API key)_ |
+| Slug                      | Name                                             | Ohio Site(s)                   | Adapter          | Status  |
+| ------------------------- | ------------------------------------------------ | ------------------------------ | ---------------- | ------- |
+| `pivot-robotics`          | Pivot Robotics                                   | New Boston                     | `ashby`          | enabled |
+| `path-robotics`           | Path Robotics                                    | Columbus                       | `greenhouse`     | enabled |
+| `honda-america`           | Honda Development & Manufacturing of America     | Raymond, Marysville, Troy      | `phenom`         | enabled |
+| `lta-research`            | LTA Research                                     | Akron                          | `lever`          | enabled |
+| `ursa-major`              | Ursa Major Technologies                          | Youngstown                     | `greenhouse`     | enabled |
+| `electra-aero`            | Electra.aero                                     | Springfield                    | `greenhouse`     | enabled |
+| `beta-technologies`       | BETA Technologies                                | Springfield                    | `greenhouse`     | enabled |
+| `voyager-technologies`    | Voyager Technologies (ZIN Technologies)          | Middleburg Heights, Brook Park | `greenhouse`     | enabled |
+| `shield-ai`               | Shield AI                                        | Dayton                         | `ashby`          | enabled |
+| `addtronics-bow-robotics` | Bow Robotics (Addtronics)                        | West Chester                   | `greenhouse`     | enabled |
+| `jbt-marel`               | JBT Marel                                        | Sandusky                       | `workday`        | enabled |
+| `bendix-cvs`              | Bendix Commercial Vehicle Systems (Knorr-Bremse) | Avon                           | `successfactors` | enabled |
+| `nasa-glenn-pathways`     | NASA Glenn Research Center (Pathways)            | Cleveland, Sandusky            | `usajobs`        | enabled |
 
 ## Pass 2 Backlog Notes (Unadded / Blocked / Unsupported ATS)
 
