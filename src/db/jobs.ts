@@ -1,8 +1,4 @@
-import type {
-  ExtractedJob,
-  NormalizedLocation,
-  SearchFilters,
-} from "../types/domain.ts";
+import type { ExtractedJob, NormalizedLocation, SearchFilters } from "../types/domain.ts";
 import { MAJOR_LABELS } from "../extract/deterministic.ts";
 import { deleteRawPayload } from "../storage/r2.ts";
 
@@ -96,7 +92,7 @@ export async function getCompanyJobsMap(
     .all<ExistingJobState>();
 
   const map = new Map<string, ExistingJobState>();
-  for (const row of res.results ?? []) {
+  for (const row of res.results) {
     map.set(row.external_id, row);
   }
   return map;
@@ -160,7 +156,7 @@ async function ensureCanonicalLocations(
     .bind(...keys)
     .all<{ id: number; canonical_key: string }>();
 
-  for (const row of fetched.results ?? []) {
+  for (const row of fetched.results) {
     idMap.set(row.canonical_key, row.id);
   }
   return idMap;
@@ -180,10 +176,8 @@ export async function upsertExtractedJob(
     .first<{ id: number }>();
 
   const locationsText = job.locations.map((l) => l.displayName).join(" • ");
-  const majorsText = job.majors.map((m) => MAJOR_LABELS[m] ?? m).join(", ");
-  const termsText = job.terms
-    .map((t) => (t.year > 0 ? `${t.term} ${t.year}` : t.term))
-    .join(", ");
+  const majorsText = job.majors.map((m) => MAJOR_LABELS[m]).join(", ");
+  const termsText = job.terms.map((t) => (t.year > 0 ? `${t.term} ${t.year}` : t.term)).join(", ");
 
   let jobId: number;
   if (!existing) {
@@ -245,7 +239,7 @@ export async function upsertExtractedJob(
         JSON.stringify(job.provenance)
       )
       .run();
-    jobId = Number(res.meta.last_row_id);
+    jobId = res.meta.last_row_id;
   } else {
     jobId = existing.id;
     await db
@@ -396,7 +390,7 @@ export async function applyMissedRunsAndArchive(
   const r2KeysToDelete: string[] = [];
   let archivedCount = 0;
 
-  for (const row of activeRes.results ?? []) {
+  for (const row of activeRes.results) {
     if (seenExternalIds.has(row.external_id)) continue;
     const nextMissed = row.missed_runs + 1;
     if (nextMissed >= threshold) {
@@ -416,9 +410,7 @@ export async function applyMissedRunsAndArchive(
       );
     } else {
       updateStmts.push(
-        db
-          .prepare(`UPDATE jobs SET missed_runs = ? WHERE id = ?`)
-          .bind(nextMissed, row.id)
+        db.prepare(`UPDATE jobs SET missed_runs = ? WHERE id = ?`).bind(nextMissed, row.id)
       );
     }
   }
@@ -570,9 +562,7 @@ export async function searchJobs(
     params.push(cutoff);
   }
 
-  const fromSql = usingFts
-    ? "FROM jobs_fts JOIN jobs j ON j.id = jobs_fts.rowid"
-    : "FROM jobs j";
+  const fromSql = usingFts ? "FROM jobs_fts JOIN jobs j ON j.id = jobs_fts.rowid" : "FROM jobs j";
   const whereSql = where.length > 0 ? `WHERE ${where.join(" AND ")}` : "";
 
   const sort = filters.sort ?? (usingFts ? "relevance" : "newest");
@@ -584,7 +574,10 @@ export async function searchJobs(
         : "ORDER BY COALESCE(j.posted_at, j.first_seen_at) DESC, j.id DESC";
 
   const countSql = `SELECT COUNT(*) AS cnt ${fromSql} ${whereSql}`;
-  const countRow = await db.prepare(countSql).bind(...params).first<{ cnt: number }>();
+  const countRow = await db
+    .prepare(countSql)
+    .bind(...params)
+    .first<{ cnt: number }>();
   const total = countRow?.cnt ?? 0;
 
   const snippetSelect = usingFts
@@ -616,91 +609,90 @@ export async function searchJobs(
     .bind(...params, pageSize, offset)
     .all<JobListItem>();
 
-  return { items: res.results ?? [], total, page, pageSize };
+  return { items: res.results, total, page, pageSize };
 }
 
 export async function getSearchFacets(db: D1Database): Promise<SearchFacets> {
-  const [states, ohioMetros, companies, terms, degrees, majors, roleTypes] =
-    await Promise.all([
-      db
-        .prepare(
-          `SELECT l.state, COUNT(DISTINCT jl.job_id) AS count
+  const [states, ohioMetros, companies, terms, degrees, majors, roleTypes] = await Promise.all([
+    db
+      .prepare(
+        `SELECT l.state, COUNT(DISTINCT jl.job_id) AS count
            FROM job_locations jl
            JOIN locations l ON l.id = jl.location_id
            JOIN jobs j ON j.id = jl.job_id
            WHERE j.status = 'active' AND l.state IS NOT NULL
            GROUP BY l.state
            ORDER BY CASE WHEN l.state = 'OH' THEN 0 ELSE 1 END, count DESC`
-        )
-        .all<{ state: string; count: number }>(),
-      db
-        .prepare(
-          `SELECT l.metro_area, COUNT(DISTINCT jl.job_id) AS count
+      )
+      .all<{ state: string; count: number }>(),
+    db
+      .prepare(
+        `SELECT l.metro_area, COUNT(DISTINCT jl.job_id) AS count
            FROM job_locations jl
            JOIN locations l ON l.id = jl.location_id
            JOIN jobs j ON j.id = jl.job_id
            WHERE j.status = 'active' AND l.state = 'OH' AND l.metro_area IS NOT NULL
            GROUP BY l.metro_area
            ORDER BY count DESC`
-        )
-        .all<{ metro_area: string; count: number }>(),
-      db
-        .prepare(
-          `SELECT c.slug, c.name, COUNT(j.id) AS count
+      )
+      .all<{ metro_area: string; count: number }>(),
+    db
+      .prepare(
+        `SELECT c.slug, c.name, COUNT(j.id) AS count
            FROM companies c
            LEFT JOIN jobs j ON j.company_slug = c.slug AND j.status = 'active'
            GROUP BY c.slug
            ORDER BY count DESC, c.name ASC`
-        )
-        .all<{ slug: string; name: string; count: number }>(),
-      db
-        .prepare(
-          `SELECT jt.term, COUNT(DISTINCT jt.job_id) AS count
+      )
+      .all<{ slug: string; name: string; count: number }>(),
+    db
+      .prepare(
+        `SELECT jt.term, COUNT(DISTINCT jt.job_id) AS count
            FROM job_terms jt
            JOIN jobs j ON j.id = jt.job_id
            WHERE j.status = 'active'
            GROUP BY jt.term
            ORDER BY count DESC`
-        )
-        .all<{ term: string; count: number }>(),
-      db
-        .prepare(
-          `SELECT jd.degree_level, COUNT(DISTINCT jd.job_id) AS count
+      )
+      .all<{ term: string; count: number }>(),
+    db
+      .prepare(
+        `SELECT jd.degree_level, COUNT(DISTINCT jd.job_id) AS count
            FROM job_degree_levels jd
            JOIN jobs j ON j.id = jd.job_id
            WHERE j.status = 'active'
            GROUP BY jd.degree_level
            ORDER BY count DESC`
-        )
-        .all<{ degree_level: string; count: number }>(),
-      db
-        .prepare(
-          `SELECT jm.major, COUNT(DISTINCT jm.job_id) AS count
+      )
+      .all<{ degree_level: string; count: number }>(),
+    db
+      .prepare(
+        `SELECT jm.major, COUNT(DISTINCT jm.job_id) AS count
            FROM job_majors jm
            JOIN jobs j ON j.id = jm.job_id
            WHERE j.status = 'active'
            GROUP BY jm.major
            ORDER BY count DESC`
-        )
-        .all<{ major: string; count: number }>(),
-      db
-        .prepare(
-          `SELECT role_type, COUNT(*) AS count
+      )
+      .all<{ major: string; count: number }>(),
+    db
+      .prepare(
+        `SELECT role_type, COUNT(*) AS count
            FROM jobs WHERE status = 'active'
            GROUP BY role_type
            ORDER BY count DESC`
-        )
-        .all<{ role_type: string; count: number }>(),
-    ]);
+      )
+      .all<{ role_type: string; count: number }>(),
+  ]);
 
   return {
-    states: states.results ?? [],
-    ohioMetros: ohioMetros.results ?? [],
-    companies: companies.results ?? [],
-    terms: terms.results ?? [],
-    degrees: degrees.results ?? [],
-    majors: majors.results ?? [],
-    roleTypes: roleTypes.results ?? [],
+    states: states.results,
+    ohioMetros: ohioMetros.results,
+    companies: companies.results,
+    terms: terms.results,
+    degrees: degrees.results,
+    majors: majors.results,
+    roleTypes: roleTypes.results,
   };
 }
 
@@ -751,9 +743,9 @@ export async function getJobDetailById(
 
   return {
     ...row,
-    locations: locs.results ?? [],
-    terms: terms.results ?? [],
-    degrees: (degrees.results ?? []).map((d) => d.degree_level),
-    majors: (majors.results ?? []).map((m) => m.major),
+    locations: locs.results,
+    terms: terms.results,
+    degrees: degrees.results.map((d) => d.degree_level),
+    majors: majors.results.map((m) => m.major),
   };
 }

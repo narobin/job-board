@@ -5,6 +5,13 @@ import { extractJobDeterministically } from "../extract/deterministic.ts";
 import { getRawPayload } from "../storage/r2.ts";
 import type { PayPeriod, RawJobDetail } from "../types/domain.ts";
 import type { AppEnv } from "../types/env.ts";
+import {
+  asFiniteNumber,
+  asNonEmptyString,
+  asRecord,
+  isRecord,
+  parseJsonRecord,
+} from "../utils/json.ts";
 
 function mapPayPeriod(raw: unknown): PayPeriod {
   if (typeof raw !== "string") return "unspecified";
@@ -13,19 +20,6 @@ function mapPayPeriod(raw: unknown): PayPeriod {
   if (v.includes("month")) return "monthly";
   if (v.includes("year") || v.includes("ann")) return "annual";
   return "unspecified";
-}
-
-function asString(val: unknown): string | undefined {
-  return typeof val === "string" && val.trim().length > 0 ? val : undefined;
-}
-
-function asNumber(val: unknown): number | undefined {
-  if (typeof val === "number" && Number.isFinite(val)) return val;
-  if (typeof val === "string") {
-    const parsed = Number.parseFloat(val);
-    if (Number.isFinite(parsed)) return parsed;
-  }
-  return undefined;
 }
 
 /**
@@ -62,7 +56,7 @@ export async function reparseCompanyFromR2(
   let failed = 0;
   const now = new Date().toISOString();
 
-  for (const row of rows.results ?? []) {
+  for (const row of rows.results) {
     try {
       const payload = await getRawPayload(env.RAW_BUCKET, row.r2_key);
       if (!payload) {
@@ -70,109 +64,114 @@ export async function reparseCompanyFromR2(
         continue;
       }
 
-      const rawSummary = (payload.summary ?? {}) as Record<string, unknown>;
-      const rawDetail = (payload.detail ?? {}) as Record<string, unknown>;
-      const detailInfo = (rawDetail["jobPostingInfo"] ?? rawDetail) as Record<string, unknown>;
-      const jsonLd = (rawDetail["jsonLd"] ?? (rawDetail["@type"] === "JobPosting" ? rawDetail : undefined)) as
-        | Record<string, unknown>
-        | undefined;
-      const eightfoldData = (rawDetail["data"] ?? undefined) as Record<string, unknown> | undefined;
+      const rawSummary = asRecord(payload.summary);
+      const rawDetail = asRecord(payload.detail);
+      const detailInfo = isRecord(rawDetail["jobPostingInfo"])
+        ? rawDetail["jobPostingInfo"]
+        : rawDetail;
+      const jsonLd = isRecord(rawDetail["jsonLd"])
+        ? rawDetail["jsonLd"]
+        : rawDetail["@type"] === "JobPosting"
+          ? rawDetail
+          : undefined;
+      const eightfoldData = isRecord(rawDetail["data"]) ? rawDetail["data"] : undefined;
 
       const descriptionHtml =
-        asString(rawSummary["content"]) ??
-        asString(rawDetail["content"]) ??
-        asString(rawSummary["descriptionHtml"]) ??
-        asString(detailInfo["jobDescription"]) ??
-        asString(rawDetail["ExternalDescriptionStr"]) ??
-        asString(eightfoldData?.["jobDescription"]) ??
-        asString(jsonLd?.["description"]) ??
-        asString(rawDetail["description"]);
+        asNonEmptyString(rawSummary["content"]) ??
+        asNonEmptyString(rawDetail["content"]) ??
+        asNonEmptyString(rawSummary["descriptionHtml"]) ??
+        asNonEmptyString(detailInfo["jobDescription"]) ??
+        asNonEmptyString(rawDetail["ExternalDescriptionStr"]) ??
+        asNonEmptyString(eightfoldData?.["jobDescription"]) ??
+        asNonEmptyString(jsonLd?.["description"]) ??
+        asNonEmptyString(rawDetail["description"]);
 
       const qualificationsHtml =
-        asString(rawDetail["ExternalQualificationsStr"]) ??
-        asString(jsonLd?.["qualifications"]);
+        asNonEmptyString(rawDetail["ExternalQualificationsStr"]) ??
+        asNonEmptyString(jsonLd?.["qualifications"]);
 
       const mlSkills = Array.isArray(rawSummary["ml_skills"])
         ? rawSummary["ml_skills"].filter((s): s is string => typeof s === "string")
         : [];
-      const teaser = asString(rawSummary["descriptionTeaser"]);
+      const teaser = asNonEmptyString(rawSummary["descriptionTeaser"]);
       const skillsNote = mlSkills.length > 0 ? `\n\nSkills: ${mlSkills.join(", ")}` : "";
 
       const descriptionText = descriptionHtml
         ? undefined
-        : asString(rawSummary["descriptionPlain"]) ??
+        : (asNonEmptyString(rawSummary["descriptionPlain"]) ??
           (teaser ? `${teaser}${skillsNote}`.trim() : undefined) ??
-          asString(rawSummary["ShortDescriptionStr"]);
+          asNonEmptyString(rawSummary["ShortDescriptionStr"]));
 
-      const rawCats = rawSummary["categories"] as Record<string, unknown> | undefined;
-      const rawDepts = rawSummary["departments"] as Array<{ name?: string }> | undefined;
+      const rawCats = isRecord(rawSummary["categories"]) ? rawSummary["categories"] : undefined;
+      const rawDepts = Array.isArray(rawSummary["departments"])
+        ? rawSummary["departments"]
+        : undefined;
+      const firstDept = isRecord(rawDepts?.[0]) ? rawDepts[0] : undefined;
       const department =
         row.department ??
-        asString(rawSummary["department"]) ??
-        asString(rawSummary["team"]) ??
-        asString(rawSummary["category"]) ??
-        asString(rawSummary["JobFamily"]) ??
-        asString(rawCats?.["department"]) ??
-        asString(rawDepts?.[0]?.name);
+        asNonEmptyString(rawSummary["department"]) ??
+        asNonEmptyString(rawSummary["team"]) ??
+        asNonEmptyString(rawSummary["category"]) ??
+        asNonEmptyString(rawSummary["JobFamily"]) ??
+        asNonEmptyString(rawCats?.["department"]) ??
+        asNonEmptyString(firstDept?.["name"]);
 
       const empRaw = jsonLd?.["employmentType"];
       const employmentType =
-        asString(detailInfo["timeType"]) ??
-        asString(rawDetail["JobSchedule"]) ??
-        asString(rawSummary["JobSchedule"]) ??
-        asString(rawSummary["employmentType"]) ??
-        asString(rawSummary["timeType"]) ??
-        asString(rawSummary["type"]) ??
-        asString(rawCats?.["commitment"]) ??
-        (Array.isArray(empRaw) ? empRaw.join(", ") : asString(empRaw));
+        asNonEmptyString(detailInfo["timeType"]) ??
+        asNonEmptyString(rawDetail["JobSchedule"]) ??
+        asNonEmptyString(rawSummary["JobSchedule"]) ??
+        asNonEmptyString(rawSummary["employmentType"]) ??
+        asNonEmptyString(rawSummary["timeType"]) ??
+        asNonEmptyString(rawSummary["type"]) ??
+        asNonEmptyString(rawCats?.["commitment"]) ??
+        (Array.isArray(empRaw)
+          ? empRaw.filter((e): e is string => typeof e === "string").join(", ")
+          : asNonEmptyString(empRaw));
 
       const workModeHint =
-        asString(detailInfo["remoteType"]) ??
-        asString(rawSummary["workplaceType"]) ??
-        asString(rawSummary["WorkplaceType"]) ??
-        asString(rawSummary["workLocation"]) ??
-        asString(rawSummary["workLocationOption"]) ??
+        asNonEmptyString(detailInfo["remoteType"]) ??
+        asNonEmptyString(rawSummary["workplaceType"]) ??
+        asNonEmptyString(rawSummary["WorkplaceType"]) ??
+        asNonEmptyString(rawSummary["workLocation"]) ??
+        asNonEmptyString(rawSummary["workLocationOption"]) ??
         (rawSummary["isRemote"] === true ? "remote" : undefined) ??
         (jsonLd?.["jobLocationType"] === "TELECOMMUTE" ? "remote" : undefined);
 
-      // Recover ATS compensation when present (Ashby, JSON-LD, USAJobs).
-      const ashbyComp = (
-        rawSummary["compensation"] as
-          | { summaryComponents?: Array<Record<string, unknown>> }
-          | undefined
-      )?.summaryComponents?.[0];
-      const jsonLdSalary = jsonLd?.["baseSalary"] as
-        | { currency?: string; value?: Record<string, unknown> }
-        | undefined;
-      const usaPay = (
-        rawSummary["PositionRemuneration"] as Array<Record<string, unknown>> | undefined
-      )?.[0];
+      const compensation = isRecord(rawSummary["compensation"])
+        ? rawSummary["compensation"]
+        : undefined;
+      const summaryComponents = Array.isArray(compensation?.["summaryComponents"])
+        ? compensation["summaryComponents"]
+        : undefined;
+      const ashbyComp = isRecord(summaryComponents?.[0]) ? summaryComponents[0] : undefined;
+      const jsonLdSalary = isRecord(jsonLd?.["baseSalary"]) ? jsonLd["baseSalary"] : undefined;
+      const jsonLdSalaryVal = isRecord(jsonLdSalary?.["value"]) ? jsonLdSalary["value"] : undefined;
+      const positionRemun = Array.isArray(rawSummary["PositionRemuneration"])
+        ? rawSummary["PositionRemuneration"]
+        : undefined;
+      const usaPay = isRecord(positionRemun?.[0]) ? positionRemun[0] : undefined;
 
       const payMin =
-        asNumber(ashbyComp?.["minValue"]) ??
-        asNumber(jsonLdSalary?.value?.["minValue"]) ??
-        asNumber(jsonLdSalary?.value?.["value"]) ??
-        asNumber(usaPay?.["MinimumRange"]);
+        asFiniteNumber(ashbyComp?.["minValue"]) ??
+        asFiniteNumber(jsonLdSalaryVal?.["minValue"]) ??
+        asFiniteNumber(jsonLdSalaryVal?.["value"]) ??
+        asFiniteNumber(usaPay?.["MinimumRange"]);
       const payMax =
-        asNumber(ashbyComp?.["maxValue"]) ??
-        asNumber(jsonLdSalary?.value?.["maxValue"]) ??
-        asNumber(jsonLdSalary?.value?.["value"]) ??
-        asNumber(usaPay?.["MaximumRange"]);
+        asFiniteNumber(ashbyComp?.["maxValue"]) ??
+        asFiniteNumber(jsonLdSalaryVal?.["maxValue"]) ??
+        asFiniteNumber(jsonLdSalaryVal?.["value"]) ??
+        asFiniteNumber(usaPay?.["MaximumRange"]);
       const payCurrency =
-        asString(ashbyComp?.["currencyCode"]) ??
-        asString(jsonLdSalary?.currency) ??
+        asNonEmptyString(ashbyComp?.["currencyCode"]) ??
+        asNonEmptyString(jsonLdSalary?.["currency"]) ??
         (usaPay ? "USD" : undefined);
       const payPeriod = mapPayPeriod(
-        ashbyComp?.["interval"] ?? jsonLdSalary?.value?.["unitText"] ?? usaPay?.["RateIntervalCode"]
+        ashbyComp?.["interval"] ?? jsonLdSalaryVal?.["unitText"] ?? usaPay?.["RateIntervalCode"]
       );
 
-      let wasPending = false;
-      try {
-        const meta = JSON.parse(row.extraction_meta_json || "{}") as Record<string, unknown>;
-        wasPending = meta["detailPending"] === true;
-      } catch {
-        wasPending = false;
-      }
+      const meta = parseJsonRecord(row.extraction_meta_json);
+      const wasPending = meta["detailPending"] === true;
 
       const detail: RawJobDetail = {
         externalId: row.external_id,
@@ -209,7 +208,7 @@ export async function reparseCompanyFromR2(
 
   await finishScrapeRun(env.DB, runId, {
     status: failed > 0 && reparsed === 0 ? "failed" : "complete",
-    seenCount: (rows.results ?? []).length,
+    seenCount: rows.results.length,
     usCount: reparsed,
     insertedCount: 0,
     updatedCount: reparsed,

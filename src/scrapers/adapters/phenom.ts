@@ -236,8 +236,7 @@ export const phenomAdapter: JobBoardAdapter = {
       expiresAt: p.validThrough ?? summary.expiresAt,
       employmentType: summary.employmentType ?? empType,
       workModeHint:
-        summary.workModeHint ??
-        (p.jobLocationType === "TELECOMMUTE" ? "remote" : undefined),
+        summary.workModeHint ?? (p.jobLocationType === "TELECOMMUTE" ? "remote" : undefined),
       descriptionHtml: p.description,
       descriptionText: p.description ? undefined : teaserText,
       qualificationsHtml: p.qualifications,

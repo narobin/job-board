@@ -125,7 +125,7 @@ export const usajobsAdapter: JobBoardAdapter = {
     return summaries;
   },
 
-  async fetchJobDetail(
+  fetchJobDetail(
     _ctx: ScrapeContext,
     _company: CompanyConfig,
     summary: RawJobSummary
@@ -141,7 +141,7 @@ export const usajobsAdapter: JobBoardAdapter = {
       details?.SecurityClearance ? `\nSecurity Clearance: ${details.SecurityClearance}` : "",
     ].filter(Boolean);
 
-    return {
+    return Promise.resolve({
       ...summary,
       descriptionText: descParts.join("\n"),
       qualificationsText: d?.QualificationSummary,
@@ -149,6 +149,6 @@ export const usajobsAdapter: JobBoardAdapter = {
       payMax: pay?.MaximumRange ? Number.parseFloat(pay.MaximumRange) : undefined,
       payCurrency: pay ? "USD" : undefined,
       payPeriod: mapRateInterval(pay?.RateIntervalCode),
-    };
+    });
   },
 };

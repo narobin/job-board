@@ -2,27 +2,20 @@ import type { FC } from "hono/jsx";
 import type { CompanyDirectoryRow } from "../db/companies.ts";
 import type { JobListItem } from "../db/jobs.ts";
 import { formatPay, formatRelativeDate, ROLE_LABELS } from "../utils/format.ts";
+import { parseJsonStringArray } from "../utils/json.ts";
 import { Layout } from "./layout.tsx";
 
 interface CompaniesPageProps {
   companies: CompanyDirectoryRow[];
-  q?: string;
-  sector?: string;
+  q?: string | undefined;
+  sector?: string | undefined;
 }
 
-export const CompaniesDirectoryPage: FC<CompaniesPageProps> = ({
-  companies,
-  q,
-  sector,
-}) => {
+export const CompaniesDirectoryPage: FC<CompaniesPageProps> = ({ companies, q, sector }) => {
   const allSectors = new Set<string>();
   for (const c of companies) {
-    try {
-      for (const s of JSON.parse(c.sectors_json || "[]") as string[]) {
-        allSectors.add(s);
-      }
-    } catch {
-      // ignore
+    for (const s of parseJsonStringArray(c.sectors_json)) {
+      allSectors.add(s);
     }
   }
 
@@ -44,7 +37,7 @@ export const CompaniesDirectoryPage: FC<CompaniesPageProps> = ({
           />
           <select name="sector">
             <option value="">All sectors</option>
-            {[...allSectors].sort().map((s) => (
+            {[...allSectors].toSorted().map((s) => (
               <option value={s} selected={sector === s}>
                 {s}
               </option>
@@ -58,8 +51,8 @@ export const CompaniesDirectoryPage: FC<CompaniesPageProps> = ({
 
       <div class="company-grid">
         {companies.map((c) => {
-          const ohLocs: string[] = JSON.parse(c.ohio_locations_json || "[]");
-          const sectors: string[] = JSON.parse(c.sectors_json || "[]");
+          const ohLocs = parseJsonStringArray(c.ohio_locations_json);
+          const sectors = parseJsonStringArray(c.sectors_json);
           return (
             <article class={`company-card ${c.enabled === 0 ? "company-disabled" : ""}`}>
               <div class="company-card-head">
@@ -128,8 +121,8 @@ interface CompanyProfileProps {
 }
 
 export const CompanyProfilePage: FC<CompanyProfileProps> = ({ company, jobs }) => {
-  const ohLocs: string[] = JSON.parse(company.ohio_locations_json || "[]");
-  const sectors: string[] = JSON.parse(company.sectors_json || "[]");
+  const ohLocs = parseJsonStringArray(company.ohio_locations_json);
+  const sectors = parseJsonStringArray(company.sectors_json);
 
   return (
     <Layout title={company.name} activeNav="companies">

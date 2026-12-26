@@ -59,7 +59,7 @@ export const ashbyAdapter: JobBoardAdapter = {
     return jobs.map((job) => {
       const locationHints = new Set<string>();
       const postal = job.address?.postalAddress;
-      if (postal?.addressLocality && postal?.addressRegion) {
+      if (postal?.addressLocality && postal.addressRegion) {
         locationHints.add(
           [postal.addressLocality, postal.addressRegion, postal.addressCountry]
             .filter(Boolean)
@@ -70,7 +70,7 @@ export const ashbyAdapter: JobBoardAdapter = {
       }
 
       for (const sec of job.secondaryLocations ?? []) {
-        if (sec.address?.addressLocality && sec.address?.addressRegion) {
+        if (sec.address?.addressLocality && sec.address.addressRegion) {
           locationHints.add(
             [sec.address.addressLocality, sec.address.addressRegion, sec.address.addressCountry]
               .filter(Boolean)
@@ -98,7 +98,7 @@ export const ashbyAdapter: JobBoardAdapter = {
     });
   },
 
-  async fetchJobDetail(
+  fetchJobDetail(
     _ctx: ScrapeContext,
     _company: CompanyConfig,
     summary: RawJobSummary
@@ -112,7 +112,7 @@ export const ashbyAdapter: JobBoardAdapter = {
       else if (iv.includes("month")) payPeriod = "monthly";
       else if (iv.includes("year")) payPeriod = "annual";
     }
-    return {
+    return Promise.resolve({
       ...summary,
       descriptionHtml: raw.descriptionHtml,
       descriptionText: raw.descriptionPlain,
@@ -120,6 +120,6 @@ export const ashbyAdapter: JobBoardAdapter = {
       payMax: comp?.maxValue,
       payCurrency: comp?.currencyCode,
       payPeriod,
-    };
+    });
   },
 };

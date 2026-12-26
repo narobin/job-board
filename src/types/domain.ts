@@ -105,48 +105,48 @@ export interface ExtractedJob {
 export interface RawJobSummary {
   externalId: string;
   sourceUrl: string;
-  applyUrl?: string;
+  applyUrl?: string | undefined;
   title: string;
-  department?: string;
-  locationHints?: string[];
-  postedAt?: string;
-  expiresAt?: string;
-  employmentType?: string;
-  workModeHint?: string;
+  department?: string | undefined;
+  locationHints?: string[] | undefined;
+  postedAt?: string | undefined;
+  expiresAt?: string | undefined;
+  employmentType?: string | undefined;
+  workModeHint?: string | undefined;
   raw: unknown;
 }
 
 export interface RawJobDetail extends RawJobSummary {
-  descriptionHtml?: string;
-  descriptionText?: string;
-  qualificationsHtml?: string;
-  qualificationsText?: string;
-  payMin?: number;
-  payMax?: number;
-  payCurrency?: string;
-  payPeriod?: PayPeriod;
+  descriptionHtml?: string | undefined;
+  descriptionText?: string | undefined;
+  qualificationsHtml?: string | undefined;
+  qualificationsText?: string | undefined;
+  payMin?: number | undefined;
+  payMax?: number | undefined;
+  payCurrency?: string | undefined;
+  payPeriod?: PayPeriod | undefined;
   rawDetail?: unknown;
 }
 
 export interface SearchFilters {
-  q?: string;
-  state?: string;
-  metro?: string;
-  company?: string;
-  term?: TermSeason;
-  termYear?: number;
-  degree?: DegreeLevel;
-  major?: MajorSlug;
-  roleTypes?: RoleType[];
-  allRoles?: boolean;
-  workMode?: WorkMode;
-  clearance?: ClearanceLevel;
-  citizenship?: "required" | "not_required" | "unspecified";
-  exportControl?: ExportControl;
-  hasPay?: boolean;
-  postedDays?: number;
-  includeArchived?: boolean;
-  sort?: "relevance" | "newest" | "pay";
-  page?: number;
-  pageSize?: number;
+  q?: string | undefined;
+  state?: string | undefined;
+  metro?: string | undefined;
+  company?: string | undefined;
+  term?: TermSeason | undefined;
+  termYear?: number | undefined;
+  degree?: DegreeLevel | undefined;
+  major?: MajorSlug | undefined;
+  roleTypes?: RoleType[] | undefined;
+  allRoles?: boolean | undefined;
+  workMode?: WorkMode | undefined;
+  clearance?: ClearanceLevel | undefined;
+  citizenship?: "required" | "not_required" | "unspecified" | undefined;
+  exportControl?: ExportControl | undefined;
+  hasPay?: boolean | undefined;
+  postedDays?: number | undefined;
+  includeArchived?: boolean | undefined;
+  sort?: "relevance" | "newest" | "pay" | undefined;
+  page?: number | undefined;
+  pageSize?: number | undefined;
 }

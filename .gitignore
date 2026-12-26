@@ -13,9 +13,12 @@ build/
 .devenv*
 .direnv/
 devenv.local.nix
+.pre-commit-config.yaml
 
 # OS / Editor
 .DS_Store
 *.log
 .vscode/
 .idea/
+__pycache__/
+*.pyc

@@ -1,4 +1,41 @@
-export const APP_CONFIG = {
+interface AppConfig {
+  readonly appName: string;
+  readonly appTagline: string;
+  readonly scrapeCron: string;
+  readonly defaultMissedRunsToArchive: number;
+  readonly sanityDropThreshold: number;
+  readonly sanityMinPreviousCount: number;
+  readonly r2: {
+    readonly rawPrefix: string;
+    readonly debugPrefix: string;
+    readonly safetyExpiryDays: number;
+    readonly maxPayloadBytes: number;
+  };
+  readonly ai: {
+    readonly enabled: boolean;
+    readonly model: "@cf/cloudflare/clef-flash";
+    readonly minConfidence: number;
+    readonly maxJobsPerRun: number;
+  };
+  readonly ingest: {
+    readonly countries: readonly ["US"];
+    readonly roleTypes: "all";
+    readonly defaultUiRoleFilter: readonly ["internship", "coop", "fellowship"];
+    readonly defaultUiState: "";
+    readonly maxJobsPerCompany: number;
+    readonly maxDetailFetchesPerCompany: number;
+  };
+  readonly http: {
+    readonly userAgent: string;
+    readonly timeoutMs: number;
+    readonly maxConcurrencyPerCompany: number;
+    readonly retryAttempts: number;
+    readonly retryBaseDelayMs: number;
+    readonly pageDelayMs: number;
+  };
+}
+
+export const APP_CONFIG: AppConfig = {
   appName: "AeroSearch OH",
   appTagline: "Aerospace internship & early-career search engine, built for Ohio.",
 
@@ -40,20 +77,15 @@ export const APP_CONFIG = {
    */
   ai: {
     enabled: false,
-    model: "@cf/cloudflare/clef-flash" as const,
+    model: "@cf/cloudflare/clef-flash",
     minConfidence: 0.7,
     maxJobsPerRun: 100,
   },
-
-  /**
-   * Ingestion & default UI filter policy.
-   * All US postings are ingested; the UI filters by state & role type.
-   */
   ingest: {
-    countries: ["US"] as const,
-    roleTypes: "all" as const,
-    defaultUiRoleFilter: ["internship", "coop", "fellowship"] as const,
-    defaultUiState: "" as const, // "" = All US by default
+    countries: ["US"],
+    roleTypes: "all",
+    defaultUiRoleFilter: ["internship", "coop", "fellowship"],
+    defaultUiState: "",
     maxJobsPerCompany: 5000,
     maxDetailFetchesPerCompany: 200,
   },
@@ -62,13 +94,12 @@ export const APP_CONFIG = {
    * Outbound HTTP defaults for polite scraping.
    */
   http: {
-    userAgent: "AeroSearchOH/0.1 (+https://github.com/noah/job-board; research internship aggregator)",
+    userAgent:
+      "AeroSearchOH/0.1 (+https://github.com/noah/job-board; research internship aggregator)",
     timeoutMs: 15_000,
     maxConcurrencyPerCompany: 4,
     retryAttempts: 2,
     retryBaseDelayMs: 500,
     pageDelayMs: 150,
   },
-} as const;
-
-export type AppConfig = typeof APP_CONFIG;
+};

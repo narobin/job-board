@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { buildFtsQuery } from "../src/db/jobs.ts";
 import { buildRawObjectKey } from "../src/storage/r2.ts";
-import { formatPay, parseSearchFiltersFromParams, sanitizeFtsSnippet } from "../src/utils/format.ts";
+import {
+  formatPay,
+  parseSearchFiltersFromParams,
+  sanitizeFtsSnippet,
+} from "../src/utils/format.ts";
 
 describe("search & formatting helpers", () => {
   it("builds safe FTS5 queries supporting phrases and prefix terms", () => {

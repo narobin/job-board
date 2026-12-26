@@ -27,4 +27,4 @@ export function getCompanyBySlug(slug: string): CompanyConfig | undefined {
   return COMPANIES.find((c) => c.slug === slug);
 }
 
-export { CompanyConfigSchema, type CompanyConfig, type AdapterConfig, type AdapterType } from "./schema.ts";
+export { type CompanyConfig } from "./schema.ts";

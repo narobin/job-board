@@ -1,7 +1,6 @@
 import type { FC } from "hono/jsx";
 import type { JobDetailRecord } from "../db/jobs.ts";
 import { MAJOR_LABELS } from "../extract/deterministic.ts";
-import type { MajorSlug } from "../types/domain.ts";
 import {
   CLEARANCE_LABELS,
   DEGREE_LABELS,
@@ -12,7 +11,10 @@ import {
   TERM_LABELS,
   WORK_MODE_LABELS,
 } from "../utils/format.ts";
+import { parseJsonStringArray } from "../utils/json.ts";
 import { Layout } from "./layout.tsx";
+
+const MAJOR_LABEL_MAP: Record<string, string> = MAJOR_LABELS;
 
 interface JobDetailProps {
   job: JobDetailRecord;
@@ -20,20 +22,8 @@ interface JobDetailProps {
 
 export const JobDetailPage: FC<JobDetailProps> = ({ job }) => {
   const payStr = formatPay(job.pay_min, job.pay_max, job.pay_currency, job.pay_period);
-  const skills: string[] = (() => {
-    try {
-      return JSON.parse(job.skills_json || "[]");
-    } catch {
-      return [];
-    }
-  })();
-  const classYears: string[] = (() => {
-    try {
-      return JSON.parse(job.class_years_json || "[]");
-    } catch {
-      return [];
-    }
-  })();
+  const skills = parseJsonStringArray(job.skills_json);
+  const classYears = parseJsonStringArray(job.class_years_json);
 
   return (
     <Layout title={`${job.title} — ${job.company_name}`} activeNav="jobs">
@@ -44,8 +34,8 @@ export const JobDetailPage: FC<JobDetailProps> = ({ job }) => {
 
       {job.status === "archived" && (
         <div class="alert-banner">
-          This posting was archived ({job.archived_at?.slice(0, 10) ?? "recently"}) after
-          leaving the employer&apos;s public job board. It is kept here for reference.
+          This posting was archived ({job.archived_at?.slice(0, 10) ?? "recently"}) after leaving
+          the employer&apos;s public job board. It is kept here for reference.
         </div>
       )}
 
@@ -92,7 +82,7 @@ export const JobDetailPage: FC<JobDetailProps> = ({ job }) => {
                     .map((t) =>
                       t.year > 0
                         ? `${TERM_LABELS[t.term] ?? t.term} ${t.year}`
-                        : TERM_LABELS[t.term] ?? t.term
+                        : (TERM_LABELS[t.term] ?? t.term)
                     )
                     .join(", ")
                 : "Unspecified"}
@@ -164,7 +154,7 @@ export const JobDetailPage: FC<JobDetailProps> = ({ job }) => {
             <div class="badge-row">
               {job.majors.map((m) => (
                 <a href={`/?major=${encodeURIComponent(m)}&role=all`} class="badge badge-term">
-                  {MAJOR_LABELS[m as MajorSlug] ?? m}
+                  {MAJOR_LABEL_MAP[m] ?? m}
                 </a>
               ))}
             </div>

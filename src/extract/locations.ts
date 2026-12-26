@@ -1,6 +1,6 @@
 import type { NormalizedLocation } from "../types/domain.ts";
 
-export const US_STATES: Record<string, string> = {
+const US_STATES: Record<string, string> = {
   alabama: "AL",
   alaska: "AK",
   arizona: "AZ",
@@ -55,9 +55,9 @@ export const US_STATES: Record<string, string> = {
   "puerto rico": "PR",
 };
 
-export const STATE_CODES = new Set(Object.values(US_STATES));
+const STATE_CODES = new Set(Object.values(US_STATES));
 
-export const STATE_CODE_TO_NAME: Record<string, string> = Object.fromEntries(
+const STATE_CODE_TO_NAME: Record<string, string> = Object.fromEntries(
   Object.entries(US_STATES).map(([name, code]) => [
     code,
     name.replace(/\b\w/g, (c) => c.toUpperCase()),
@@ -257,7 +257,7 @@ function titleCaseCity(city: string): string {
     .replace(/\b([a-z])/g, (m) => m.toUpperCase());
 }
 
-export function resolveOhioMetro(city: string | null): string | null {
+function resolveOhioMetro(city: string | null): string | null {
   if (!city) return null;
   const normalized = city.toLowerCase().trim();
   for (const entry of OHIO_METROS) {
@@ -266,10 +266,6 @@ export function resolveOhioMetro(city: string | null): string | null {
     }
   }
   return null;
-}
-
-export function getAllOhioMetros(): string[] {
-  return OHIO_METROS.map((m) => m.metro);
 }
 
 /**
@@ -290,16 +286,16 @@ export function normalizeLocation(rawInput: string): NormalizedLocation | null {
     .filter((p) => p && !/^\d{5}(-\d{4})?$/.test(p));
 
   const explicitlyUs = /\b(united states|u\.s\.a\.?|usa|\bus\b)\b/i.test(raw);
-  const explicitlyNonUs = NON_US_COUNTRIES.some((c) =>
-    new RegExp(`\\b${c}\\b`, "i").test(lower)
-  );
+  const explicitlyNonUs = NON_US_COUNTRIES.some((c) => new RegExp(`\\b${c}\\b`, "i").test(lower));
 
   // Attempt to identify US state
   let state: string | null = null;
   let stateIndex = -1;
 
   for (let i = parts.length - 1; i >= 0; i--) {
-    const part = parts[i]!.replace(/\b\d{5}(-\d{4})?\b/g, "").trim();
+    const rawPart = parts[i];
+    if (!rawPart) continue;
+    const part = rawPart.replace(/\b\d{5}(-\d{4})?\b/g, "").trim();
     const upper = part.toUpperCase();
     const lowerPart = part.toLowerCase();
 
@@ -311,8 +307,9 @@ export function normalizeLocation(rawInput: string): NormalizedLocation | null {
       break;
     }
 
-    if (US_STATES[lowerPart]) {
-      state = US_STATES[lowerPart]!;
+    const mappedState = US_STATES[lowerPart];
+    if (mappedState) {
+      state = mappedState;
       stateIndex = i;
       break;
     }
@@ -378,7 +375,8 @@ export function normalizeLocation(rawInput: string): NormalizedLocation | null {
   // Guess city from part preceding state
   let city: string | null = null;
   if (stateIndex > 0) {
-    const candidate = parts[stateIndex - 1]!
+    const rawCity = parts[stateIndex - 1];
+    const candidate = (rawCity ?? "")
       .replace(/\b(remote|hybrid|onsite|on-site|usa|us|united states|metro|area)\b/gi, "")
       .replace(/^[-–—\s]+|[-–—\s]+$/g, "")
       .trim();
@@ -419,7 +417,7 @@ export function normalizeLocation(rawInput: string): NormalizedLocation | null {
       : state
         ? isRemote
           ? `Remote, ${state}`
-          : STATE_CODE_TO_NAME[state] ?? state
+          : (STATE_CODE_TO_NAME[state] ?? state)
         : isRemote
           ? "Remote (US)"
           : "United States";
@@ -444,9 +442,13 @@ export function normalizeLocations(rawList: string[]): NormalizedLocation[] {
   const byKey = new Map<string, NormalizedLocation>();
   for (const item of rawList) {
     // Split multi-location strings separated by semicolons or pipes
-    const subItems = item.includes(";") || item.includes("|")
-      ? item.split(/[;|]/).map((s) => s.trim()).filter(Boolean)
-      : [item];
+    const subItems =
+      item.includes(";") || item.includes("|")
+        ? item
+            .split(/[;|]/)
+            .map((s) => s.trim())
+            .filter(Boolean)
+        : [item];
     for (const sub of subItems) {
       const normalized = normalizeLocation(sub);
       if (normalized && !byKey.has(normalized.canonicalKey)) {

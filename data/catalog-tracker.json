@@ -9,14 +9,39 @@
     "includes_labs_and_nonprofits": true
   },
   "already_in_repo": [
-    { "slug": "anduril", "name": "Anduril Industries", "adapter": "greenhouse", "status": "active" },
+    {
+      "slug": "anduril",
+      "name": "Anduril Industries",
+      "adapter": "greenhouse",
+      "status": "active"
+    },
     { "slug": "pivot-robotics", "name": "Pivot Robotics", "adapter": "ashby", "status": "active" },
-    { "slug": "snc", "name": "Sierra Nevada Corporation (SNC)", "adapter": "workday", "status": "active" },
-    { "slug": "honeywell", "name": "Honeywell Aerospace", "adapter": "oracle_hcm", "status": "active" },
+    {
+      "slug": "snc",
+      "name": "Sierra Nevada Corporation (SNC)",
+      "adapter": "workday",
+      "status": "active"
+    },
+    {
+      "slug": "honeywell",
+      "name": "Honeywell Aerospace",
+      "adapter": "oracle_hcm",
+      "status": "active"
+    },
     { "slug": "ge-aerospace", "name": "GE Aerospace", "adapter": "phenom", "status": "active" },
     { "slug": "eaton", "name": "Eaton Corporation", "adapter": "eightfold", "status": "active" },
-    { "slug": "afrl-usajobs", "name": "Air Force Research Laboratory (USAJobs)", "adapter": "usajobs", "status": "disabled_needs_key" },
-    { "slug": "battelle", "name": "Battelle Memorial Institute", "adapter": "phenom", "status": "active" }
+    {
+      "slug": "afrl-usajobs",
+      "name": "Air Force Research Laboratory (USAJobs)",
+      "adapter": "usajobs",
+      "status": "disabled_needs_key"
+    },
+    {
+      "slug": "battelle",
+      "name": "Battelle Memorial Institute",
+      "adapter": "phenom",
+      "status": "active"
+    }
   ],
   "summary": {
     "total_new_candidates_researched": 48,
@@ -37,7 +62,12 @@
       "adapter": "workday",
       "probe_status": 200,
       "live_job_count": 3492,
-      "adapter_config": { "type": "workday", "host": "globalhr.wd5.myworkdayjobs.com", "tenant": "globalhr", "site": "REC_RTX_Ext_Gateway" },
+      "adapter_config": {
+        "type": "workday",
+        "host": "globalhr.wd5.myworkdayjobs.com",
+        "tenant": "globalhr",
+        "site": "REC_RTX_Ext_Gateway"
+      },
       "notes": "RTX shared Workday gateway covers Collins Aerospace, Pratt & Whitney, and Raytheon."
     },
     {
@@ -51,7 +81,12 @@
       "adapter": "workday",
       "probe_status": 200,
       "live_job_count": 3493,
-      "adapter_config": { "type": "workday", "host": "ngc.wd1.myworkdayjobs.com", "tenant": "ngc", "site": "Northrop_Grumman_External_Site" }
+      "adapter_config": {
+        "type": "workday",
+        "host": "ngc.wd1.myworkdayjobs.com",
+        "tenant": "ngc",
+        "site": "Northrop_Grumman_External_Site"
+      }
     },
     {
       "name": "BAE Systems",
@@ -64,7 +99,12 @@
       "adapter": "phenom",
       "probe_status": 200,
       "live_job_count": 2058,
-      "adapter_config": { "type": "phenom", "origin": "https://jobs.baesystems.com", "lang": "en_global", "country": "global" }
+      "adapter_config": {
+        "type": "phenom",
+        "origin": "https://jobs.baesystems.com",
+        "lang": "en_global",
+        "country": "global"
+      }
     },
     {
       "name": "Leidos",
@@ -77,7 +117,12 @@
       "adapter": "workday",
       "probe_status": 200,
       "live_job_count": 2000,
-      "adapter_config": { "type": "workday", "host": "leidos.wd5.myworkdayjobs.com", "tenant": "leidos", "site": "External" }
+      "adapter_config": {
+        "type": "workday",
+        "host": "leidos.wd5.myworkdayjobs.com",
+        "tenant": "leidos",
+        "site": "External"
+      }
     },
     {
       "name": "Booz Allen Hamilton",
@@ -90,7 +135,12 @@
       "adapter": "workday",
       "probe_status": 200,
       "live_job_count": 1979,
-      "adapter_config": { "type": "workday", "host": "bah.wd1.myworkdayjobs.com", "tenant": "bah", "site": "BAH_Jobs" }
+      "adapter_config": {
+        "type": "workday",
+        "host": "bah.wd1.myworkdayjobs.com",
+        "tenant": "bah",
+        "site": "BAH_Jobs"
+      }
     },
     {
       "name": "CACI International",
@@ -103,7 +153,12 @@
       "adapter": "eightfold",
       "probe_status": 200,
       "live_job_count": 1517,
-      "adapter_config": { "type": "eightfold", "origin": "https://searchcareers.caci.com", "domain": "caci.com", "pageDelayMs": 1200 },
+      "adapter_config": {
+        "type": "eightfold",
+        "origin": "https://searchcareers.caci.com",
+        "domain": "caci.com",
+        "pageDelayMs": 1200
+      },
       "notes": "Eightfold PCSX rate-limits aggressively; use polite pageDelayMs."
     },
     {
@@ -117,7 +172,12 @@
       "adapter": "workday",
       "probe_status": 200,
       "live_job_count": 890,
-      "adapter_config": { "type": "workday", "host": "boeing.wd1.myworkdayjobs.com", "tenant": "boeing", "site": "EXTERNAL_CAREERS" }
+      "adapter_config": {
+        "type": "workday",
+        "host": "boeing.wd1.myworkdayjobs.com",
+        "tenant": "boeing",
+        "site": "EXTERNAL_CAREERS"
+      }
     },
     {
       "name": "Howmet Aerospace",
@@ -130,7 +190,11 @@
       "adapter": "oracle_hcm",
       "probe_status": 200,
       "live_job_count": 839,
-      "adapter_config": { "type": "oracle_hcm", "host": "fa-exty-saasfaprod1.fa.ocs.oraclecloud.com", "siteNumber": "CX_1" },
+      "adapter_config": {
+        "type": "oracle_hcm",
+        "host": "fa-exty-saasfaprod1.fa.ocs.oraclecloud.com",
+        "siteNumber": "CX_1"
+      },
       "notes": "CX_1001 also returns 31 jobs; evaluate whether separate entry is warranted."
     },
     {
@@ -144,7 +208,12 @@
       "adapter": "workday",
       "probe_status": 200,
       "live_job_count": 565,
-      "adapter_config": { "type": "workday", "host": "moog.wd5.myworkdayjobs.com", "tenant": "moog", "site": "MOOG_External_Career_Site" }
+      "adapter_config": {
+        "type": "workday",
+        "host": "moog.wd5.myworkdayjobs.com",
+        "tenant": "moog",
+        "site": "MOOG_External_Career_Site"
+      }
     },
     {
       "name": "The Aerospace Corporation",
@@ -157,7 +226,12 @@
       "adapter": "workday",
       "probe_status": 200,
       "live_job_count": 490,
-      "adapter_config": { "type": "workday", "host": "aero.wd5.myworkdayjobs.com", "tenant": "aero", "site": "External" }
+      "adapter_config": {
+        "type": "workday",
+        "host": "aero.wd5.myworkdayjobs.com",
+        "tenant": "aero",
+        "site": "External"
+      }
     },
     {
       "name": "Swagelok",
@@ -170,7 +244,12 @@
       "adapter": "phenom",
       "probe_status": 200,
       "live_job_count": 358,
-      "adapter_config": { "type": "phenom", "origin": "https://jobs.swagelok.com", "lang": "en_us", "country": "us" }
+      "adapter_config": {
+        "type": "phenom",
+        "origin": "https://jobs.swagelok.com",
+        "lang": "en_us",
+        "country": "us"
+      }
     },
     {
       "name": "Honda Development & Manufacturing of America",
@@ -183,7 +262,12 @@
       "adapter": "phenom",
       "probe_status": 200,
       "live_job_count": 319,
-      "adapter_config": { "type": "phenom", "origin": "https://careers.honda.com", "lang": "en_us", "country": "us" }
+      "adapter_config": {
+        "type": "phenom",
+        "origin": "https://careers.honda.com",
+        "lang": "en_us",
+        "country": "us"
+      }
     },
     {
       "name": "Crane Aerospace & Electronics (Crane Co.)",
@@ -196,7 +280,12 @@
       "adapter": "workday",
       "probe_status": 200,
       "live_job_count": 311,
-      "adapter_config": { "type": "workday", "host": "cranecompany.wd5.myworkdayjobs.com", "tenant": "cranecompany", "site": "careers" }
+      "adapter_config": {
+        "type": "workday",
+        "host": "cranecompany.wd5.myworkdayjobs.com",
+        "tenant": "cranecompany",
+        "site": "careers"
+      }
     },
     {
       "name": "StandardAero",
@@ -209,7 +298,11 @@
       "adapter": "oracle_hcm",
       "probe_status": 200,
       "live_job_count": 284,
-      "adapter_config": { "type": "oracle_hcm", "host": "cva.fa.us1.oraclecloud.com", "siteNumber": "CX_1" }
+      "adapter_config": {
+        "type": "oracle_hcm",
+        "host": "cva.fa.us1.oraclecloud.com",
+        "siteNumber": "CX_1"
+      }
     },
     {
       "name": "Materion Corporation",
@@ -222,7 +315,12 @@
       "adapter": "workday",
       "probe_status": 200,
       "live_job_count": 148,
-      "adapter_config": { "type": "workday", "host": "materion.wd5.myworkdayjobs.com", "tenant": "materion", "site": "Materion" }
+      "adapter_config": {
+        "type": "workday",
+        "host": "materion.wd5.myworkdayjobs.com",
+        "tenant": "materion",
+        "site": "Materion"
+      }
     },
     {
       "name": "Radiance Technologies",
@@ -235,7 +333,12 @@
       "adapter": "workday",
       "probe_status": 200,
       "live_job_count": 121,
-      "adapter_config": { "type": "workday", "host": "radiancetech.wd12.myworkdayjobs.com", "tenant": "radiancetech", "site": "Radiance_External" }
+      "adapter_config": {
+        "type": "workday",
+        "host": "radiancetech.wd12.myworkdayjobs.com",
+        "tenant": "radiancetech",
+        "site": "Radiance_External"
+      }
     },
     {
       "name": "The Goodyear Tire & Rubber Company",
@@ -248,7 +351,12 @@
       "adapter": "workday",
       "probe_status": 200,
       "live_job_count": 106,
-      "adapter_config": { "type": "workday", "host": "goodyear.wd1.myworkdayjobs.com", "tenant": "goodyear", "site": "GoodyearCareers" }
+      "adapter_config": {
+        "type": "workday",
+        "host": "goodyear.wd1.myworkdayjobs.com",
+        "tenant": "goodyear",
+        "site": "GoodyearCareers"
+      }
     },
     {
       "name": "Path Robotics",
@@ -261,7 +369,11 @@
       "adapter": "greenhouse",
       "probe_status": 200,
       "live_job_count": 78,
-      "adapter_config": { "type": "greenhouse", "boardToken": "pathrobotics", "includeContent": true }
+      "adapter_config": {
+        "type": "greenhouse",
+        "boardToken": "pathrobotics",
+        "includeContent": true
+      }
     },
     {
       "name": "NASA Glenn Research Center (Pathways Internships)",
@@ -282,62 +394,219 @@
       "adapter_needed": "icims",
       "company_count": 4,
       "companies": [
-        { "name": "General Dynamics Land Systems", "ohio_locations": ["Lima, OH"], "careers_url": "https://www.gdls.com/careers/", "notes": "Structured 10-12 wk internships and co-ops." },
-        { "name": "Riverside Research", "ohio_locations": ["Beavercreek, OH", "Dayton, OH"], "careers_url": "https://riversideresearch.icims.com", "notes": "Not-for-profit defense R&D near WPAFB." },
-        { "name": "Peraton", "ohio_locations": ["Dayton, OH", "Beavercreek, OH"], "careers_url": "https://www.careers.peraton.com", "notes": "10-week summer engineering internship program." },
-        { "name": "Joby Aviation", "ohio_locations": ["Dayton, OH", "Vandalia, OH"], "careers_url": "https://careers-jobyaviation.icims.com/jobs", "notes": "Previous HTTP probe timed out (504); verify bot/header behavior when building iCIMS adapter." }
+        {
+          "name": "General Dynamics Land Systems",
+          "ohio_locations": ["Lima, OH"],
+          "careers_url": "https://www.gdls.com/careers/",
+          "notes": "Structured 10-12 wk internships and co-ops."
+        },
+        {
+          "name": "Riverside Research",
+          "ohio_locations": ["Beavercreek, OH", "Dayton, OH"],
+          "careers_url": "https://riversideresearch.icims.com",
+          "notes": "Not-for-profit defense R&D near WPAFB."
+        },
+        {
+          "name": "Peraton",
+          "ohio_locations": ["Dayton, OH", "Beavercreek, OH"],
+          "careers_url": "https://www.careers.peraton.com",
+          "notes": "10-week summer engineering internship program."
+        },
+        {
+          "name": "Joby Aviation",
+          "ohio_locations": ["Dayton, OH", "Vandalia, OH"],
+          "careers_url": "https://careers-jobyaviation.icims.com/jobs",
+          "notes": "Previous HTTP probe timed out (504); verify bot/header behavior when building iCIMS adapter."
+        }
       ]
     },
     {
       "adapter_needed": "successfactors",
       "company_count": 4,
       "companies": [
-        { "name": "Owens Corning", "ohio_locations": ["Toledo, OH", "Maumee, OH", "Medina, OH", "Wakeman, OH"], "careers_url": "https://www.owenscorning.com/en-us/careers/students" },
-        { "name": "Lincoln Electric", "ohio_locations": ["Cleveland, OH", "Euclid, OH"], "careers_url": "https://www.lincolnelectric.com" },
-        { "name": "The Lubrizol Corporation", "ohio_locations": ["Wickliffe, OH", "Brecksville, OH", "Painesville, OH"], "careers_url": "https://www.lubrizol.com/Careers" },
-        { "name": "The Timken Company", "ohio_locations": ["North Canton, OH"], "careers_url": "https://www.timken.com/careers/" }
+        {
+          "name": "Owens Corning",
+          "ohio_locations": ["Toledo, OH", "Maumee, OH", "Medina, OH", "Wakeman, OH"],
+          "careers_url": "https://www.owenscorning.com/en-us/careers/students"
+        },
+        {
+          "name": "Lincoln Electric",
+          "ohio_locations": ["Cleveland, OH", "Euclid, OH"],
+          "careers_url": "https://www.lincolnelectric.com"
+        },
+        {
+          "name": "The Lubrizol Corporation",
+          "ohio_locations": ["Wickliffe, OH", "Brecksville, OH", "Painesville, OH"],
+          "careers_url": "https://www.lubrizol.com/Careers"
+        },
+        {
+          "name": "The Timken Company",
+          "ohio_locations": ["North Canton, OH"],
+          "careers_url": "https://www.timken.com/careers/"
+        }
       ]
     },
     {
       "adapter_needed": "taleo",
       "company_count": 2,
       "companies": [
-        { "name": "HX5, LLC", "ohio_locations": ["Brook Park, OH", "Cleveland, OH"], "careers_url": "https://www.hxfive.com", "notes": "NASA Glenn GEARS/TFOME contractor." },
-        { "name": "DCS Corporation", "ohio_locations": ["Dayton, OH", "Beavercreek, OH"], "careers_url": "https://www.dcscorp.com/careers/", "notes": "Includes merged Infoscitex (AFRL/WPAFB)." }
+        {
+          "name": "HX5, LLC",
+          "ohio_locations": ["Brook Park, OH", "Cleveland, OH"],
+          "careers_url": "https://www.hxfive.com",
+          "notes": "NASA Glenn GEARS/TFOME contractor."
+        },
+        {
+          "name": "DCS Corporation",
+          "ohio_locations": ["Dayton, OH", "Beavercreek, OH"],
+          "careers_url": "https://www.dcscorp.com/careers/",
+          "notes": "Includes merged Infoscitex (AFRL/WPAFB)."
+        }
       ]
     },
     {
       "adapter_needed": "brassring",
       "company_count": 1,
       "companies": [
-        { "name": "Lockheed Martin", "ohio_locations": ["Dayton, OH", "Fairborn, OH", "Wright-Patterson AFB, OH", "Akron, OH"], "careers_url": "https://lockheedmartin.com/jobs", "notes": "sjobs.brassring.com" }
+        {
+          "name": "Lockheed Martin",
+          "ohio_locations": ["Dayton, OH", "Fairborn, OH", "Wright-Patterson AFB, OH", "Akron, OH"],
+          "careers_url": "https://lockheedmartin.com/jobs",
+          "notes": "sjobs.brassring.com"
+        }
       ]
     },
     {
       "adapter_needed": "custom_or_radancy",
       "company_count": 2,
       "companies": [
-        { "name": "L3Harris Technologies", "ohio_locations": ["Mason, OH"], "careers_url": "https://www.l3harris.com/find-your-career", "notes": "TalentBrew/Radancy front-end." },
-        { "name": "NASA Glenn Research Center (OSTEM Internships)", "ohio_locations": ["Cleveland, OH", "Sandusky, OH"], "careers_url": "https://stemgateway.nasa.gov/", "notes": "Separate portal from USAJobs Pathways." }
+        {
+          "name": "L3Harris Technologies",
+          "ohio_locations": ["Mason, OH"],
+          "careers_url": "https://www.l3harris.com/find-your-career",
+          "notes": "TalentBrew/Radancy front-end."
+        },
+        {
+          "name": "NASA Glenn Research Center (OSTEM Internships)",
+          "ohio_locations": ["Cleveland, OH", "Sandusky, OH"],
+          "careers_url": "https://stemgateway.nasa.gov/",
+          "notes": "Separate portal from USAJobs Pathways."
+        }
       ]
     }
   ],
   "tier_c_needs_followup": [
-    { "name": "Parker Hannifin", "ohio_locations": ["Mayfield Heights, OH", "Cleveland, OH", "Akron, OH"], "ats_suspected": "oracle_hcm", "probe_result": "timeout (25s) on phmi.fa.us2.oraclecloud.com", "next_action": "Retry with expand/filter or check redirect/region." },
-    { "name": "Vertiv", "ohio_locations": ["Westerville, OH", "Columbus, OH", "Delaware, OH"], "ats_suspected": "oracle_hcm", "probe_result": "timeout (15s) on vertiv.fa.us2.oraclecloud.com", "next_action": "Retry with longer timeout / inspect headers." },
-    { "name": "SAIC", "ohio_locations": ["Dayton, OH"], "ats_suspected": "custom", "probe_result": "HTTP 403 on jobs.saic.com", "next_action": "Likely bot-protected; defer for Browser Rendering or alternate feed." },
-    { "name": "Nordson Corporation", "ohio_locations": ["Westlake, OH", "Amherst, OH"], "ats_suspected": "workday", "probe_result": "HTTP 422 on nordson.wd5.myworkdayjobs.com/Nordson_Careers", "next_action": "Confirm exact Workday site name in browser." },
-    { "name": "ZIN Technologies (Voyager Technologies)", "ohio_locations": ["Middleburg Heights, OH", "Brook Park, OH"], "ats_suspected": "greenhouse", "probe_result": "HTTP 404 on greenhouse token voyagertechnologies", "next_action": "Confirm exact board token in browser." },
-    { "name": "Modern Technology Solutions, Inc. (MTSI)", "ohio_locations": ["Beavercreek, OH", "Dayton, OH"], "ats_suspected": "eightfold", "probe_result": "HTTP 404 on pcsx; HTML on /api/apply/v2", "next_action": "Inspect real API call in browser network tab." },
-    { "name": "Curtiss-Wright Corporation", "ohio_locations": ["Brecksville, OH", "Middleburg Heights, OH"], "ats_suspected": "workday", "probe_result": "unprobed (site name unknown)", "next_action": "Resolve Workday host/site." },
-    { "name": "Safran", "ohio_locations": ["Cincinnati, OH"], "ats_suspected": "unknown", "probe_result": "unprobed", "next_action": "Inspect safran-group.com/jobs ATS." },
-    { "name": "University of Dayton Research Institute (UDRI)", "ohio_locations": ["Dayton, OH"], "ats_suspected": "unknown", "probe_result": "unprobed", "next_action": "Inspect udayton.edu/careers/search.php." },
-    { "name": "Transportation Research Center Inc. (TRC)", "ohio_locations": ["East Liberty, OH"], "ats_suspected": "custom", "probe_result": "unprobed", "next_action": "Inspect trcpg.com/careers/ for JSON-LD or ATS embed." },
-    { "name": "Parallax Advanced Research", "ohio_locations": ["Beavercreek, OH", "Dayton, OH"], "ats_suspected": "custom_paycor", "probe_result": "unprobed", "next_action": "Check Paycor embed." },
-    { "name": "Ohio Aerospace Institute (OAI)", "ohio_locations": ["Cleveland, OH", "Beavercreek, OH"], "ats_suspected": "custom_paycor", "probe_result": "unprobed", "next_action": "Check if shared with Parallax." },
-    { "name": "PCC Airfoils (Precision Castparts Corp.)", "ohio_locations": ["Mentor, OH", "Wickliffe, OH", "Eastlake, OH", "Minerva, OH"], "ats_suspected": "custom", "probe_result": "unprobed", "next_action": "Inspect careers.precast.com." },
-    { "name": "Cornerstone Research Group (CRG Defense)", "ohio_locations": ["Miamisburg, OH"], "ats_suspected": "unknown", "probe_result": "unprobed", "next_action": "Inspect crgdefense.com careers." },
-    { "name": "Babcock & Wilcox", "ohio_locations": ["Akron, OH"], "ats_suspected": "unknown", "probe_result": "unprobed", "next_action": "Inspect babcock.com careers." },
-    { "name": "Worthington Enterprises", "ohio_locations": ["Columbus, OH", "Worthington, OH"], "ats_suspected": "unknown", "probe_result": "unprobed", "next_action": "Inspect worthingtonenterprises.com careers." }
+    {
+      "name": "Parker Hannifin",
+      "ohio_locations": ["Mayfield Heights, OH", "Cleveland, OH", "Akron, OH"],
+      "ats_suspected": "oracle_hcm",
+      "probe_result": "timeout (25s) on phmi.fa.us2.oraclecloud.com",
+      "next_action": "Retry with expand/filter or check redirect/region."
+    },
+    {
+      "name": "Vertiv",
+      "ohio_locations": ["Westerville, OH", "Columbus, OH", "Delaware, OH"],
+      "ats_suspected": "oracle_hcm",
+      "probe_result": "timeout (15s) on vertiv.fa.us2.oraclecloud.com",
+      "next_action": "Retry with longer timeout / inspect headers."
+    },
+    {
+      "name": "SAIC",
+      "ohio_locations": ["Dayton, OH"],
+      "ats_suspected": "custom",
+      "probe_result": "HTTP 403 on jobs.saic.com",
+      "next_action": "Likely bot-protected; defer for Browser Rendering or alternate feed."
+    },
+    {
+      "name": "Nordson Corporation",
+      "ohio_locations": ["Westlake, OH", "Amherst, OH"],
+      "ats_suspected": "workday",
+      "probe_result": "HTTP 422 on nordson.wd5.myworkdayjobs.com/Nordson_Careers",
+      "next_action": "Confirm exact Workday site name in browser."
+    },
+    {
+      "name": "ZIN Technologies (Voyager Technologies)",
+      "ohio_locations": ["Middleburg Heights, OH", "Brook Park, OH"],
+      "ats_suspected": "greenhouse",
+      "probe_result": "HTTP 404 on greenhouse token voyagertechnologies",
+      "next_action": "Confirm exact board token in browser."
+    },
+    {
+      "name": "Modern Technology Solutions, Inc. (MTSI)",
+      "ohio_locations": ["Beavercreek, OH", "Dayton, OH"],
+      "ats_suspected": "eightfold",
+      "probe_result": "HTTP 404 on pcsx; HTML on /api/apply/v2",
+      "next_action": "Inspect real API call in browser network tab."
+    },
+    {
+      "name": "Curtiss-Wright Corporation",
+      "ohio_locations": ["Brecksville, OH", "Middleburg Heights, OH"],
+      "ats_suspected": "workday",
+      "probe_result": "unprobed (site name unknown)",
+      "next_action": "Resolve Workday host/site."
+    },
+    {
+      "name": "Safran",
+      "ohio_locations": ["Cincinnati, OH"],
+      "ats_suspected": "unknown",
+      "probe_result": "unprobed",
+      "next_action": "Inspect safran-group.com/jobs ATS."
+    },
+    {
+      "name": "University of Dayton Research Institute (UDRI)",
+      "ohio_locations": ["Dayton, OH"],
+      "ats_suspected": "unknown",
+      "probe_result": "unprobed",
+      "next_action": "Inspect udayton.edu/careers/search.php."
+    },
+    {
+      "name": "Transportation Research Center Inc. (TRC)",
+      "ohio_locations": ["East Liberty, OH"],
+      "ats_suspected": "custom",
+      "probe_result": "unprobed",
+      "next_action": "Inspect trcpg.com/careers/ for JSON-LD or ATS embed."
+    },
+    {
+      "name": "Parallax Advanced Research",
+      "ohio_locations": ["Beavercreek, OH", "Dayton, OH"],
+      "ats_suspected": "custom_paycor",
+      "probe_result": "unprobed",
+      "next_action": "Check Paycor embed."
+    },
+    {
+      "name": "Ohio Aerospace Institute (OAI)",
+      "ohio_locations": ["Cleveland, OH", "Beavercreek, OH"],
+      "ats_suspected": "custom_paycor",
+      "probe_result": "unprobed",
+      "next_action": "Check if shared with Parallax."
+    },
+    {
+      "name": "PCC Airfoils (Precision Castparts Corp.)",
+      "ohio_locations": ["Mentor, OH", "Wickliffe, OH", "Eastlake, OH", "Minerva, OH"],
+      "ats_suspected": "custom",
+      "probe_result": "unprobed",
+      "next_action": "Inspect careers.precast.com."
+    },
+    {
+      "name": "Cornerstone Research Group (CRG Defense)",
+      "ohio_locations": ["Miamisburg, OH"],
+      "ats_suspected": "unknown",
+      "probe_result": "unprobed",
+      "next_action": "Inspect crgdefense.com careers."
+    },
+    {
+      "name": "Babcock & Wilcox",
+      "ohio_locations": ["Akron, OH"],
+      "ats_suspected": "unknown",
+      "probe_result": "unprobed",
+      "next_action": "Inspect babcock.com careers."
+    },
+    {
+      "name": "Worthington Enterprises",
+      "ohio_locations": ["Columbus, OH", "Worthington, OH"],
+      "ats_suspected": "unknown",
+      "probe_result": "unprobed",
+      "next_action": "Inspect worthingtonenterprises.com careers."
+    }
   ]
 }

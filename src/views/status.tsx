@@ -14,9 +14,7 @@ export const StatusPage: FC<StatusPageProps> = ({ companies, runs }) => {
     <Layout title="Scrape Status" activeNav="status">
       <section class="hero">
         <h1>Scrape Health (Read-Only)</h1>
-        <p class="subtitle">
-          Latest status for each configured adapter and recent ingestion runs.
-        </p>
+        <p class="subtitle">Latest status for each configured adapter and recent ingestion runs.</p>
       </section>
 
       <section class="detail-section">

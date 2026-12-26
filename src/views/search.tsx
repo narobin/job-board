@@ -16,6 +16,7 @@ import {
   TERM_LABELS,
   WORK_MODE_LABELS,
 } from "../utils/format.ts";
+import { parseJsonStringArray } from "../utils/json.ts";
 import { Layout } from "./layout.tsx";
 
 interface SearchPageProps {
@@ -41,16 +42,16 @@ export const SearchPage: FC<SearchPageProps> = ({
   const ohCount = facets.states.find((s) => s.state === "OH")?.count ?? 0;
   const activeRoleValue = filters.allRoles
     ? "all"
-    : filters.roleTypes?.join(",") ?? APP_CONFIG.ingest.defaultUiRoleFilter.join(",");
+    : (filters.roleTypes?.join(",") ?? APP_CONFIG.ingest.defaultUiRoleFilter.join(","));
 
   const hasSecondaryFilters = Boolean(
     filters.company ||
-      filters.workMode ||
-      filters.clearance ||
-      filters.citizenship ||
-      filters.exportControl ||
-      filters.hasPay ||
-      filters.includeArchived
+    filters.workMode ||
+    filters.clearance ||
+    filters.citizenship ||
+    filters.exportControl ||
+    filters.hasPay ||
+    filters.includeArchived
   );
 
   return (
@@ -113,7 +114,13 @@ export const SearchPage: FC<SearchPageProps> = ({
             >
               Has pay listed
             </a>
-            {(filters.q || filters.state || filters.term || filters.degree || filters.major || hasSecondaryFilters || filters.postedDays) && (
+            {(filters.q ||
+              filters.state ||
+              filters.term ||
+              filters.degree ||
+              filters.major ||
+              hasSecondaryFilters ||
+              filters.postedDays) && (
               <a href="/" class="pill pill-clear">
                 Clear filters
               </a>
@@ -174,10 +181,18 @@ export const SearchPage: FC<SearchPageProps> = ({
               <span>Posting Age</span>
               <select name="days">
                 <option value="">Any time</option>
-                <option value="1" selected={filters.postedDays === 1}>Last 24 hours</option>
-                <option value="7" selected={filters.postedDays === 7}>Last 7 days</option>
-                <option value="14" selected={filters.postedDays === 14}>Last 14 days</option>
-                <option value="30" selected={filters.postedDays === 30}>Last 30 days</option>
+                <option value="1" selected={filters.postedDays === 1}>
+                  Last 24 hours
+                </option>
+                <option value="7" selected={filters.postedDays === 7}>
+                  Last 7 days
+                </option>
+                <option value="14" selected={filters.postedDays === 14}>
+                  Last 14 days
+                </option>
+                <option value="30" selected={filters.postedDays === 30}>
+                  Last 30 days
+                </option>
               </select>
             </label>
           </div>
@@ -205,7 +220,10 @@ export const SearchPage: FC<SearchPageProps> = ({
               <label class="field">
                 <span>Role Type</span>
                 <select name="role">
-                  <option value="internship,coop,fellowship" selected={activeRoleValue === "internship,coop,fellowship"}>
+                  <option
+                    value="internship,coop,fellowship"
+                    selected={activeRoleValue === "internship,coop,fellowship"}
+                  >
                     Internships, Co-ops &amp; Fellowships
                   </option>
                   <option value="all" selected={activeRoleValue === "all"}>
@@ -305,7 +323,10 @@ export const SearchPage: FC<SearchPageProps> = ({
                   <option value="relevance" selected={filters.sort === "relevance"}>
                     Best match
                   </option>
-                  <option value="newest" selected={filters.sort === "newest" || (!filters.sort && !filters.q)}>
+                  <option
+                    value="newest"
+                    selected={filters.sort === "newest" || (!filters.sort && !filters.q)}
+                  >
                     Newest first
                   </option>
                   <option value="pay" selected={filters.sort === "pay"}>
@@ -336,8 +357,8 @@ export const SearchPage: FC<SearchPageProps> = ({
 
       <section class="results-header">
         <div>
-          <strong>{total.toLocaleString("en-US")}</strong>{" "}
-          {total === 1 ? "posting" : "postings"} found
+          <strong>{total.toLocaleString("en-US")}</strong> {total === 1 ? "posting" : "postings"}{" "}
+          found
           {filters.state ? ` in ${filters.state}` : ""}
           {filters.q ? ` for “${filters.q}”` : ""}
         </div>
@@ -351,21 +372,15 @@ export const SearchPage: FC<SearchPageProps> = ({
           <h2>No matching postings yet</h2>
           <p>
             Try loosening your filters, switching to{" "}
-            <a href={buildFilterUrl(url, { role: "all", page: 1 })}>All US Roles</a>, or
-            checking <a href="/status">Scrape Status</a> to verify data has been ingested.
+            <a href={buildFilterUrl(url, { role: "all", page: 1 })}>All US Roles</a>, or checking{" "}
+            <a href="/status">Scrape Status</a> to verify data has been ingested.
           </p>
         </div>
       ) : (
         <ul class="job-list">
           {items.map((job) => {
             const payStr = formatPay(job.pay_min, job.pay_max, job.pay_currency, job.pay_period);
-            const skills: string[] = (() => {
-              try {
-                return JSON.parse(job.skills_json || "[]");
-              } catch {
-                return [];
-              }
-            })();
+            const skills = parseJsonStringArray(job.skills_json);
 
             return (
               <li class={`job-card ${job.status === "archived" ? "job-archived" : ""}`}>
@@ -381,7 +396,9 @@ export const SearchPage: FC<SearchPageProps> = ({
                       <span>·</span>
                       <span>{job.locations_text || "Location unspecified"}</span>
                       <span>·</span>
-                      <span class="muted">{formatRelativeDate(job.posted_at ?? job.last_seen_at)}</span>
+                      <span class="muted">
+                        {formatRelativeDate(job.posted_at ?? job.last_seen_at)}
+                      </span>
                     </div>
                   </div>
                   <a
@@ -425,9 +442,7 @@ export const SearchPage: FC<SearchPageProps> = ({
 
                 {(job.majors_text || skills.length > 0) && (
                   <div class="job-tags-line">
-                    {job.majors_text && (
-                      <span class="tag-label">Majors: {job.majors_text}</span>
-                    )}
+                    {job.majors_text && <span class="tag-label">Majors: {job.majors_text}</span>}
                     {skills.slice(0, 6).map((skill) => (
                       <span class="skill-chip">{skill}</span>
                     ))}

@@ -3,6 +3,7 @@
 Aerospace-industry internship & early-career search engine built on **Cloudflare Workers + Hono SSR**, **D1 + FTS5**, **R2**, **Queues**, **Cron Triggers**, and optional **Workers AI (`@cf/cloudflare/clef-flash`)**, configured with the **`cf` CLI** and **`cloudflare.config.ts`**.
 
 ## Highlights
+
 - **Search engine, not a walled garden:** Extracts structured metadata (term/season, canonical location + Ohio metro area, degree level, majors, work mode, pay range, US citizenship / ITAR / clearance, grad/class years, skills, posting age) and links directly to original employer postings.
 - **US-wide ingestion, Ohio focus:** Ingests all US roles from **33 curated companies** (`30` enabled, `3` paused); UI defaults to All US location with a quick Ohio toggle + metro drill-down, and `internship,coop,fellowship` role filter (switchable to All Roles).
 - **Canonical locations:** Dedicated `locations` table + `job_locations` join table preserving raw ATS strings while keeping state/city/metro facets consistent.
@@ -24,6 +25,7 @@ npm run dev           # starts `cf dev` (Vite + @cloudflare/vite-plugin, usually
 > **Local D1 schema:** On first run, follow [docs/operations.md#local-d1-migrations](docs/operations.md#local-d1-migrations) to apply [`migrations/0001_initial_schema.sql`](migrations/0001_initial_schema.sql) to the Miniflare SQLite file (until a real D1 UUID `id` is added to `cloudflare.config.ts`).
 
 ### Common Local Triggers (`ENVIRONMENT=development`)
+
 ```bash
 xh POST localhost:5173/__dev/sync                          # sync company config -> D1
 xh POST localhost:5173/__dev/scrape                        # scrape all enabled companies inline
@@ -31,20 +33,21 @@ xh POST "localhost:5173/__dev/scrape?mode=queue"           # fan out via SCRAPE_
 xh POST "localhost:5173/__dev/scrape/anduril?maxDetails=25"
 xh POST localhost:5173/__dev/reparse/pivot-robotics        # re-parse from R2 without HTTP
 ```
-*(Or use `curl -X POST` in place of `xh POST`.)*
+
+_(Or use `curl -X POST` in place of `xh POST`.)_
 
 ## Verification Commands
+
 ```bash
-npm run typecheck     # tsc --noEmit
-npm test              # vitest run (16 tests)
-npm run build         # cf build
+npm run check         # fmt:check, typecheck, lint, arch, knip, invariants, test:migrations, test, build
+npm run fmt           # format files with oxfmt
+npm run lint:fix      # auto-fix oxlint issues
+npm run test:coverage # vitest run --coverage
 ```
 
 ## Documentation
+
 - [docs/architecture.md](docs/architecture.md) — system overview, bindings, routes, layout, design decisions
-- [docs/database.md](docs/database.md) — D1 schema, canonical `locations`, FTS5 triggers, archive lifecycle, R2 hygiene
-- [docs/scrapers.md](docs/scrapers.md) — adapter contract, HTTP retry/`Retry-After`, detail budget, all 12 adapters
-- [docs/extraction.md](docs/extraction.md) — deterministic extractors, provenance, R2 reparse, optional Clef AI
 - [docs/catalog.md](docs/catalog.md) — live 33-company catalog and add/pause/remove workflow
 - [docs/catalog-research.md](docs/catalog-research.md) — Pass 1 subagent research report ([`data/catalog-tracker.json`](data/catalog-tracker.json))
 - [docs/operations.md](docs/operations.md) — `devenv`, local migrations, `/__dev/*`, queues/cron, USAJobs setup, troubleshooting

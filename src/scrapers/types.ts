@@ -13,16 +13,13 @@ export interface ScrapeContext {
 export interface ListJobsResult {
   jobs: RawJobSummary[];
   /** True if pagination stopped early (e.g. HTTP 429 or maxPages cap). */
-  truncated?: boolean;
-  truncationReason?: string;
+  truncated?: boolean | undefined;
+  truncationReason?: string | undefined;
 }
 
 export interface JobBoardAdapter {
   type: AdapterType;
-  listJobs(
-    ctx: ScrapeContext,
-    company: CompanyConfig
-  ): Promise<RawJobSummary[] | ListJobsResult>;
+  listJobs(ctx: ScrapeContext, company: CompanyConfig): Promise<RawJobSummary[] | ListJobsResult>;
   fetchJobDetail?(
     ctx: ScrapeContext,
     company: CompanyConfig,

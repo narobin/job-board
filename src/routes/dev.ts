@@ -17,7 +17,7 @@ devRoutes.use("*", async (c, next) => {
   if (c.env.ENVIRONMENT !== "development") {
     return c.notFound();
   }
-  await next();
+  return next();
 });
 
 devRoutes.post("/sync", async (c) => {

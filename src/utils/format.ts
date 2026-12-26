@@ -9,6 +9,57 @@ import type {
   TermSeason,
   WorkMode,
 } from "../types/domain.ts";
+import { isOneOf } from "./json.ts";
+
+const VALID_ROLE_TYPES: readonly RoleType[] = [
+  "internship",
+  "coop",
+  "fellowship",
+  "rotational",
+  "new_grad",
+  "full_time",
+  "part_time",
+  "contract",
+  "other",
+];
+const VALID_TERMS: readonly TermSeason[] = ["summer", "fall", "spring", "winter", "year_round"];
+const VALID_DEGREES: readonly DegreeLevel[] = ["associate", "bachelors", "masters", "phd"];
+const VALID_MAJORS: readonly MajorSlug[] = [
+  "aerospace",
+  "mechanical",
+  "electrical",
+  "computer_science",
+  "software",
+  "systems",
+  "materials",
+  "manufacturing",
+  "industrial",
+  "chemical",
+  "physics",
+  "math",
+  "robotics",
+  "civil",
+  "other",
+];
+const VALID_WORK_MODES: readonly WorkMode[] = ["onsite", "hybrid", "remote", "unspecified"];
+const VALID_CLEARANCES: readonly ClearanceLevel[] = [
+  "none",
+  "public_trust",
+  "secret",
+  "top_secret",
+  "ts_sci",
+  "eligible",
+  "unspecified",
+];
+const VALID_CITIZENSHIP = ["required", "not_required", "unspecified"] as const;
+const VALID_EXPORT_CONTROLS: readonly ExportControl[] = [
+  "none",
+  "itar",
+  "ear",
+  "us_person",
+  "unspecified",
+];
+const VALID_SORTS = ["relevance", "newest", "pay"] as const;
 
 export const ROLE_LABELS: Record<string, string> = {
   internship: "Internship",
@@ -75,15 +126,11 @@ export function formatPay(
       ? `${sym}${Number.isInteger(n) ? n : n.toFixed(2)}`
       : `${sym}${Math.round(n).toLocaleString("en-US")}`;
   const suffix =
-    period === "hourly"
-      ? "/hr"
-      : period === "monthly"
-        ? "/mo"
-        : period === "annual"
-          ? "/yr"
-          : "";
+    period === "hourly" ? "/hr" : period === "monthly" ? "/mo" : period === "annual" ? "/yr" : "";
   if (min != null && max != null && min !== max) return `${fmt(min)}–${fmt(max)}${suffix}`;
-  return `${fmt(max ?? min!)}${suffix}`;
+  const single = max ?? min;
+  if (single == null) return null;
+  return `${fmt(single)}${suffix}`;
 }
 
 export function formatRelativeDate(iso: string | null | undefined): string {
@@ -110,9 +157,7 @@ export function sanitizeFtsSnippet(snippet: string): string {
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
-  return escaped
-    .replace(/&lt;mark&gt;/g, "<mark>")
-    .replace(/&lt;\/mark&gt;/g, "</mark>");
+  return escaped.replace(/&lt;mark&gt;/g, "<mark>").replace(/&lt;\/mark&gt;/g, "</mark>");
 }
 
 export function parseSearchFiltersFromParams(url: URL): SearchFilters {
@@ -127,9 +172,9 @@ export function parseSearchFiltersFromParams(url: URL): SearchFilters {
     roleTypes = roleParam
       .split(",")
       .map((s) => s.trim())
-      .filter(Boolean) as RoleType[];
+      .filter((s): s is RoleType => isOneOf(VALID_ROLE_TYPES, s));
   } else if (!sp.has("role")) {
-    roleTypes = [...APP_CONFIG.ingest.defaultUiRoleFilter] as RoleType[];
+    roleTypes = [...APP_CONFIG.ingest.defaultUiRoleFilter];
   }
 
   const postedDaysRaw = sp.get("days");
@@ -139,29 +184,34 @@ export function parseSearchFiltersFromParams(url: URL): SearchFilters {
   const pageRaw = sp.get("page");
   const page = pageRaw ? Number.parseInt(pageRaw, 10) : 1;
 
+  const termRaw = sp.get("term")?.trim();
+  const degreeRaw = sp.get("degree")?.trim();
+  const majorRaw = sp.get("major")?.trim();
+  const workModeRaw = sp.get("work_mode")?.trim();
+  const clearanceRaw = sp.get("clearance")?.trim();
+  const citizenshipRaw = sp.get("citizenship")?.trim();
+  const exportControlRaw = sp.get("export")?.trim();
+  const sortRaw = sp.get("sort")?.trim();
+
   return {
     q: sp.get("q")?.trim() || undefined,
     state: sp.get("state")?.trim().toUpperCase() || undefined,
     metro: sp.get("metro")?.trim() || undefined,
     company: sp.get("company")?.trim() || undefined,
-    term: (sp.get("term")?.trim() || undefined) as TermSeason | undefined,
+    term: isOneOf(VALID_TERMS, termRaw) ? termRaw : undefined,
     termYear: termYear && Number.isFinite(termYear) ? termYear : undefined,
-    degree: (sp.get("degree")?.trim() || undefined) as DegreeLevel | undefined,
-    major: (sp.get("major")?.trim() || undefined) as MajorSlug | undefined,
+    degree: isOneOf(VALID_DEGREES, degreeRaw) ? degreeRaw : undefined,
+    major: isOneOf(VALID_MAJORS, majorRaw) ? majorRaw : undefined,
     roleTypes,
     allRoles,
-    workMode: (sp.get("work_mode")?.trim() || undefined) as WorkMode | undefined,
-    clearance: (sp.get("clearance")?.trim() || undefined) as ClearanceLevel | undefined,
-    citizenship: (sp.get("citizenship")?.trim() || undefined) as
-      | "required"
-      | "not_required"
-      | "unspecified"
-      | undefined,
-    exportControl: (sp.get("export")?.trim() || undefined) as ExportControl | undefined,
+    workMode: isOneOf(VALID_WORK_MODES, workModeRaw) ? workModeRaw : undefined,
+    clearance: isOneOf(VALID_CLEARANCES, clearanceRaw) ? clearanceRaw : undefined,
+    citizenship: isOneOf(VALID_CITIZENSHIP, citizenshipRaw) ? citizenshipRaw : undefined,
+    exportControl: isOneOf(VALID_EXPORT_CONTROLS, exportControlRaw) ? exportControlRaw : undefined,
     hasPay: sp.get("has_pay") === "1" || sp.get("has_pay") === "true",
     postedDays: postedDays && Number.isFinite(postedDays) ? postedDays : undefined,
     includeArchived: sp.get("archived") === "1",
-    sort: (sp.get("sort")?.trim() || undefined) as "relevance" | "newest" | "pay" | undefined,
+    sort: isOneOf(VALID_SORTS, sortRaw) ? sortRaw : undefined,
     page: Number.isFinite(page) && page > 0 ? page : 1,
     pageSize: 25,
   };

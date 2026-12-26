@@ -6,11 +6,7 @@ interface LayoutProps {
   activeNav?: "jobs" | "companies" | "status";
 }
 
-export const Layout: FC<PropsWithChildren<LayoutProps>> = ({
-  title,
-  activeNav,
-  children,
-}) => {
+export const Layout: FC<PropsWithChildren<LayoutProps>> = ({ title, activeNav, children }) => {
   return (
     <html lang="en">
       <head>
@@ -23,7 +19,9 @@ export const Layout: FC<PropsWithChildren<LayoutProps>> = ({
         <header class="site-header">
           <div class="container header-inner">
             <a class="brand" href="/">
-              <span class="brand-mark" aria-hidden="true">✈</span>
+              <span class="brand-mark" aria-hidden="true">
+                ✈
+              </span>
               <span>{APP_CONFIG.appName}</span>
             </a>
             <nav class="nav" aria-label="Main navigation">

@@ -29,7 +29,5 @@ const ADAPTERS: Record<AdapterType, JobBoardAdapter> = {
 };
 
 export function getAdapter(type: AdapterType): JobBoardAdapter {
-  const adapter = ADAPTERS[type];
-  if (!adapter) throw new Error(`No adapter registered for type: ${type}`);
-  return adapter;
+  return ADAPTERS[type];
 }

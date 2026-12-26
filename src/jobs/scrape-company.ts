@@ -17,6 +17,7 @@ import type { ListJobsResult } from "../scrapers/types.ts";
 import { putRawPayload } from "../storage/r2.ts";
 import type { RawJobDetail, RawJobSummary } from "../types/domain.ts";
 import type { AppEnv } from "../types/env.ts";
+import { parseJsonRecord } from "../utils/json.ts";
 
 export interface ScrapeCompanyResult {
   companySlug: string;
@@ -29,8 +30,8 @@ export interface ScrapeCompanyResult {
   unchangedCount: number;
   archivedCount: number;
   pendingDetailsCount: number;
-  truncated?: boolean;
-  errorMessage?: string;
+  truncated?: boolean | undefined;
+  errorMessage?: string | undefined;
 }
 
 const EARLY_CAREER_TITLE_RE =
@@ -38,12 +39,7 @@ const EARLY_CAREER_TITLE_RE =
 
 function isDetailPendingMeta(metaJson: string | undefined): boolean {
   if (!metaJson) return false;
-  try {
-    const parsed = JSON.parse(metaJson) as Record<string, unknown>;
-    return parsed["detailPending"] === true;
-  } catch {
-    return false;
-  }
+  return parseJsonRecord(metaJson)["detailPending"] === true;
 }
 
 function scoreSummaryPriority(
@@ -53,9 +49,7 @@ function scoreSummaryPriority(
   let score = 0;
   const existing = existingMap.get(summary.externalId);
   const needsHydration =
-    !existing ||
-    existing.status !== "active" ||
-    isDetailPendingMeta(existing.extraction_meta_json);
+    !existing || existing.status !== "active" || isDetailPendingMeta(existing.extraction_meta_json);
 
   // Unseen / unhydrated jobs always beat already-hydrated jobs for detail budget
   if (needsHydration) score += 100;
@@ -79,7 +73,7 @@ export async function scrapeCompany(
   env: AppEnv,
   company: CompanyConfig,
   trigger: ScrapeTrigger,
-  options?: { maxDetails?: number }
+  options?: { maxDetails?: number | undefined }
 ): Promise<ScrapeCompanyResult> {
   await upsertCompanyToDb(env.DB, company);
   const runId = await createScrapeRun(env.DB, company.slug, trigger);
@@ -99,9 +93,7 @@ export async function scrapeCompany(
 
   try {
     if (company.fetchMode === "browser") {
-      throw new Error(
-        `Browser rendering mode is deferred for v1 MVP (company: ${company.slug})`
-      );
+      throw new Error(`Browser rendering mode is deferred for v1 MVP (company: ${company.slug})`);
     }
 
     const listResult = normalizeListResult(await adapter.listJobs(ctx, company));
@@ -121,7 +113,7 @@ export async function scrapeCompany(
     const existingMap = await getCompanyJobsMap(env.DB, company.slug);
 
     // Prioritize Ohio + early-career + unhydrated postings before consuming detail budget.
-    const prioritizedSummaries = [...candidateSummaries].sort(
+    const prioritizedSummaries = candidateSummaries.toSorted(
       (a, b) => scoreSummaryPriority(b, existingMap) - scoreSummaryPriority(a, existingMap)
     );
 
@@ -131,10 +123,11 @@ export async function scrapeCompany(
       company.maxDetailFetches ??
       APP_CONFIG.ingest.maxDetailFetchesPerCompany;
     let detailFetchBudget = maxDetails;
-    let aiEnrichBudget = APP_CONFIG.ai.maxJobsPerRun;
+    let aiEnrichBudget: number = APP_CONFIG.ai.maxJobsPerRun;
 
+    const hasFetchJobDetail = typeof adapter.fetchJobDetail === "function";
     const needsExternalDetail =
-      Boolean(adapter.fetchJobDetail) &&
+      hasFetchJobDetail &&
       (company.adapter.type === "workday" ||
         company.adapter.type === "json_ld_html" ||
         company.adapter.type === "successfactors" ||

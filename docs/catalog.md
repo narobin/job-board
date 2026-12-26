@@ -13,57 +13,62 @@ The curated employer catalog lives in [`src/config/companies/`](../src/config/co
 ## Current Catalog (33 Entries)
 
 ### Defense Primes & OEMs (`primes.ts` — 10)
-| Slug | Name | Ohio Site(s) | Adapter | Status |
-| --- | --- | --- | --- | --- |
-| `ge-aerospace` | GE Aerospace | Evendale, Cincinnati, Dayton, Peebles | `phenom` | enabled |
-| `honeywell` | Honeywell Aerospace | Urbana, Heath, Independence | `oracle_hcm` | enabled |
-| `snc` | Sierra Nevada Corporation (SNC) | Dayton, Vandalia, Beavercreek | `workday` | enabled |
-| `rtx-collins` | Collins Aerospace (RTX) | Troy *(RTX shared gateway)* | `workday` | enabled |
-| `northrop-grumman` | Northrop Grumman | Cincinnati, Kettering | `workday` | enabled |
-| `bae-systems` | BAE Systems | Dayton, Fairborn, Wright-Patterson AFB | `phenom` | enabled |
-| `boeing` | Boeing | Heath | `workday` | enabled |
-| `moog` | Moog Inc. | Orrville, Cleveland | `workday` | enabled |
-| `standardaero` | StandardAero | Cincinnati, Sharonville, Hillsboro | `oracle_hcm` | enabled |
-| `l3harris` | L3Harris Technologies | Mason | `radancy` | enabled |
+
+| Slug               | Name                            | Ohio Site(s)                           | Adapter      | Status  |
+| ------------------ | ------------------------------- | -------------------------------------- | ------------ | ------- |
+| `ge-aerospace`     | GE Aerospace                    | Evendale, Cincinnati, Dayton, Peebles  | `phenom`     | enabled |
+| `honeywell`        | Honeywell Aerospace             | Urbana, Heath, Independence            | `oracle_hcm` | enabled |
+| `snc`              | Sierra Nevada Corporation (SNC) | Dayton, Vandalia, Beavercreek          | `workday`    | enabled |
+| `rtx-collins`      | Collins Aerospace (RTX)         | Troy _(RTX shared gateway)_            | `workday`    | enabled |
+| `northrop-grumman` | Northrop Grumman                | Cincinnati, Kettering                  | `workday`    | enabled |
+| `bae-systems`      | BAE Systems                     | Dayton, Fairborn, Wright-Patterson AFB | `phenom`     | enabled |
+| `boeing`           | Boeing                          | Heath                                  | `workday`    | enabled |
+| `moog`             | Moog Inc.                       | Orrville, Cleveland                    | `workday`    | enabled |
+| `standardaero`     | StandardAero                    | Cincinnati, Sharonville, Hillsboro     | `oracle_hcm` | enabled |
+| `l3harris`         | L3Harris Technologies           | Mason                                  | `radancy`    | enabled |
 
 ### Dayton / Wright-Patterson & Defense R&D (`dayton-defense.ts` — 9)
-| Slug | Name | Ohio Site(s) | Adapter | Status |
-| --- | --- | --- | --- | --- |
-| `anduril` | Anduril Industries | Pickaway County, Columbus | `greenhouse` | enabled |
-| `leidos` | Leidos | Dayton, Beavercreek | `workday` | enabled |
-| `booz-allen` | Booz Allen Hamilton | Dayton, Beavercreek | `workday` | enabled |
-| `caci` | CACI International | Dayton, Beavercreek | `eightfold` | enabled |
-| `radiance-tech` | Radiance Technologies | Beavercreek, Dayton | `workday` | enabled |
-| `aerospace-corp` | The Aerospace Corporation | Wright-Patterson AFB | `workday` | enabled |
-| `battelle` | Battelle Memorial Institute | Columbus, West Jefferson | `phenom` | enabled |
-| `afrl-usajobs` | Air Force Research Laboratory (USAJobs) | Wright-Patterson AFB, Dayton | `usajobs` | paused *(needs API key)* |
-| `peraton` | Peraton | Dayton, Beavercreek | `radancy` | paused *(client-side Algolia; `careers-peraton.icims.com` DNS unreachable)* |
+
+| Slug             | Name                                    | Ohio Site(s)                 | Adapter      | Status                                                                      |
+| ---------------- | --------------------------------------- | ---------------------------- | ------------ | --------------------------------------------------------------------------- |
+| `anduril`        | Anduril Industries                      | Pickaway County, Columbus    | `greenhouse` | enabled                                                                     |
+| `leidos`         | Leidos                                  | Dayton, Beavercreek          | `workday`    | enabled                                                                     |
+| `booz-allen`     | Booz Allen Hamilton                     | Dayton, Beavercreek          | `workday`    | enabled                                                                     |
+| `caci`           | CACI International                      | Dayton, Beavercreek          | `eightfold`  | enabled                                                                     |
+| `radiance-tech`  | Radiance Technologies                   | Beavercreek, Dayton          | `workday`    | enabled                                                                     |
+| `aerospace-corp` | The Aerospace Corporation               | Wright-Patterson AFB         | `workday`    | enabled                                                                     |
+| `battelle`       | Battelle Memorial Institute             | Columbus, West Jefferson     | `phenom`     | enabled                                                                     |
+| `afrl-usajobs`   | Air Force Research Laboratory (USAJobs) | Wright-Patterson AFB, Dayton | `usajobs`    | paused _(needs API key)_                                                    |
+| `peraton`        | Peraton                                 | Dayton, Beavercreek          | `radancy`    | paused _(client-side Algolia; `careers-peraton.icims.com` DNS unreachable)_ |
 
 ### Supply Chain & Materials (`supply-chain.ts` — 10)
-| Slug | Name | Ohio Site(s) | Adapter | Status |
-| --- | --- | --- | --- | --- |
-| `eaton` | Eaton Corporation | Beachwood, Cleveland, Euclid | `eightfold` | enabled |
-| `howmet` | Howmet Aerospace | Cleveland, Niles, Canton | `oracle_hcm` | enabled |
-| `swagelok` | Swagelok | Solon | `phenom` | enabled |
-| `crane-ae` | Crane Aerospace & Electronics (Crane Co.) | Elyria | `workday` | enabled |
-| `materion` | Materion Corporation | Mayfield Heights, Elmore | `workday` | enabled |
-| `goodyear` | The Goodyear Tire & Rubber Company | Akron | `workday` | enabled |
-| `owens-corning` | Owens Corning | Toledo, Maumee, Medina, Wakeman | `successfactors` | enabled |
-| `lincoln-electric` | Lincoln Electric | Cleveland, Euclid | `successfactors` | enabled |
-| `lubrizol` | The Lubrizol Corporation | Wickliffe, Brecksville, Painesville | `successfactors` | enabled |
-| `timken` | The Timken Company | North Canton | `successfactors` | enabled |
+
+| Slug               | Name                                      | Ohio Site(s)                        | Adapter          | Status  |
+| ------------------ | ----------------------------------------- | ----------------------------------- | ---------------- | ------- |
+| `eaton`            | Eaton Corporation                         | Beachwood, Cleveland, Euclid        | `eightfold`      | enabled |
+| `howmet`           | Howmet Aerospace                          | Cleveland, Niles, Canton            | `oracle_hcm`     | enabled |
+| `swagelok`         | Swagelok                                  | Solon                               | `phenom`         | enabled |
+| `crane-ae`         | Crane Aerospace & Electronics (Crane Co.) | Elyria                              | `workday`        | enabled |
+| `materion`         | Materion Corporation                      | Mayfield Heights, Elmore            | `workday`        | enabled |
+| `goodyear`         | The Goodyear Tire & Rubber Company        | Akron                               | `workday`        | enabled |
+| `owens-corning`    | Owens Corning                             | Toledo, Maumee, Medina, Wakeman     | `successfactors` | enabled |
+| `lincoln-electric` | Lincoln Electric                          | Cleveland, Euclid                   | `successfactors` | enabled |
+| `lubrizol`         | The Lubrizol Corporation                  | Wickliffe, Brecksville, Painesville | `successfactors` | enabled |
+| `timken`           | The Timken Company                        | North Canton                        | `successfactors` | enabled |
 
 ### Robotics, Mobility R&D & Federal (`autonomy-adjacent.ts` — 4)
-| Slug | Name | Ohio Site(s) | Adapter | Status |
-| --- | --- | --- | --- | --- |
-| `pivot-robotics` | Pivot Robotics | New Boston | `ashby` | enabled |
-| `path-robotics` | Path Robotics | Columbus | `greenhouse` | enabled |
-| `honda-america` | Honda Development & Manufacturing of America | Raymond, Marysville, Troy | `phenom` | enabled |
-| `nasa-glenn-pathways` | NASA Glenn Research Center (Pathways) | Cleveland, Sandusky | `usajobs` | paused *(needs API key)* |
+
+| Slug                  | Name                                         | Ohio Site(s)              | Adapter      | Status                   |
+| --------------------- | -------------------------------------------- | ------------------------- | ------------ | ------------------------ |
+| `pivot-robotics`      | Pivot Robotics                               | New Boston                | `ashby`      | enabled                  |
+| `path-robotics`       | Path Robotics                                | Columbus                  | `greenhouse` | enabled                  |
+| `honda-america`       | Honda Development & Manufacturing of America | Raymond, Marysville, Troy | `phenom`     | enabled                  |
+| `nasa-glenn-pathways` | NASA Glenn Research Center (Pathways)        | Cleveland, Sandusky       | `usajobs`    | paused _(needs API key)_ |
 
 ## Qualification Criteria
 
 Every added company must have at least one Ohio location and satisfy:
+
 1. Documented intern or co-op program (active postings or official student program page).
 2. Publicly accessible job board.
 3. Roles applicable to an aerospace engineering degree (broad scope including propulsion, defense, space, UAS, robotics, materials, thermal/fluids, and R&D mobility/energy).

@@ -2,12 +2,14 @@
 
 ## Prerequisites
 
-This repo uses **Nix / `devenv` / `direnv`** to provide Node.js `22.24.0` LTS and `npm` ([`devenv.nix`](../devenv.nix), [`.envrc`](../.envrc)):
+This repo uses **Nix / `devenv` / `direnv`** to provide Node.js `22.24.0` LTS, `npm`, `gitleaks`, `jq`, `python3`, `actionlint`, and `git-hooks` pre-commit hooks ([`devenv.nix`](../devenv.nix), [`.envrc`](../.envrc)):
 
 ```bash
 direnv allow          # or run commands prefixed with: devenv shell -- <cmd>
 npm install
 ```
+
+Configured `git-hooks` pre-commit hooks: `end-of-file-fixer`, `trim-trailing-whitespace`, `gitleaks`, `oxfmt --check`, `oxlint`, `repo-invariants`, and `actionlint`.
 
 ## Running Locally
 
@@ -22,22 +24,10 @@ npm run dev           # runs `cf dev` (Vite + @cloudflare/vite-plugin, usually h
 Because `bindings.d1({ name: "ohio-aero-jobs-db" })` in [`cloudflare.config.ts`](../cloudflare.config.ts) does not yet specify a remote UUID `id`, `cf d1 list --local` returns `[]` and `cf d1 migrations apply` rejects non-UUID values.
 
 1. Run `npm run dev` once so Miniflare creates `.cloudflare/state/v3/d1/miniflare-D1DatabaseObject/<hash>.sqlite`.
-2. Apply [`migrations/0001_initial_schema.sql`](../migrations/0001_initial_schema.sql) directly inside a single transaction using Node 22's built-in `node:sqlite`:
+2. Apply migrations inside a transaction using the reusable `node:sqlite` helper script:
 
 ```bash
-node --input-type=module -e '
-import fs from "node:fs";
-import { DatabaseSync } from "node:sqlite";
-const dir = ".cloudflare/state/v3/d1/miniflare-D1DatabaseObject";
-const file = fs.readdirSync(dir).find((f) => f.endsWith(".sqlite") && f !== "metadata.sqlite");
-const db = new DatabaseSync(`${dir}/${file}`);
-db.exec("BEGIN;");
-db.exec(fs.readFileSync("migrations/0001_initial_schema.sql", "utf8"));
-db.exec("CREATE TABLE IF NOT EXISTS d1_migrations (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE, applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL);");
-db.prepare("INSERT OR IGNORE INTO d1_migrations (name) VALUES (?)").run("0001_initial_schema.sql");
-db.exec("COMMIT;");
-db.close();
-'
+devenv shell -- node .agents/skills/local-d1-dev/scripts/apply-local-migrations.mjs
 ```
 
 Once you create a production D1 database (`cf d1 create`) and set its UUID `id` in `cloudflare.config.ts`, standard `npx cf d1 migrations apply <database-id> --local` / `--remote` commands work out of the box.
@@ -68,7 +58,7 @@ xh POST localhost:5173/__dev/enrich/123
 
 ## Scheduling & Queues
 
-- **Cron schedule:** Defined in `APP_CONFIG.scrapeCron` ([`src/config/app.config.ts`](../src/config/app.config.ts)) and mirrored in `triggers.scheduled({ schedule: "0 6 * * *" })` inside [`cloudflare.config.ts`](../cloudflare.config.ts) *(kept as a literal there because importing `src/config/app.config.ts` from `cloudflare.config.ts` caused a Vite SSR module-graph error during `cf dev`).*
+- **Cron schedule:** Defined in `APP_CONFIG.scrapeCron` ([`src/config/app.config.ts`](../src/config/app.config.ts)) and mirrored in `triggers.scheduled({ schedule: "0 6 * * *" })` inside [`cloudflare.config.ts`](../cloudflare.config.ts) _(kept as a literal there because importing `src/config/app.config.ts` from `cloudflare.config.ts` caused a Vite SSR module-graph error during `cf dev`)._
 - **`scheduled()`** calls `triggerAllScrapes(env, "cron", { inline: !env.SCRAPE_QUEUE })`, pushing one message per enabled company onto `SCRAPE_QUEUE`.
 - **`SCRAPE_QUEUE`** processes 1 company per invocation (`maxBatchSize: 1`, `maxRetries: 2`, DLQ `ohio-aero-scrape-dlq`), isolating slow/failing ATS endpoints and subrequest budgets.
 
@@ -78,11 +68,12 @@ xh POST localhost:5173/__dev/enrich/123
 2. Copy [`.dev.vars.example`](../.dev.vars.example) to `.dev.vars` (gitignored) and populate `USAJOBS_API_KEY` and `USAJOBS_USER_AGENT` (your registered email). In production, set both as Worker secrets via `cf`.
 3. Uncomment `USAJOBS_API_KEY` / `USAJOBS_USER_AGENT` for dev in `cloudflare.config.ts` if testing locally, and set `enabled: true` on `afrl-usajobs` ([`dayton-defense.ts`](../src/config/companies/dayton-defense.ts)) and `nasa-glenn-pathways` ([`autonomy-adjacent.ts`](../src/config/companies/autonomy-adjacent.ts)).
 
-*(Note: when running `npm test`, Vitest may print a harmless warning that `USAJOBS_API_KEY`/`USAJOBS_USER_AGENT` aren't set in `.dev.vars.test`.)*
+_(Note: when running `npm test`, Vitest may print a harmless warning that `USAJOBS_API_KEY`/`USAJOBS_USER_AGENT` aren't set in `.dev.vars.test`.)_
 
 ## Production R2 Lifecycle Rules
 
 Configure once in the Cloudflare dashboard or via `cf`:
+
 - `raw/` prefix: expire after **45 days** (safety net for orphaned objects)
 - `debug/` prefix: expire after **7 days**
 - Incomplete multipart uploads: abort after **7 days**
@@ -90,10 +81,40 @@ Configure once in the Cloudflare dashboard or via `cf`:
 ## Verification Commands
 
 ```bash
-npm run typecheck   # tsc --noEmit
-npm test            # vitest run (16 tests across adapters, extract, search)
-npm run build       # cf build (outputs .cloudflare/output/v1/workers/default/bundle/index.js)
+devenv shell -- npm run check   # runs fmt:check, typecheck, lint, arch, knip, invariants, test:migrations, test, and build
+
+# Individual scripts
+npm run fmt                     # oxfmt .
+npm run fmt:check               # oxfmt --check .
+npm run typecheck               # tsc --noEmit
+npm run lint                    # oxlint --type-aware --type-check
+npm run lint:fix                # oxlint --type-aware --fix
+npm run arch                    # depcruise --config .dependency-cruiser.cjs src cloudflare.config.ts
+npm run knip                    # knip
+npm run invariants              # node scripts/check-repo-invariants.mjs
+npm run test:migrations         # node scripts/test-migrations.mjs
+npm run test                    # vitest run
+npm run test:coverage           # vitest run --coverage
+npm run build                   # cf build (outputs .cloudflare/output/v1/workers/default/bundle/index.js)
 ```
+
+GitHub Actions CI ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)) runs `npm run check`, `npm audit --omit=dev --audit-level=high`, and `gitleaks`.
+
+## Agent Customizations (`.agents/`)
+
+- **[`AGENTS.md`](../AGENTS.md):** Repository conventions, non-negotiable invariants, documentation policy, and `devenv` execution rules for coding agents.
+- **Hooks ([`.agents/hooks.json`](../.agents/hooks.json)):**
+  - `workspace-preflight` (`SessionStart`): verifies environment/tooling readiness (`hooks/session_env_check.py`).
+  - `repo-safety-guard` (`PreToolUse`): blocks unsafe commands/edits (`hooks/safety_guard.py`).
+  - `post-edit-lint` (`PostToolUse`): runs targeted checks after file edits (`hooks/post_edit_lint.sh`).
+  - `verify-before-stop` (`Stop`): checks verification status before finishing (`hooks/stop_verify.py`).
+- **Workspace Skills ([`.agents/skills/`](../.agents/skills/)):**
+  - `add-company` — onboarding, pausing, removing, or moving companies in `src/config/companies/`
+  - `bulk-company-research` — parallel swarm research and batched onboarding of many new employers
+  - `add-or-fix-adapter` — creating or debugging ATS adapters and HTTP/truncation behavior
+  - `local-d1-dev` — `cf dev`, local D1 migrations script, `/__dev/*`, and Miniflare checks
+  - `extraction-reparse` — deterministic extraction, R2 reparse, and Clef AI gating
+  - `create-lint-rule` — turning review findings into automated lint, type, arch, or invariant rules
 
 ## Troubleshooting
 

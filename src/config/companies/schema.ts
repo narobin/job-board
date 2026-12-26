@@ -1,6 +1,14 @@
 import { z } from "zod";
 
-export const SectorTagSchema = z.enum([
+function isValidRegex(pattern: string): boolean {
+  try {
+    return new RegExp(pattern, "i") instanceof RegExp;
+  } catch {
+    return false;
+  }
+}
+
+const SectorTagSchema = z.enum([
   "propulsion",
   "defense",
   "autonomy",
@@ -16,26 +24,24 @@ export const SectorTagSchema = z.enum([
   "systems",
 ]);
 
-export type SectorTag = z.infer<typeof SectorTagSchema>;
-
-export const GreenhouseAdapterConfigSchema = z.object({
+const GreenhouseAdapterConfigSchema = z.object({
   type: z.literal("greenhouse"),
   boardToken: z.string().min(1),
   includeContent: z.boolean().default(true),
 });
 
-export const AshbyAdapterConfigSchema = z.object({
+const AshbyAdapterConfigSchema = z.object({
   type: z.literal("ashby"),
   boardName: z.string().min(1),
   includeCompensation: z.boolean().default(true),
 });
 
-export const LeverAdapterConfigSchema = z.object({
+const LeverAdapterConfigSchema = z.object({
   type: z.literal("lever"),
   site: z.string().min(1),
 });
 
-export const WorkdayAdapterConfigSchema = z.object({
+const WorkdayAdapterConfigSchema = z.object({
   type: z.literal("workday"),
   /** e.g. "snc.wd1.myworkdayjobs.com" */
   host: z.string().min(1),
@@ -50,7 +56,7 @@ export const WorkdayAdapterConfigSchema = z.object({
   maxPages: z.number().int().min(1).max(250).default(50),
 });
 
-export const OracleHcmAdapterConfigSchema = z.object({
+const OracleHcmAdapterConfigSchema = z.object({
   type: z.literal("oracle_hcm"),
   /** e.g. "icfcjb.fa.ocs.oraclecloud.com" */
   host: z.string().min(1),
@@ -65,10 +71,10 @@ export const OracleHcmAdapterConfigSchema = z.object({
   fetchDetails: z.boolean().default(false),
 });
 
-export const PhenomAdapterConfigSchema = z.object({
+const PhenomAdapterConfigSchema = z.object({
   type: z.literal("phenom"),
   /** e.g. "https://careers.geaerospace.com" */
-  origin: z.string().url(),
+  origin: z.url(),
   /** e.g. "/widgets" */
   widgetsPath: z.string().default("/widgets"),
   lang: z.string().default("en_global"),
@@ -79,17 +85,17 @@ export const PhenomAdapterConfigSchema = z.object({
   pageSize: z.number().int().min(1).max(100).default(50),
   maxPages: z.number().int().min(1).max(100).default(30),
   /** Filter facet passed to Phenom `selected_fields`. */
-  selectedFields: z.record(z.array(z.string())).default({}),
+  selectedFields: z.record(z.string(), z.array(z.string())).default({}),
   /** Base URL for job detail links when job.jobUrl is relative. */
   jobPathPrefix: z.string().default("/global/en/job/"),
   /** Fetch full job detail HTML pages to extract JSON-LD JobPosting descriptions. */
   fetchDetails: z.boolean().default(false),
 });
 
-export const EightfoldAdapterConfigSchema = z.object({
+const EightfoldAdapterConfigSchema = z.object({
   type: z.literal("eightfold"),
   /** e.g. "https://eaton.eightfold.ai" */
-  origin: z.string().url(),
+  origin: z.url(),
   /** e.g. "eaton.com" */
   domain: z.string().min(1),
   /** Optional location query, e.g. "United States". */
@@ -101,7 +107,7 @@ export const EightfoldAdapterConfigSchema = z.object({
   fetchDetails: z.boolean().default(false),
 });
 
-export const UsaJobsAdapterConfigSchema = z.object({
+const UsaJobsAdapterConfigSchema = z.object({
   type: z.literal("usajobs"),
   /** Optional agency / sub-agency codes (e.g. AFRL, NASA). */
   organizationCodes: z.array(z.string()).default([]),
@@ -112,20 +118,17 @@ export const UsaJobsAdapterConfigSchema = z.object({
   maxPages: z.number().int().min(1).max(20).default(5),
 });
 
-export const JsonLdHtmlAdapterConfigSchema = z.object({
+const JsonLdHtmlAdapterConfigSchema = z.object({
   type: z.literal("json_ld_html"),
-  /** Listing pages or sitemap XML URLs to discover job detail links. */
-  listingUrls: z.array(z.string().url()).min(1),
-  /** Optional regex string to keep only job-detail links. */
-  linkPattern: z.string().optional(),
-  /** Maximum detail pages to fetch per run. */
+  listingUrls: z.array(z.url()).min(1),
+  linkPattern: z.string().refine(isValidRegex, "Invalid regex pattern").optional(),
   maxDetailPages: z.number().int().min(1).max(500).default(100),
 });
 
-export const SuccessFactorsAdapterConfigSchema = z.object({
+const SuccessFactorsAdapterConfigSchema = z.object({
   type: z.literal("successfactors"),
   /** e.g. "https://jobs.lubrizol.com" */
-  origin: z.string().url(),
+  origin: z.url(),
   /** Optional search path (defaults to "/search/"). */
   searchPath: z.string().default("/search/"),
   /** Optional query string passed as `q`. */
@@ -137,28 +140,25 @@ export const SuccessFactorsAdapterConfigSchema = z.object({
   pageDelayMs: z.number().int().min(0).max(5000).default(300),
 });
 
-export const RadancyAdapterConfigSchema = z.object({
+const RadancyAdapterConfigSchema = z.object({
   type: z.literal("radancy"),
-  /** e.g. "https://careers.l3harris.com" */
-  origin: z.string().url(),
-  /** e.g. "/en/search-jobs" or "/search-jobs" */
+  origin: z.url(),
   searchPath: z.string().default("/en/search-jobs"),
-  /** Regex matching job detail URLs. Defaults to "/job/". */
-  jobLinkPattern: z.string().default("/job/"),
+  jobLinkPattern: z.string().refine(isValidRegex, "Invalid regex pattern").default("/job/"),
   maxPages: z.number().int().min(1).max(60).default(15),
   pageDelayMs: z.number().int().min(0).max(5000).default(300),
 });
 
-export const IcimsAdapterConfigSchema = z.object({
+const IcimsAdapterConfigSchema = z.object({
   type: z.literal("icims"),
   /** e.g. "https://careers-example.icims.com" */
-  origin: z.string().url(),
+  origin: z.url(),
   searchPath: z.string().default("/jobs/search"),
   maxPages: z.number().int().min(1).max(50).default(15),
   pageDelayMs: z.number().int().min(0).max(5000).default(400),
 });
 
-export const AdapterConfigSchema = z.discriminatedUnion("type", [
+const AdapterConfigSchema = z.discriminatedUnion("type", [
   GreenhouseAdapterConfigSchema,
   AshbyAdapterConfigSchema,
   LeverAdapterConfigSchema,
@@ -173,15 +173,15 @@ export const AdapterConfigSchema = z.discriminatedUnion("type", [
   JsonLdHtmlAdapterConfigSchema,
 ]);
 
-export type AdapterConfig = z.infer<typeof AdapterConfigSchema>;
+type AdapterConfig = z.infer<typeof AdapterConfigSchema>;
 export type AdapterType = AdapterConfig["type"];
 
 export const CompanyConfigSchema = z.object({
   slug: z.string().regex(/^[a-z0-9-]+$/),
   name: z.string().min(1),
   enabled: z.boolean().default(true),
-  websiteUrl: z.string().url(),
-  careersUrl: z.string().url(),
+  websiteUrl: z.url(),
+  careersUrl: z.url(),
   ohioLocations: z.array(z.string().min(1)).min(1),
   sectors: z.array(SectorTagSchema).min(1),
   description: z.string().optional(),
