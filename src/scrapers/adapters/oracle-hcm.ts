@@ -1,7 +1,9 @@
 import { APP_CONFIG } from "../../config/app.config.ts";
 import type { CompanyConfig } from "../../config/companies/schema.ts";
 import type { RawJobDetail, RawJobSummary } from "../../types/domain.ts";
+import { asNonEmptyString } from "../../utils/json.ts";
 import { HttpError } from "../http.ts";
+import { extractArrayLocationStrings, mergeLocationHints } from "../normalize.ts";
 import type { JobBoardAdapter, ListJobsResult, ScrapeContext } from "../types.ts";
 
 interface OracleReq {
@@ -167,6 +169,41 @@ export const oracleHcmAdapter: JobBoardAdapter = {
       descriptionHtml: detail.ExternalDescriptionStr ?? raw.ShortDescriptionStr,
       qualificationsHtml: detail.ExternalQualificationsStr,
       rawDetail: detail,
+    };
+  },
+
+  parseRawPayload(
+    summary: RawJobSummary,
+    rawSummary: Record<string, unknown>,
+    rawDetail: Record<string, unknown>
+  ): RawJobDetail {
+    const locationHints = mergeLocationHints(
+      summary.locationHints,
+      [
+        asNonEmptyString(rawSummary["PrimaryLocation"]),
+        asNonEmptyString(rawDetail["PrimaryLocation"]),
+      ],
+      extractArrayLocationStrings(rawSummary["secondaryLocations"]),
+      extractArrayLocationStrings(rawDetail["secondaryLocations"])
+    );
+    const descriptionHtml = asNonEmptyString(rawDetail["ExternalDescriptionStr"]);
+    return {
+      ...summary,
+      department: summary.department ?? asNonEmptyString(rawSummary["JobFamily"]),
+      locationHints,
+      employmentType:
+        summary.employmentType ??
+        asNonEmptyString(rawDetail["JobSchedule"]) ??
+        asNonEmptyString(rawSummary["JobSchedule"]),
+      workModeHint:
+        summary.workModeHint ??
+        asNonEmptyString(rawDetail["WorkplaceType"]) ??
+        asNonEmptyString(rawSummary["WorkplaceType"]),
+      descriptionHtml,
+      descriptionText: descriptionHtml
+        ? undefined
+        : asNonEmptyString(rawSummary["ShortDescriptionStr"]),
+      qualificationsHtml: asNonEmptyString(rawDetail["ExternalQualificationsStr"]),
     };
   },
 };

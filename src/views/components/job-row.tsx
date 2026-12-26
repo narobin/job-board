@@ -1,6 +1,7 @@
 import type { FC } from "hono/jsx";
 import { raw } from "hono/html";
 import type { JobListItem } from "../../db/jobs.ts";
+import { lookupLabel } from "../../types/enums.ts";
 import {
   CLEARANCE_LABELS,
   EXPORT_CONTROL_LABELS,
@@ -21,7 +22,7 @@ interface JobRowProps {
 export const JobRow: FC<JobRowProps> = ({ job, hideCompany = false, showPreview = false }) => {
   const payStr = formatPay(job.pay_min, job.pay_max, job.pay_currency, job.pay_period);
   const ageStr = formatShortAge(job.posted_at ?? job.last_seen_at);
-  const roleLabel = (ROLE_LABELS[job.role_type] ?? job.role_type).toLowerCase();
+  const roleLabel = lookupLabel(ROLE_LABELS, job.role_type).toLowerCase();
 
   const skills = showPreview ? parseJsonStringArray(job.skills_json) : [];
 
@@ -79,23 +80,21 @@ export const JobRow: FC<JobRowProps> = ({ job, hideCompany = false, showPreview 
         {job.work_mode !== "unspecified" && (
           <>
             <span class="meta-sep">·</span>
-            <span>{(WORK_MODE_LABELS[job.work_mode] ?? job.work_mode).toLowerCase()}</span>
+            <span>{lookupLabel(WORK_MODE_LABELS, job.work_mode).toLowerCase()}</span>
           </>
         )}
         {hasExport && (
           <>
             <span class="meta-sep">·</span>
             <span class="meta-code-accent">
-              {EXPORT_CONTROL_LABELS[job.export_control] ?? job.export_control}
+              {lookupLabel(EXPORT_CONTROL_LABELS, job.export_control)}
             </span>
           </>
         )}
         {hasClearance && (
           <>
             <span class="meta-sep">·</span>
-            <span class="meta-code">
-              {CLEARANCE_LABELS[job.clearance_level] ?? job.clearance_level}
-            </span>
+            <span class="meta-code">{lookupLabel(CLEARANCE_LABELS, job.clearance_level)}</span>
           </>
         )}
       </div>

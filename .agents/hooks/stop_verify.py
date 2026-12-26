@@ -24,7 +24,7 @@ CODE_EXACT = {
 }
 DOC_PREFIXES = ("docs/",)
 DOC_DIRS = {"docs"}
-DOC_EXACT = {"README.md", "AGENTS.md", "data/catalog-tracker.json"}
+DOC_EXACT = {"README.md", "AGENTS.md", "data/research-backlog.json"}
 COMPANY_CONFIG_PREFIX = "src/config/companies/"
 
 
@@ -199,7 +199,7 @@ def main() -> None:
         )
     if companies_changed and not docs_modified:
         gaps.append(
-            "Company catalog changed without updating `docs/catalog.md` or `data/catalog-tracker.json`."
+            "Company catalog changed without updating `data/research-backlog.json` or `README.md`."
         )
 
     if not gaps:

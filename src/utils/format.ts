@@ -1,117 +1,48 @@
 import { APP_CONFIG } from "../config/app.config.ts";
-import type {
-  ClearanceLevel,
-  DegreeLevel,
-  ExportControl,
-  MajorSlug,
-  RoleType,
-  SearchFilters,
-  TermSeason,
-  WorkMode,
-} from "../types/domain.ts";
+import type { RoleType, SearchFilters } from "../types/domain.ts";
+import {
+  CITIZENSHIP_FILTERS,
+  CLEARANCE_LEVELS,
+  DEGREE_LEVELS,
+  EXPORT_CONTROLS,
+  MAJOR_SLUGS,
+  ROLE_TYPES,
+  SORT_OPTIONS,
+  TERM_SEASONS,
+  WORK_MODES,
+} from "../types/enums.ts";
 import { isOneOf } from "./json.ts";
 
-const VALID_ROLE_TYPES: readonly RoleType[] = [
-  "internship",
-  "coop",
-  "fellowship",
-  "rotational",
-  "new_grad",
-  "full_time",
-  "part_time",
-  "contract",
-  "other",
-];
-const VALID_TERMS: readonly TermSeason[] = ["summer", "fall", "spring", "winter", "year_round"];
-const VALID_DEGREES: readonly DegreeLevel[] = ["associate", "bachelors", "masters", "phd"];
-const VALID_MAJORS: readonly MajorSlug[] = [
-  "aerospace",
-  "mechanical",
-  "electrical",
-  "computer_science",
-  "software",
-  "systems",
-  "materials",
-  "manufacturing",
-  "industrial",
-  "chemical",
-  "physics",
-  "math",
-  "robotics",
-  "civil",
-  "other",
-];
-const VALID_WORK_MODES: readonly WorkMode[] = ["onsite", "hybrid", "remote", "unspecified"];
-const VALID_CLEARANCES: readonly ClearanceLevel[] = [
-  "none",
-  "public_trust",
-  "secret",
-  "top_secret",
-  "ts_sci",
-  "eligible",
-  "unspecified",
-];
-const VALID_CITIZENSHIP = ["required", "not_required", "unspecified"] as const;
-const VALID_EXPORT_CONTROLS: readonly ExportControl[] = [
-  "none",
-  "itar",
-  "ear",
-  "us_person",
-  "unspecified",
-];
-const VALID_SORTS = ["relevance", "newest", "pay"] as const;
+export {
+  CLEARANCE_LABELS,
+  DEGREE_LABELS,
+  EXPORT_CONTROL_LABELS,
+  MAJOR_LABELS,
+  ROLE_LABELS,
+  TERM_LABELS,
+  WORK_MODE_LABELS,
+} from "../types/enums.ts";
 
-export const ROLE_LABELS: Record<string, string> = {
-  internship: "Internship",
-  coop: "Co-op",
-  fellowship: "Fellowship",
-  rotational: "Rotational",
-  new_grad: "New Grad",
-  full_time: "Full-time",
-  part_time: "Part-time",
-  contract: "Contract",
-  other: "Other",
-};
-
-export const WORK_MODE_LABELS: Record<string, string> = {
-  onsite: "On-site",
-  hybrid: "Hybrid",
-  remote: "Remote",
-  unspecified: "Unspecified",
-};
-
-export const CLEARANCE_LABELS: Record<string, string> = {
-  none: "None required",
-  public_trust: "Public Trust",
-  secret: "Secret",
-  top_secret: "Top Secret",
-  ts_sci: "TS/SCI",
-  eligible: "Clearance Eligible",
-  unspecified: "Unspecified",
-};
-
-export const EXPORT_CONTROL_LABELS: Record<string, string> = {
-  none: "None",
-  itar: "ITAR",
-  ear: "EAR",
-  us_person: "U.S. Person",
-  unspecified: "Unspecified",
-};
-
-export const DEGREE_LABELS: Record<string, string> = {
-  associate: "Associate",
-  bachelors: "Bachelor's",
-  masters: "Master's",
-  phd: "PhD",
-};
-
-export const TERM_LABELS: Record<string, string> = {
-  summer: "Summer",
-  fall: "Fall",
-  spring: "Spring",
-  winter: "Winter",
-  year_round: "Year-round",
-};
+export function formatCronUtcSummary(cron: string): string {
+  const parts = cron.trim().split(/\s+/);
+  const minute = parts[0];
+  const hour = parts[1];
+  const dom = parts[2];
+  const month = parts[3];
+  const dow = parts[4];
+  if (
+    minute &&
+    hour &&
+    dom === "*" &&
+    month === "*" &&
+    dow === "*" &&
+    /^\d+$/.test(minute) &&
+    /^\d+$/.test(hour)
+  ) {
+    return `daily ${hour.padStart(2, "0")}:${minute.padStart(2, "0")} UTC`;
+  }
+  return cron;
+}
 
 export function formatPay(
   min: number | null,
@@ -230,7 +161,7 @@ export function parseSearchFiltersFromParams(url: URL): SearchFilters {
     roleTypes = roleParam
       .split(",")
       .map((s) => s.trim())
-      .filter((s): s is RoleType => isOneOf(VALID_ROLE_TYPES, s));
+      .filter((s): s is RoleType => isOneOf(ROLE_TYPES, s));
   } else if (!sp.has("role")) {
     roleTypes = [...APP_CONFIG.ingest.defaultUiRoleFilter];
   }
@@ -256,20 +187,20 @@ export function parseSearchFiltersFromParams(url: URL): SearchFilters {
     state: sp.get("state")?.trim().toUpperCase() || undefined,
     metro: sp.get("metro")?.trim() || undefined,
     company: sp.get("company")?.trim() || undefined,
-    term: isOneOf(VALID_TERMS, termRaw) ? termRaw : undefined,
+    term: isOneOf(TERM_SEASONS, termRaw) ? termRaw : undefined,
     termYear: termYear && Number.isFinite(termYear) ? termYear : undefined,
-    degree: isOneOf(VALID_DEGREES, degreeRaw) ? degreeRaw : undefined,
-    major: isOneOf(VALID_MAJORS, majorRaw) ? majorRaw : undefined,
+    degree: isOneOf(DEGREE_LEVELS, degreeRaw) ? degreeRaw : undefined,
+    major: isOneOf(MAJOR_SLUGS, majorRaw) ? majorRaw : undefined,
     roleTypes,
     allRoles,
-    workMode: isOneOf(VALID_WORK_MODES, workModeRaw) ? workModeRaw : undefined,
-    clearance: isOneOf(VALID_CLEARANCES, clearanceRaw) ? clearanceRaw : undefined,
-    citizenship: isOneOf(VALID_CITIZENSHIP, citizenshipRaw) ? citizenshipRaw : undefined,
-    exportControl: isOneOf(VALID_EXPORT_CONTROLS, exportControlRaw) ? exportControlRaw : undefined,
+    workMode: isOneOf(WORK_MODES, workModeRaw) ? workModeRaw : undefined,
+    clearance: isOneOf(CLEARANCE_LEVELS, clearanceRaw) ? clearanceRaw : undefined,
+    citizenship: isOneOf(CITIZENSHIP_FILTERS, citizenshipRaw) ? citizenshipRaw : undefined,
+    exportControl: isOneOf(EXPORT_CONTROLS, exportControlRaw) ? exportControlRaw : undefined,
     hasPay: sp.get("has_pay") === "1" || sp.get("has_pay") === "true",
     postedDays: postedDays && Number.isFinite(postedDays) ? postedDays : undefined,
     includeArchived: sp.get("archived") === "1",
-    sort: isOneOf(VALID_SORTS, sortRaw) ? sortRaw : undefined,
+    sort: isOneOf(SORT_OPTIONS, sortRaw) ? sortRaw : undefined,
     page: Number.isFinite(page) && page > 0 ? page : 1,
     pageSize: 25,
   };

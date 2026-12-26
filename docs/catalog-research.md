@@ -1,10 +1,10 @@
-# Ohio Aerospace Company Catalog — Pass 1 Research Report
+# Ohio Aerospace Company Catalog — Pass 1 Research Report (Archived Snapshot)
+
+> **Historical archive:** This report captures the Pass 1 research snapshot from 2026-12-20 and is no longer updated. For live shipped companies (enabled and paused), see [`src/config/companies/`](../src/config/companies/). For unshipped candidates and research-only notes, see [`data/research-backlog.json`](../data/research-backlog.json).
 
 - **Date:** 2026-12-20
 - **Scope:** Broad aerospace-applicable employers (`c`), documented intern/co-op programs accepted, separate entry per distinct job board, labs & nonprofits included.
 - **Method:** 5 parallel **`Gemini Helium (Low)`** discovery subagents → 1 **`Gemini Helium (Low)`** ATS slug resolver → zero-token local Node HTTP probe against live endpoints.
-- **Machine-readable tracker:** [`data/catalog-tracker.json`](../data/catalog-tracker.json)
-- **Integration status (post-Pass 1):** All **18 live-verified Tier A employers** + **6 live-verified Tier B employers** (`owens-corning`, `lincoln-electric`, `lubrizol`, `timken`, `l3harris`, `peraton` paused) + `nasa-glenn-pathways` (paused pending API key) have been added to `src/config/companies/`. See [`docs/catalog.md`](./catalog.md) for the live catalog.
 
 ## Snapshot
 

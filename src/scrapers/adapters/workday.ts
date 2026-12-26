@@ -1,7 +1,9 @@
 import { APP_CONFIG } from "../../config/app.config.ts";
 import type { CompanyConfig } from "../../config/companies/schema.ts";
 import type { RawJobDetail, RawJobSummary } from "../../types/domain.ts";
+import { asNonEmptyString, isRecord } from "../../utils/json.ts";
 import { HttpError } from "../http.ts";
+import { extractArrayLocationStrings, mergeLocationHints } from "../normalize.ts";
 import type { JobBoardAdapter, ListJobsResult, ScrapeContext } from "../types.ts";
 
 interface WorkdayListResponse {
@@ -167,6 +169,29 @@ export const workdayAdapter: JobBoardAdapter = {
       workModeHint: info.remoteType ?? summary.workModeHint,
       descriptionHtml: info.jobDescription,
       rawDetail: data,
+    };
+  },
+
+  parseRawPayload(
+    summary: RawJobSummary,
+    rawSummary: Record<string, unknown>,
+    rawDetail: Record<string, unknown>
+  ): RawJobDetail {
+    const info = isRecord(rawDetail["jobPostingInfo"]) ? rawDetail["jobPostingInfo"] : rawDetail;
+    const locationHints = mergeLocationHints(
+      summary.locationHints,
+      [asNonEmptyString(info["location"]), asNonEmptyString(rawSummary["locationsText"])],
+      extractArrayLocationStrings(info["additionalLocations"])
+    );
+    return {
+      ...summary,
+      locationHints,
+      employmentType:
+        summary.employmentType ??
+        asNonEmptyString(info["timeType"]) ??
+        asNonEmptyString(rawSummary["timeType"]),
+      workModeHint: summary.workModeHint ?? asNonEmptyString(info["remoteType"]),
+      descriptionHtml: asNonEmptyString(info["jobDescription"]),
     };
   },
 };

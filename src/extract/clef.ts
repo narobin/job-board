@@ -1,24 +1,7 @@
 import { APP_CONFIG } from "../config/app.config.ts";
 import type { ClearanceLevel, ExportControl, ExtractedJob, WorkMode } from "../types/domain.ts";
+import { CLEARANCE_LEVELS, EXPORT_CONTROLS, WORK_MODES } from "../types/enums.ts";
 import { asRecord, isOneOf, isRecord } from "../utils/json.ts";
-
-const WORK_MODES: readonly WorkMode[] = ["onsite", "hybrid", "remote", "unspecified"];
-const CLEARANCE_LEVELS: readonly ClearanceLevel[] = [
-  "none",
-  "public_trust",
-  "secret",
-  "top_secret",
-  "ts_sci",
-  "eligible",
-  "unspecified",
-];
-const EXPORT_CONTROLS: readonly ExportControl[] = [
-  "none",
-  "itar",
-  "ear",
-  "us_person",
-  "unspecified",
-];
 
 function extractAnswers(raw: unknown): Record<string, unknown> {
   if (!isRecord(raw)) return {};
@@ -95,29 +78,21 @@ export async function runClefEnrichment(ai: Ai, job: ExtractedJob): Promise<Clef
     questions["work_mode"] = {
       type: "choice",
       instructions: "What is the primary work arrangement for this role?",
-      options: ["onsite", "hybrid", "remote", "unspecified"],
+      options: WORK_MODES,
     };
   }
   if (job.clearanceLevel === "unspecified") {
     questions["clearance_level"] = {
       type: "choice",
       instructions: "What US security clearance level is required or eligible?",
-      options: [
-        "none",
-        "public_trust",
-        "secret",
-        "top_secret",
-        "ts_sci",
-        "eligible",
-        "unspecified",
-      ],
+      options: CLEARANCE_LEVELS,
     };
   }
   if (job.exportControl === "unspecified") {
     questions["export_control"] = {
       type: "choice",
       instructions: "Does the posting require ITAR, EAR, or U.S. Person status?",
-      options: ["none", "itar", "ear", "us_person", "unspecified"],
+      options: EXPORT_CONTROLS,
     };
   }
   if (job.usCitizenshipRequired === null) {

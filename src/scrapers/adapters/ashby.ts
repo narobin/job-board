@@ -1,5 +1,7 @@
 import type { CompanyConfig } from "../../config/companies/schema.ts";
-import type { PayPeriod, RawJobDetail, RawJobSummary } from "../../types/domain.ts";
+import type { RawJobDetail, RawJobSummary } from "../../types/domain.ts";
+import { asFiniteNumber, asNonEmptyString, isRecord } from "../../utils/json.ts";
+import { mapPayPeriod, mergeLocationHints } from "../normalize.ts";
 import type { JobBoardAdapter, ScrapeContext } from "../types.ts";
 
 interface AshbyJob {
@@ -41,6 +43,45 @@ interface AshbyJob {
 
 interface AshbyResponse {
   jobs?: AshbyJob[];
+}
+
+function parseAshbyDetail(
+  summary: RawJobSummary,
+  rawSummary: Record<string, unknown>
+): RawJobDetail {
+  const compensation = isRecord(rawSummary["compensation"])
+    ? rawSummary["compensation"]
+    : undefined;
+  const components = Array.isArray(compensation?.["summaryComponents"])
+    ? compensation["summaryComponents"].filter(isRecord)
+    : [];
+  const comp =
+    components.find((c) => {
+      const t = asNonEmptyString(c["compensationType"])?.toLowerCase() ?? "";
+      return t === "salary" || t === "hourly" || c["interval"] !== undefined;
+    }) ?? components[0];
+  const locationHints = mergeLocationHints(summary.locationHints, [
+    asNonEmptyString(rawSummary["location"]),
+  ]);
+  return {
+    ...summary,
+    department:
+      summary.department ??
+      asNonEmptyString(rawSummary["department"]) ??
+      asNonEmptyString(rawSummary["team"]),
+    locationHints,
+    employmentType: summary.employmentType ?? asNonEmptyString(rawSummary["employmentType"]),
+    workModeHint:
+      summary.workModeHint ??
+      asNonEmptyString(rawSummary["workplaceType"]) ??
+      (rawSummary["isRemote"] === true ? "remote" : undefined),
+    descriptionHtml: asNonEmptyString(rawSummary["descriptionHtml"]),
+    descriptionText: asNonEmptyString(rawSummary["descriptionPlain"]),
+    payMin: asFiniteNumber(comp?.["minValue"]),
+    payMax: asFiniteNumber(comp?.["maxValue"]),
+    payCurrency: asNonEmptyString(comp?.["currencyCode"]),
+    payPeriod: mapPayPeriod(comp?.["interval"]),
+  };
 }
 
 export const ashbyAdapter: JobBoardAdapter = {
@@ -104,28 +145,10 @@ export const ashbyAdapter: JobBoardAdapter = {
     _company: CompanyConfig,
     summary: RawJobSummary
   ): Promise<RawJobDetail> {
-    const raw = summary.raw as AshbyJob;
-    const components = raw.compensation?.summaryComponents ?? [];
-    const comp =
-      components.find((c) => {
-        const t = c.compensationType?.toLowerCase() ?? "";
-        return t === "salary" || t === "hourly" || Boolean(c.interval);
-      }) ?? components[0];
-    let payPeriod: PayPeriod = "unspecified";
-    if (comp?.interval) {
-      const iv = comp.interval.toLowerCase();
-      if (iv.includes("hour")) payPeriod = "hourly";
-      else if (iv.includes("month")) payPeriod = "monthly";
-      else if (iv.includes("year")) payPeriod = "annual";
-    }
-    return Promise.resolve({
-      ...summary,
-      descriptionHtml: raw.descriptionHtml,
-      descriptionText: raw.descriptionPlain,
-      payMin: comp?.minValue,
-      payMax: comp?.maxValue,
-      payCurrency: comp?.currencyCode,
-      payPeriod,
-    });
+    return Promise.resolve(parseAshbyDetail(summary, summary.raw as Record<string, unknown>));
+  },
+
+  parseRawPayload(summary: RawJobSummary, rawSummary: Record<string, unknown>): RawJobDetail {
+    return parseAshbyDetail(summary, rawSummary);
   },
 };

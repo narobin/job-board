@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { getCompanyDetailMode } from "../config/companies/index.ts";
+import { APP_CONFIG } from "../config/app.config.ts";
 import { getCompanyDirectoryRow, listCompaniesDirectory } from "../db/companies.ts";
 import { getJobDetailById, getSearchFacets, searchJobs } from "../db/jobs.ts";
 import { getRecentScrapeRuns } from "../db/runs.ts";
@@ -9,21 +9,15 @@ import { CompaniesDirectoryPage, CompanyProfilePage } from "../views/companies.t
 import { JobDetailPage } from "../views/job-detail.tsx";
 import { SearchPage } from "../views/search.tsx";
 import { StatusPage } from "../views/status.tsx";
+import {
+  attachDetailMode,
+  CACHE_CONTROL_DETAIL,
+  CACHE_CONTROL_FEED,
+  CACHE_CONTROL_STATUS,
+  setCacheControl,
+} from "./shared.ts";
 
 export const pageRoutes = new Hono<{ Bindings: AppEnv }>();
-
-const PAGE_CACHE_FEED = "public, max-age=60, s-maxage=300, stale-while-revalidate=600";
-const PAGE_CACHE_DETAIL = "public, max-age=300, s-maxage=1800, stale-while-revalidate=3600";
-const PAGE_CACHE_STATUS = "public, max-age=30, s-maxage=60";
-
-function setPageCache(
-  c: { env: AppEnv; header: (name: string, value: string) => void },
-  value: string
-): void {
-  if (c.env.ENVIRONMENT !== "development") {
-    c.header("Cache-Control", value);
-  }
-}
 
 pageRoutes.get("/", async (c) => {
   const url = new URL(c.req.url);
@@ -36,7 +30,7 @@ pageRoutes.get("/", async (c) => {
     }),
   ]);
 
-  setPageCache(c, PAGE_CACHE_FEED);
+  setCacheControl(c, CACHE_CONTROL_FEED);
   return c.html(
     <SearchPage
       url={url}
@@ -57,7 +51,7 @@ pageRoutes.get("/jobs/:id", async (c) => {
   }
   const job = await getJobDetailById(c.env.DB, id);
   if (!job) return c.text("Posting not found", 404);
-  setPageCache(c, PAGE_CACHE_DETAIL);
+  setCacheControl(c, CACHE_CONTROL_DETAIL);
   return c.html(<JobDetailPage job={job} />);
 });
 
@@ -65,7 +59,7 @@ pageRoutes.get("/companies", async (c) => {
   const q = c.req.query("q");
   const sector = c.req.query("sector");
   const companies = await listCompaniesDirectory(c.env.DB, { q, sector });
-  setPageCache(c, PAGE_CACHE_FEED);
+  setCacheControl(c, CACHE_CONTROL_FEED);
   return c.html(<CompaniesDirectoryPage companies={companies} q={q} sector={sector} />);
 });
 
@@ -84,13 +78,13 @@ pageRoutes.get("/companies/:slug", async (c) => {
 
   const jobsRes = await searchJobs(c.env.DB, {
     company: slug,
-    roleTypes: tab === "intern" ? ["internship", "coop", "fellowship"] : undefined,
+    roleTypes: tab === "intern" ? [...APP_CONFIG.ingest.defaultUiRoleFilter] : undefined,
     allRoles: tab !== "intern",
     state: tab === "ohio" ? "OH" : undefined,
     pageSize: 50,
     sort: "newest",
   });
-  setPageCache(c, PAGE_CACHE_FEED);
+  setCacheControl(c, CACHE_CONTROL_FEED);
   return c.html(<CompanyProfilePage company={company} jobs={jobsRes.items} tab={tab} />);
 });
 
@@ -99,9 +93,7 @@ pageRoutes.get("/status", async (c) => {
     listCompaniesDirectory(c.env.DB),
     getRecentScrapeRuns(c.env.DB, 50),
   ]);
-  const companies = rawCompanies.map((row) =>
-    Object.assign({}, row, { detail_mode: getCompanyDetailMode(row.slug) })
-  );
-  setPageCache(c, PAGE_CACHE_STATUS);
+  const companies = attachDetailMode(rawCompanies);
+  setCacheControl(c, CACHE_CONTROL_STATUS);
   return c.html(<StatusPage companies={companies} runs={runs} />);
 });

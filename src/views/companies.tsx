@@ -1,4 +1,5 @@
 import type { FC } from "hono/jsx";
+import { APP_CONFIG } from "../config/app.config.ts";
 import type { CompanyDirectoryRow } from "../db/companies.ts";
 import type { JobListItem } from "../db/jobs.ts";
 import { parseJsonStringArray } from "../utils/json.ts";
@@ -161,7 +162,7 @@ export const CompanyProfilePage: FC<CompanyProfileProps> = ({ company, jobs, tab
         </div>
 
         <a
-          href={`/?company=${company.slug}&role=${tab === "intern" ? "internship,coop,fellowship" : "all"}${tab === "ohio" ? "&state=OH" : ""}`}
+          href={`/?company=${company.slug}&role=${tab === "intern" ? APP_CONFIG.ingest.defaultUiRoleFilter.join(",") : "all"}${tab === "ohio" ? "&state=OH" : ""}`}
           class="tab-more"
         >
           Open in search →

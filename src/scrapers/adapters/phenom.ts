@@ -1,8 +1,14 @@
 import { APP_CONFIG } from "../../config/app.config.ts";
 import type { CompanyConfig } from "../../config/companies/schema.ts";
 import { extractJsonLdJobPostings, extractMainContentText } from "../../extract/html.ts";
-import type { PayPeriod, RawJobDetail, RawJobSummary } from "../../types/domain.ts";
+import type { RawJobDetail, RawJobSummary } from "../../types/domain.ts";
+import { asNonEmptyString, isRecord } from "../../utils/json.ts";
 import { HttpError } from "../http.ts";
+import {
+  buildDetailFromJsonLd,
+  extractArrayLocationStrings,
+  mergeLocationHints,
+} from "../normalize.ts";
 import type { JobBoardAdapter, ListJobsResult, ScrapeContext } from "../types.ts";
 
 export function pickNewestDate(a?: string, b?: string): string | undefined {
@@ -14,15 +20,6 @@ export function pickNewestDate(a?: string, b?: string): string | undefined {
   if (validA) return a;
   if (validB) return b;
   return a ?? b;
-}
-
-function mapUnitText(unit: string | undefined): PayPeriod {
-  if (!unit) return "unspecified";
-  const u = unit.toLowerCase();
-  if (u.includes("hour")) return "hourly";
-  if (u.includes("month")) return "monthly";
-  if (u.includes("year") || u.includes("ann")) return "annual";
-  return "unspecified";
 }
 
 interface PhenomJob {
@@ -219,41 +216,52 @@ export const phenomAdapter: JobBoardAdapter = {
       };
     }
 
-    const locHints = new Set<string>(summary.locationHints ?? []);
-    for (const l of p.jobLocation ?? []) {
-      const joined = [
-        l.address?.addressLocality,
-        l.address?.addressRegion,
-        typeof l.address?.addressCountry === "string"
-          ? l.address.addressCountry
-          : l.address?.addressCountry?.name,
-      ]
-        .filter(Boolean)
-        .join(", ");
-      if (joined) locHints.add(joined);
-    }
-
-    const empType = Array.isArray(p.employmentType)
-      ? p.employmentType.join(", ")
-      : p.employmentType;
-
-    return {
-      ...summary,
-      title: p.title ?? summary.title,
-      locationHints: [...locHints],
+    return buildDetailFromJsonLd(summary, p, {
+      fallbackDescriptionText: teaserText,
       postedAt: pickNewestDate(summary.postedAt, p.datePosted),
-      expiresAt: p.validThrough ?? summary.expiresAt,
-      employmentType: summary.employmentType ?? empType,
-      workModeHint:
-        summary.workModeHint ?? (p.jobLocationType === "TELECOMMUTE" ? "remote" : undefined),
-      descriptionHtml: p.description,
-      descriptionText: p.description ? undefined : teaserText,
-      qualificationsHtml: p.qualifications,
-      payMin: p.baseSalary?.value?.minValue ?? p.baseSalary?.value?.value,
-      payMax: p.baseSalary?.value?.maxValue ?? p.baseSalary?.value?.value,
-      payCurrency: p.baseSalary?.currency,
-      payPeriod: mapUnitText(p.baseSalary?.value?.unitText),
+      preferSummaryEmploymentType: true,
+      preferSummaryWorkMode: true,
       rawDetail: { jsonLd: p },
+    });
+  },
+
+  parseRawPayload(
+    summary: RawJobSummary,
+    rawSummary: Record<string, unknown>,
+    rawDetail: Record<string, unknown>
+  ): RawJobDetail {
+    const mlSkills = Array.isArray(rawSummary["ml_skills"])
+      ? rawSummary["ml_skills"].filter((s): s is string => typeof s === "string")
+      : [];
+    const teaser = asNonEmptyString(rawSummary["descriptionTeaser"]) ?? "";
+    const skillsNote = mlSkills.length > 0 ? `\n\nSkills: ${mlSkills.join(", ")}` : "";
+    const teaserText = `${teaser}${skillsNote}`.trim();
+    const base: RawJobSummary = {
+      ...summary,
+      department:
+        summary.department ??
+        asNonEmptyString(rawSummary["department"]) ??
+        asNonEmptyString(rawSummary["category"]),
+      locationHints: mergeLocationHints(
+        summary.locationHints,
+        [asNonEmptyString(rawSummary["cityState"]), asNonEmptyString(rawSummary["location"])],
+        extractArrayLocationStrings(rawSummary["multi_location"])
+      ),
+      employmentType: summary.employmentType ?? asNonEmptyString(rawSummary["type"]),
+      workModeHint: summary.workModeHint ?? asNonEmptyString(rawSummary["workLocation"]),
+    };
+    const jsonLd = isRecord(rawDetail["jsonLd"]) ? rawDetail["jsonLd"] : undefined;
+    if (jsonLd) {
+      return buildDetailFromJsonLd(base, jsonLd, {
+        fallbackDescriptionText: teaserText || undefined,
+        preferSummaryEmploymentType: true,
+        preferSummaryWorkMode: true,
+        rawDetail,
+      });
+    }
+    return {
+      ...base,
+      descriptionText: asNonEmptyString(rawDetail["descriptionText"]) ?? (teaserText || undefined),
     };
   },
 };

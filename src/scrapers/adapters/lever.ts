@@ -1,5 +1,7 @@
 import type { CompanyConfig } from "../../config/companies/schema.ts";
 import type { RawJobDetail, RawJobSummary } from "../../types/domain.ts";
+import { asFiniteNumber, asNonEmptyString, isRecord } from "../../utils/json.ts";
+import { mapPayPeriod } from "../normalize.ts";
 import type { JobBoardAdapter, ScrapeContext } from "../types.ts";
 
 interface LeverPosting {
@@ -25,6 +27,40 @@ interface LeverPosting {
   descriptionPlain?: string;
   lists?: Array<{ text?: string; content?: string }>;
   additional?: string;
+}
+
+function parseLeverDetail(
+  summary: RawJobSummary,
+  rawSummary: Record<string, unknown>
+): RawJobDetail {
+  const lists = Array.isArray(rawSummary["lists"]) ? rawSummary["lists"].filter(isRecord) : [];
+  const listsHtml = lists
+    .map(
+      (l) => `<h3>${asNonEmptyString(l["text"]) ?? ""}</h3>${asNonEmptyString(l["content"]) ?? ""}`
+    )
+    .join("\n");
+  const descriptionHtml = [
+    asNonEmptyString(rawSummary["description"]) ?? "",
+    listsHtml,
+    asNonEmptyString(rawSummary["additional"]) ?? "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+  const cats = isRecord(rawSummary["categories"]) ? rawSummary["categories"] : undefined;
+  const sr = isRecord(rawSummary["salaryRange"]) ? rawSummary["salaryRange"] : undefined;
+
+  return {
+    ...summary,
+    department: summary.department ?? asNonEmptyString(cats?.["department"]),
+    employmentType: summary.employmentType ?? asNonEmptyString(cats?.["commitment"]),
+    workModeHint: summary.workModeHint ?? asNonEmptyString(rawSummary["workplaceType"]),
+    descriptionHtml: descriptionHtml || undefined,
+    descriptionText: asNonEmptyString(rawSummary["descriptionPlain"]),
+    payMin: asFiniteNumber(sr?.["min"]),
+    payMax: asFiniteNumber(sr?.["max"]),
+    payCurrency: asNonEmptyString(sr?.["currency"]),
+    payPeriod: mapPayPeriod(sr?.["interval"]),
+  };
 }
 
 export const leverAdapter: JobBoardAdapter = {
@@ -70,29 +106,10 @@ export const leverAdapter: JobBoardAdapter = {
     _company: CompanyConfig,
     summary: RawJobSummary
   ): Promise<RawJobDetail> {
-    const raw = summary.raw as LeverPosting;
-    const listsHtml = (raw.lists ?? [])
-      .map((l) => `<h3>${l.text ?? ""}</h3>${l.content ?? ""}`)
-      .join("\n");
-    const sr = raw.salaryRange;
-    const iv = sr?.interval?.toLowerCase() ?? "";
-    const payPeriod = iv.includes("hour")
-      ? "hourly"
-      : iv.includes("month")
-        ? "monthly"
-        : iv.includes("year") || iv.includes("ann")
-          ? "annual"
-          : "unspecified";
-    return Promise.resolve({
-      ...summary,
-      descriptionHtml: [raw.description ?? "", listsHtml, raw.additional ?? ""]
-        .filter(Boolean)
-        .join("\n"),
-      descriptionText: raw.descriptionPlain,
-      payMin: sr?.min,
-      payMax: sr?.max,
-      payCurrency: sr?.currency,
-      payPeriod,
-    });
+    return Promise.resolve(parseLeverDetail(summary, summary.raw as Record<string, unknown>));
+  },
+
+  parseRawPayload(summary: RawJobSummary, rawSummary: Record<string, unknown>): RawJobDetail {
+    return parseLeverDetail(summary, rawSummary);
   },
 };

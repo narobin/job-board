@@ -16,7 +16,7 @@ Follow these conventions for every change in this repository.
 ## Non-Negotiable Invariants
 
 - **Config boundary:** Never import `src/config/app.config.ts` from `cloudflare.config.ts` (triggers a Vite SSR module-graph error during `cf dev`). Mirror `triggers.scheduled({ schedule })` manually with `APP_CONFIG.scrapeCron` (enforced by `npm run invariants`).
-- **Verify ATS endpoints live:** Never guess hostnames, Workday sites, Greenhouse tokens, or Ashby slugs. Probe read-only first; keep unverified/blocked entries `enabled: false` and document why.
+- **Verify ATS endpoints live:** Never guess hostnames, Workday sites, Greenhouse tokens, or Ashby slugs. Probe read-only first; keep unverified/blocked entries `enabled: false` with `pausedReason` set in `src/config/companies/`.
 - **Partial progress & budgets:** Route outbound HTTP through `src/scrapers/http.ts` (`12 MB` cap); return `ListJobsResult` (`truncated: true`) on mid-pagination errors/`429`s; compare raw fetched counts (`rawCount < total`); store summary rows with `extraction_meta_json.detailPending = true` when `detailFetchBudget` runs out.
 - **R2 hygiene:** One deterministic key per job (`raw/<company>/<external_id>.json.gz`), overwritten in place and deleted on archive. Never embed timestamps.
 - **Clef AI & dev guards:** Leave `APP_CONFIG.ai.enabled = false` unless explicitly asked. Keep `/__dev/*` strictly guarded by `ENVIRONMENT === "development"`. Never commit `.dev.vars`, `.cloudflare/`, `.devenv*`, `node_modules/`, or API keys.
@@ -35,17 +35,17 @@ This runs `fmt:check`, `typecheck`, `lint` (`oxlint --type-aware --type-check`),
 
 Prefer self-documenting code, strict types, and Zod schemas over duplicating implementation details in prose. Update docs in the same task only when non-obvious context or catalog state changes:
 
-- **Always update** [`docs/catalog.md`](docs/catalog.md) + [`data/catalog-tracker.json`](data/catalog-tracker.json) when adding, pausing, removing, or researching companies (captures _why_ entries are blocked/paused).
+- **Always keep [`data/research-backlog.json`](data/research-backlog.json) disjoint from `src/config/companies/`** — production config owns shipped companies (including paused entries via `pausedReason`), while `data/research-backlog.json` owns only unshipped candidates and research-only notes (`companyResearch`).
 - **Update when commands/setup change:** [`README.md`](README.md) (quick start, headline counts) and [`docs/operations.md`](docs/operations.md) (`devenv`, local migrations, `/__dev/*`, CI).
 - **Update only for non-obvious design changes:** [`docs/architecture.md`](docs/architecture.md).
 
 ## Workspace Skills (`.agents/skills/`)
 
-- `add-company` — onboarding, pausing, removing, or moving companies in `src/config/companies/`
+- `add-company` — onboarding, pausing, removing, or moving companies in `src/config/companies/` and updating `data/research-backlog.json`
 - `bulk-company-research` — parallel swarm research and batched onboarding of many new employers
-- `add-or-fix-adapter` — creating or debugging ATS adapters and HTTP/truncation behavior
+- `add-or-fix-adapter` — creating or debugging ATS adapters, `parseRawPayload`, and HTTP/truncation behavior
 - `local-d1-dev` — `cf dev`, local D1 migrations script, `/__dev/*`, and Miniflare checks
-- `extraction-reparse` — deterministic extraction, R2 reparse, and Clef AI gating
+- `extraction-reparse` — deterministic extraction, adapter-backed R2 reparse, and Clef AI gating
 - `create-lint-rule` — turning review findings or bad patterns into automated lint/type/arch/invariant rules
 
 ## Repository Hygiene

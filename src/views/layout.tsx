@@ -1,8 +1,13 @@
 import type { FC, PropsWithChildren } from "hono/jsx";
 import { APP_CONFIG } from "../config/app.config.ts";
+import { formatCronUtcSummary } from "../utils/format.ts";
 
 // Verified against public/styles.css by scripts/check-repo-invariants.mjs
 const STYLES_VERSION = "7zluno";
+
+const APP_NAME_PARTS = APP_CONFIG.appName.split(" ");
+const APP_NAME_LEAD = APP_NAME_PARTS[0] ?? APP_CONFIG.appName;
+const APP_NAME_SUFFIX = APP_NAME_PARTS.slice(1).join(" ");
 
 interface LayoutProps {
   title: string;
@@ -68,8 +73,8 @@ export const Layout: FC<PropsWithChildren<LayoutProps>> = ({
                   <circle cx="5.5" cy="7.5" r="2.1" fill="var(--accent)" />
                 </svg>
               </span>
-              <span>AeroSearch</span>
-              <span class="brand-suffix">OH</span>
+              <span>{APP_NAME_LEAD}</span>
+              {APP_NAME_SUFFIX && <span class="brand-suffix">{APP_NAME_SUFFIX}</span>}
             </a>
             <nav class="nav" aria-label="Main navigation">
               <a href="/" class={activeNav === "jobs" ? "active" : ""}>
@@ -91,7 +96,8 @@ export const Layout: FC<PropsWithChildren<LayoutProps>> = ({
           <div class="container container-wide footer-inner">
             <span>{APP_CONFIG.appName} · Direct links to official employer postings.</span>
             <span>
-              Scheduled daily 06:00 UTC · <a href="/status">scrape status</a>
+              Scheduled {formatCronUtcSummary(APP_CONFIG.scrapeCron)} ·{" "}
+              <a href="/status">scrape status</a>
             </span>
           </div>
         </footer>

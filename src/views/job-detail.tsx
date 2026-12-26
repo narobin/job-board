@@ -1,6 +1,6 @@
 import type { FC } from "hono/jsx";
 import type { JobDetailRecord } from "../db/jobs.ts";
-import { MAJOR_LABELS } from "../extract/deterministic.ts";
+import { lookupLabel } from "../types/enums.ts";
 import {
   CLEARANCE_LABELS,
   DEGREE_LABELS,
@@ -8,6 +8,7 @@ import {
   formatPay,
   formatRelativeDate,
   isQualificationsDuplicate,
+  MAJOR_LABELS,
   ROLE_LABELS,
   TERM_LABELS,
   truncatePostingText,
@@ -15,8 +16,6 @@ import {
 } from "../utils/format.ts";
 import { parseJsonStringArray } from "../utils/json.ts";
 import { Layout } from "./layout.tsx";
-
-const MAJOR_LABEL_MAP: Record<string, string> = MAJOR_LABELS;
 
 interface JobDetailProps {
   job: JobDetailRecord;
@@ -32,14 +31,16 @@ export const JobDetailPage: FC<JobDetailProps> = ({ job }) => {
       ? job.terms
           .map((t) =>
             t.year > 0
-              ? `${TERM_LABELS[t.term] ?? t.term} ${t.year}`
-              : (TERM_LABELS[t.term] ?? t.term)
+              ? `${lookupLabel(TERM_LABELS, t.term)} ${t.year}`
+              : lookupLabel(TERM_LABELS, t.term)
           )
           .join(", ")
       : null;
 
   const degreesStr =
-    job.degrees.length > 0 ? job.degrees.map((d) => DEGREE_LABELS[d] ?? d).join(", ") : null;
+    job.degrees.length > 0
+      ? job.degrees.map((d) => lookupLabel(DEGREE_LABELS, d)).join(", ")
+      : null;
 
   const gradStr =
     job.grad_year_min || job.grad_year_max
@@ -57,12 +58,12 @@ export const JobDetailPage: FC<JobDetailProps> = ({ job }) => {
 
   const exportStr =
     job.export_control !== "unspecified"
-      ? (EXPORT_CONTROL_LABELS[job.export_control] ?? job.export_control)
+      ? lookupLabel(EXPORT_CONTROL_LABELS, job.export_control)
       : null;
 
   const clearanceStr =
     job.clearance_level !== "unspecified"
-      ? (CLEARANCE_LABELS[job.clearance_level] ?? job.clearance_level)
+      ? lookupLabel(CLEARANCE_LABELS, job.clearance_level)
       : null;
 
   const showQuals =
@@ -123,12 +124,12 @@ export const JobDetailPage: FC<JobDetailProps> = ({ job }) => {
         <dl class="manifest-list">
           <div class="manifest-item">
             <dt>Role</dt>
-            <dd>{ROLE_LABELS[job.role_type] ?? job.role_type}</dd>
+            <dd>{lookupLabel(ROLE_LABELS, job.role_type)}</dd>
           </div>
           {job.work_mode !== "unspecified" && (
             <div class="manifest-item">
               <dt>Work Mode</dt>
-              <dd>{WORK_MODE_LABELS[job.work_mode] ?? job.work_mode}</dd>
+              <dd>{lookupLabel(WORK_MODE_LABELS, job.work_mode)}</dd>
             </div>
           )}
           {payStr && (
@@ -196,7 +197,9 @@ export const JobDetailPage: FC<JobDetailProps> = ({ job }) => {
             <h2>Majors &amp; Disciplines</h2>
             <div class="inline-links">
               {job.majors.map((m) => (
-                <a href={`/?major=${encodeURIComponent(m)}&role=all`}>{MAJOR_LABEL_MAP[m] ?? m}</a>
+                <a href={`/?major=${encodeURIComponent(m)}&role=all`}>
+                  {lookupLabel(MAJOR_LABELS, m)}
+                </a>
               ))}
             </div>
           </section>

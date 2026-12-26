@@ -1,7 +1,9 @@
 import { APP_CONFIG } from "../../config/app.config.ts";
 import type { CompanyConfig } from "../../config/companies/schema.ts";
-import type { PayPeriod, RawJobDetail, RawJobSummary } from "../../types/domain.ts";
+import type { RawJobDetail, RawJobSummary } from "../../types/domain.ts";
+import { asFiniteNumber, asNonEmptyString, isRecord } from "../../utils/json.ts";
 import { HttpError } from "../http.ts";
+import { extractArrayLocationStrings, mapPayPeriod, mergeLocationHints } from "../normalize.ts";
 import type { JobBoardAdapter, ListJobsResult, ScrapeContext } from "../types.ts";
 
 interface UsaJobsSearchResponse {
@@ -40,13 +42,45 @@ interface UsaJobsSearchResponse {
   };
 }
 
-function mapRateInterval(code: string | undefined): PayPeriod {
-  if (!code) return "unspecified";
-  const lower = code.toLowerCase();
-  if (lower.includes("hour")) return "hourly";
-  if (lower.includes("month")) return "monthly";
-  if (lower.includes("year") || lower.includes("ann")) return "annual";
-  return "unspecified";
+function parseUsaJobsDetail(summary: RawJobSummary, d: Record<string, unknown>): RawJobDetail {
+  const userArea = isRecord(d["UserArea"]) ? d["UserArea"] : undefined;
+  const details = isRecord(userArea?.["Details"]) ? userArea["Details"] : undefined;
+  const majorDuties = Array.isArray(details?.["MajorDuties"])
+    ? details["MajorDuties"].filter((item): item is string => typeof item === "string")
+    : [];
+  const clearance = asNonEmptyString(details?.["SecurityClearance"]);
+  const descParts = [
+    asNonEmptyString(details?.["JobSummary"]) ?? "",
+    majorDuties.length > 0 ? `\nDuties:\n${majorDuties.join("\n")}` : "",
+    clearance ? `\nSecurity Clearance: ${clearance}` : "",
+  ].filter(Boolean);
+
+  const remuneration = Array.isArray(d["PositionRemuneration"]) ? d["PositionRemuneration"] : [];
+  const pay = isRecord(remuneration[0]) ? remuneration[0] : undefined;
+  const sched = Array.isArray(d["PositionSchedule"]) ? d["PositionSchedule"] : [];
+  const firstSched = isRecord(sched[0]) ? sched[0] : undefined;
+
+  return {
+    ...summary,
+    department:
+      summary.department ??
+      asNonEmptyString(d["OrganizationName"]) ??
+      asNonEmptyString(d["DepartmentName"]),
+    locationHints: mergeLocationHints(
+      summary.locationHints,
+      extractArrayLocationStrings(d["PositionLocation"]),
+      [asNonEmptyString(d["PositionLocationDisplay"])]
+    ),
+    employmentType: summary.employmentType ?? asNonEmptyString(firstSched?.["Name"]),
+    workModeHint:
+      summary.workModeHint ?? (details?.["TeleworkEligible"] === true ? "hybrid" : undefined),
+    descriptionText: descParts.join("\n"),
+    qualificationsText: asNonEmptyString(d["QualificationSummary"]),
+    payMin: asFiniteNumber(pay?.["MinimumRange"]),
+    payMax: asFiniteNumber(pay?.["MaximumRange"]),
+    payCurrency: pay ? "USD" : undefined,
+    payPeriod: mapPayPeriod(pay?.["RateIntervalCode"]),
+  };
 }
 
 export const usajobsAdapter: JobBoardAdapter = {
@@ -165,25 +199,10 @@ export const usajobsAdapter: JobBoardAdapter = {
     _company: CompanyConfig,
     summary: RawJobSummary
   ): Promise<RawJobDetail> {
-    const d = summary.raw as NonNullable<
-      NonNullable<UsaJobsSearchResponse["SearchResult"]>["SearchResultItems"]
-    >[number]["MatchedObjectDescriptor"];
-    const details = d?.UserArea?.Details;
-    const pay = d?.PositionRemuneration?.[0];
-    const descParts = [
-      details?.JobSummary ?? "",
-      details?.MajorDuties?.length ? `\nDuties:\n${details.MajorDuties.join("\n")}` : "",
-      details?.SecurityClearance ? `\nSecurity Clearance: ${details.SecurityClearance}` : "",
-    ].filter(Boolean);
+    return Promise.resolve(parseUsaJobsDetail(summary, summary.raw as Record<string, unknown>));
+  },
 
-    return Promise.resolve({
-      ...summary,
-      descriptionText: descParts.join("\n"),
-      qualificationsText: d?.QualificationSummary,
-      payMin: pay?.MinimumRange ? Number.parseFloat(pay.MinimumRange) : undefined,
-      payMax: pay?.MaximumRange ? Number.parseFloat(pay.MaximumRange) : undefined,
-      payCurrency: pay ? "USD" : undefined,
-      payPeriod: mapRateInterval(pay?.RateIntervalCode),
-    });
+  parseRawPayload(summary: RawJobSummary, rawSummary: Record<string, unknown>): RawJobDetail {
+    return parseUsaJobsDetail(summary, rawSummary);
   },
 };

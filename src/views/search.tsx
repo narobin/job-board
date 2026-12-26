@@ -1,18 +1,21 @@
 import type { FC } from "hono/jsx";
 import { APP_CONFIG } from "../config/app.config.ts";
 import type { JobListItem, SearchFacets } from "../db/jobs.ts";
-import { MAJOR_LABELS } from "../extract/deterministic.ts";
 import type { SearchFilters } from "../types/domain.ts";
 import {
   buildFilterUrl,
   CLEARANCE_LABELS,
   DEGREE_LABELS,
   EXPORT_CONTROL_LABELS,
+  MAJOR_LABELS,
+  ROLE_LABELS,
   TERM_LABELS,
   WORK_MODE_LABELS,
 } from "../utils/format.ts";
 import { JobRow } from "./components/job-row.tsx";
 import { Layout } from "./layout.tsx";
+
+const DEFAULT_ROLE_FILTER_PARAM = APP_CONFIG.ingest.defaultUiRoleFilter.join(",");
 
 interface SearchPageProps {
   url: URL;
@@ -37,7 +40,7 @@ export const SearchPage: FC<SearchPageProps> = ({
   const ohCount = facets.states.find((s) => s.state === "OH")?.count ?? 0;
   const activeRoleValue = filters.allRoles
     ? "all"
-    : (filters.roleTypes?.join(",") ?? APP_CONFIG.ingest.defaultUiRoleFilter.join(","));
+    : (filters.roleTypes?.join(",") ?? DEFAULT_ROLE_FILTER_PARAM);
 
   const viewParam = url.searchParams.get("view");
   const isPreview = viewParam === "preview" || (viewParam !== "compact" && Boolean(filters.q));
@@ -62,8 +65,7 @@ export const SearchPage: FC<SearchPageProps> = ({
     filters.hasPay ||
     drawerActiveCount > 0 ||
     filters.allRoles ||
-    (filters.roleTypes &&
-      filters.roleTypes.join(",") !== APP_CONFIG.ingest.defaultUiRoleFilter.join(","))
+    (filters.roleTypes && filters.roleTypes.join(",") !== DEFAULT_ROLE_FILTER_PARAM)
   );
 
   const shouldOpenDrawer = Boolean(
@@ -124,10 +126,10 @@ export const SearchPage: FC<SearchPageProps> = ({
 
             <a
               href={buildFilterUrl(url, {
-                role: "internship,coop,fellowship",
+                role: DEFAULT_ROLE_FILTER_PARAM,
                 page: 1,
               })}
-              class={`toggle-link ${!filters.allRoles && activeRoleValue === "internship,coop,fellowship" ? "is-active" : ""}`}
+              class={`toggle-link ${!filters.allRoles && activeRoleValue === DEFAULT_ROLE_FILTER_PARAM ? "is-active" : ""}`}
             >
               Internships
             </a>
@@ -218,32 +220,19 @@ export const SearchPage: FC<SearchPageProps> = ({
                 <span>Role type</span>
                 <select name="role">
                   <option
-                    value="internship,coop,fellowship"
-                    selected={activeRoleValue === "internship,coop,fellowship"}
+                    value={DEFAULT_ROLE_FILTER_PARAM}
+                    selected={activeRoleValue === DEFAULT_ROLE_FILTER_PARAM}
                   >
                     Intern / Co-op / Fellow
                   </option>
                   <option value="all" selected={activeRoleValue === "all"}>
                     All US roles
                   </option>
-                  <option value="internship" selected={activeRoleValue === "internship"}>
-                    Internship only
-                  </option>
-                  <option value="coop" selected={activeRoleValue === "coop"}>
-                    Co-op only
-                  </option>
-                  <option value="fellowship" selected={activeRoleValue === "fellowship"}>
-                    Fellowship only
-                  </option>
-                  <option value="rotational" selected={activeRoleValue === "rotational"}>
-                    Rotational / LDP
-                  </option>
-                  <option value="new_grad" selected={activeRoleValue === "new_grad"}>
-                    New grad
-                  </option>
-                  <option value="full_time" selected={activeRoleValue === "full_time"}>
-                    Full-time
-                  </option>
+                  {Object.entries(ROLE_LABELS).map(([val, label]) => (
+                    <option value={val} selected={activeRoleValue === val}>
+                      {label}
+                    </option>
+                  ))}
                 </select>
               </label>
 

@@ -6,18 +6,15 @@ import {
   extractMainContentText,
   htmlToText,
 } from "../../extract/html.ts";
-import type { PayPeriod, RawJobDetail, RawJobSummary } from "../../types/domain.ts";
+import type { RawJobDetail, RawJobSummary } from "../../types/domain.ts";
+import { asNonEmptyString, isRecord } from "../../utils/json.ts";
 import { HttpError } from "../http.ts";
+import {
+  buildDetailFromJsonLd,
+  extractArrayLocationStrings,
+  mergeLocationHints,
+} from "../normalize.ts";
 import type { JobBoardAdapter, ListJobsResult, ScrapeContext } from "../types.ts";
-
-function mapUnitText(unit: string | undefined): PayPeriod {
-  if (!unit) return "unspecified";
-  const u = unit.toLowerCase();
-  if (u.includes("hour")) return "hourly";
-  if (u.includes("month")) return "monthly";
-  if (u.includes("year") || u.includes("ann")) return "annual";
-  return "unspecified";
-}
 
 function extractIcimsLocations(rowHtml: string): string[] {
   const locs = new Set<string>();
@@ -182,39 +179,7 @@ export const icimsAdapter: JobBoardAdapter = {
 
     const p = extractJsonLdJobPostings(html)[0];
     if (p) {
-      const mergedLocs = new Set<string>(summary.locationHints ?? []);
-      for (const l of p.jobLocation ?? []) {
-        const joined = [
-          l.address?.addressLocality,
-          l.address?.addressRegion,
-          typeof l.address?.addressCountry === "string"
-            ? l.address.addressCountry
-            : l.address?.addressCountry?.name,
-        ]
-          .filter(Boolean)
-          .join(", ");
-        if (joined) mergedLocs.add(joined);
-      }
-      const empType = Array.isArray(p.employmentType)
-        ? p.employmentType.join(", ")
-        : p.employmentType;
-
-      return {
-        ...summary,
-        title: p.title ?? summary.title,
-        locationHints: [...mergedLocs],
-        postedAt: p.datePosted ?? summary.postedAt,
-        expiresAt: p.validThrough,
-        employmentType: empType ?? summary.employmentType,
-        workModeHint: p.jobLocationType === "TELECOMMUTE" ? "remote" : summary.workModeHint,
-        descriptionHtml: p.description,
-        qualificationsHtml: p.qualifications,
-        payMin: p.baseSalary?.value?.minValue ?? p.baseSalary?.value?.value,
-        payMax: p.baseSalary?.value?.maxValue ?? p.baseSalary?.value?.value,
-        payCurrency: p.baseSalary?.currency,
-        payPeriod: mapUnitText(p.baseSalary?.value?.unitText),
-        rawDetail: { jsonLd: p, locationHints: [...mergedLocs] },
-      };
+      return buildDetailFromJsonLd(summary, p);
     }
 
     const contentHtml = extractBalancedElementInnerHtml(
@@ -232,6 +197,27 @@ export const icimsAdapter: JobBoardAdapter = {
         descriptionText,
         locationHints: summary.locationHints,
       },
+    };
+  },
+
+  parseRawPayload(
+    summary: RawJobSummary,
+    _rawSummary: Record<string, unknown>,
+    rawDetail: Record<string, unknown>
+  ): RawJobDetail {
+    const base: RawJobSummary = {
+      ...summary,
+      locationHints: mergeLocationHints(
+        summary.locationHints,
+        extractArrayLocationStrings(rawDetail["locationHints"])
+      ),
+    };
+    const jsonLd = isRecord(rawDetail["jsonLd"]) ? rawDetail["jsonLd"] : undefined;
+    if (jsonLd) return buildDetailFromJsonLd(base, jsonLd, { rawDetail });
+    return {
+      ...base,
+      descriptionHtml: asNonEmptyString(rawDetail["descriptionHtml"]),
+      descriptionText: asNonEmptyString(rawDetail["descriptionText"]),
     };
   },
 };

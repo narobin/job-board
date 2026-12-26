@@ -14,15 +14,16 @@ description: Use when creating, modifying, or debugging ATS adapters under src/s
 2. **Add or update the config schema** (if introducing a new adapter or option):
    - Define `<Name>AdapterConfigSchema` in `src/config/companies/schema.ts` and include it in `AdapterConfigSchema`.
 3. **Implement the adapter** in `src/scrapers/adapters/<name>.ts`:
-   - Satisfy `JobBoardAdapter` (`type`, `listJobs`, optional `fetchJobDetail`).
+   - Satisfy `JobBoardAdapter` (`type`, `listJobs`, optional `needsExternalDetail`, optional `fetchJobDetail`, and `parseRawPayload` so offline R2 reparsing reuses the adapter's logic).
+   - Reuse shared helpers from `src/scrapers/normalize.ts` (`mapPayPeriod`, `extractJsonLdLocationHints`, `buildDetailFromJsonLd`, `mergeLocationHints`, `extractArrayLocationStrings`).
    - Export pure HTML/JSON parser helpers (e.g. `parse<Name>ListHtml`) so unit tests can run against fixtures without network access.
 4. **Register the adapter** in `src/scrapers/registry.ts` inside `ADAPTERS`.
-5. **Update external-detail detection** in `src/jobs/scrape-company.ts` (`needsExternalDetail`) if the adapter fetches per-job detail pages separately from `listJobs`.
+5. **Define `needsExternalDetail`** on the adapter itself if it fetches per-job detail pages separately from `listJobs`.
 6. **Add fixture tests** in `test/adapters.test.ts` covering list parsing, pagination metadata, and edge cases.
 7. **Verify live and run full checks**:
    - Test against a live company slug using `POST /__dev/scrape/<slug>?maxDetails=5` in local dev.
    - Run `devenv shell -- npm run check`.
-8. **Update catalog docs if company configs changed** (`docs/catalog.md` + `data/catalog-tracker.json`).
+8. **Update `data/research-backlog.json` and `README.md` if company configs changed** (keep shipped companies strictly in `src/config/companies/` and disjoint from `data/research-backlog.json` `candidates`).
 
 ## Gotchas
 

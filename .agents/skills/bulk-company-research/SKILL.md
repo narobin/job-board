@@ -14,9 +14,9 @@ _(Use `invoke_subagent` by default; only use native `/swarm` when explicitly inv
 ### 1. Plan & Partition (Primary Agent)
 
 1. Confirm scope with any constraints given (target count, region, sector focus, whether to include paused/blocked entries).
-2. Read current slugs and adapter coverage in `src/config/companies/` and `data/catalog-tracker.json` to prevent duplicates.
+2. Read current slugs and adapter coverage in `src/config/companies/` and unshipped candidates in `data/research-backlog.json` to prevent duplicates.
 3. Partition candidate employers (or discovery slices by sub-region/sector) into disjoint batches of roughly `5–10` companies each.
-4. Require every candidate to satisfy the qualification criteria in `docs/catalog.md` (local site, documented intern/co-op program, public job board, applicable engineering roles).
+4. Require every candidate to satisfy the qualification criteria (Ohio location, documented intern/co-op program, publicly accessible job board, and roles applicable to an aerospace engineering degree — broadly including propulsion, defense, space, UAS, robotics, materials, thermal/fluids, and R&D mobility/energy).
 
 ### 2. Parallel Research Fan-Out (Cheap Subagents, Read-Only)
 
@@ -42,11 +42,10 @@ Launch one `flash` / `flash_lite` subagent per batch in parallel. Instruct resea
 ### 4. Parallel Implementation Fan-Out (Cheap Subagents, One File Each)
 
 1. Spawn one `flash` subagent **per sector module** that has changes (`primes.ts`, `dayton-defense.ts`, `supply-chain.ts`, `autonomy-adjacent.ts`) so concurrent edits never collide on the same file.
-   - Each subagent follows [add-company](../add-company/SKILL.md) to add its assigned entries only and **does not** touch `data/catalog-tracker.json`, `docs/catalog.md`, or `README.md`.
+   - Each subagent follows [add-company](../add-company/SKILL.md) to add its assigned entries only and **does not** touch `data/research-backlog.json` or `README.md`.
 2. Once all sector-file subagents finish, the primary agent updates shared files once:
-   - `data/catalog-tracker.json` (new entries, statuses, blocker notes, summary counts)
-   - `docs/catalog.md` (tables + counts)
-   - `README.md` (if headline employer counts changed)
+   - `data/research-backlog.json` (remove shipped slugs from `candidates`, record unshipped candidates and optional `companyResearch` notes — never duplicate production fields)
+   - `README.md` (if headline employer counts changed; enforced by `npm run invariants`)
 3. Run `npm run check` (inside `devenv`), and spot-check representative newly enabled slugs live via `POST /__dev/scrape/<slug>?maxDetails=5` if local dev is running.
 
 ### 5. Report Formatted Summary to the User
@@ -85,7 +84,7 @@ Finish with a crisp, scannable report using these sections:
 
 ## Gotchas
 
-- **Never let parallel subagents edit the same file:** Shard implementation strictly by sector module and keep shared files (`data/catalog-tracker.json`, `docs/catalog.md`, `README.md`) exclusively on the primary agent.
+- **Never let parallel subagents edit the same file:** Shard implementation strictly by sector module and keep shared files (`data/research-backlog.json`, `README.md`) exclusively on the primary agent.
 - **Keep research subagents read-only:** Mixing web probing and code edits in the same batch risks partial/unverified catalog mutations.
 - **Avoid rate-limiting ATS platforms:** When probing multiple companies on the same shared ATS host or rate-limited provider (e.g., Eightfold), keep probes small and sequential per host.
 - **Parent-company shared gateways:** Check whether a candidate division routes through an already-cataloged parent board before adding a duplicate scraper.

@@ -1,5 +1,7 @@
 import type { CompanyConfig } from "../../config/companies/schema.ts";
 import type { RawJobDetail, RawJobSummary } from "../../types/domain.ts";
+import { asNonEmptyString, isRecord } from "../../utils/json.ts";
+import { mergeLocationHints } from "../normalize.ts";
 import type { JobBoardAdapter, ScrapeContext } from "../types.ts";
 
 interface GreenhouseResponse {
@@ -95,6 +97,31 @@ export const greenhouseAdapter: JobBoardAdapter = {
       updatedAt: detail.updated_at ?? summary.updatedAt,
       descriptionHtml: detail.content,
       rawDetail: detail,
+    };
+  },
+
+  parseRawPayload(
+    summary: RawJobSummary,
+    rawSummary: Record<string, unknown>,
+    rawDetail: Record<string, unknown>
+  ): RawJobDetail {
+    const depts = Array.isArray(rawSummary["departments"])
+      ? rawSummary["departments"]
+      : Array.isArray(rawDetail["departments"])
+        ? rawDetail["departments"]
+        : [];
+    const firstDept = isRecord(depts[0]) ? asNonEmptyString(depts[0]["name"]) : undefined;
+    const sumLoc = isRecord(rawSummary["location"]) ? rawSummary["location"] : undefined;
+    const detLoc = isRecord(rawDetail["location"]) ? rawDetail["location"] : undefined;
+    return {
+      ...summary,
+      department: summary.department ?? firstDept,
+      locationHints: mergeLocationHints(summary.locationHints, [
+        asNonEmptyString(sumLoc?.["name"]),
+        asNonEmptyString(detLoc?.["name"]),
+      ]),
+      descriptionHtml:
+        asNonEmptyString(rawDetail["content"]) ?? asNonEmptyString(rawSummary["content"]),
     };
   },
 };

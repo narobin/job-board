@@ -48,7 +48,8 @@ npm run test:coverage # vitest run --coverage
 ## Documentation
 
 - [docs/architecture.md](docs/architecture.md) — system overview, bindings, routes, layout, design decisions
-- [docs/catalog.md](docs/catalog.md) — live 68-company catalog and add/pause/remove workflow
-- [docs/catalog-research.md](docs/catalog-research.md) — Pass 1 subagent research report ([`data/catalog-tracker.json`](data/catalog-tracker.json))
+- [`src/config/companies/`](src/config/companies/) — single source of truth for shipped companies (enabled + paused with `pausedReason`)
+- [`data/research-backlog.json`](data/research-backlog.json) — unshipped employer candidates and research-only metadata (disjoint from production config)
+- [docs/catalog-research.md](docs/catalog-research.md) — archived Pass 1 research snapshot
 - [docs/operations.md](docs/operations.md) — `devenv`, local migrations, `/__dev/*`, queues/cron, USAJobs setup, troubleshooting
 - [AGENTS.md](AGENTS.md) — instructions and maintenance rules for future coding agents

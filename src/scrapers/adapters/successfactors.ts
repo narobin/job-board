@@ -6,18 +6,15 @@ import {
   extractMainContentText,
   htmlToText,
 } from "../../extract/html.ts";
-import type { PayPeriod, RawJobDetail, RawJobSummary } from "../../types/domain.ts";
+import type { RawJobDetail, RawJobSummary } from "../../types/domain.ts";
+import { asNonEmptyString, isRecord } from "../../utils/json.ts";
 import { HttpError } from "../http.ts";
+import {
+  buildDetailFromJsonLd,
+  extractArrayLocationStrings,
+  mergeLocationHints,
+} from "../normalize.ts";
 import type { JobBoardAdapter, ListJobsResult, ScrapeContext } from "../types.ts";
-
-function mapUnitText(unit: string | undefined): PayPeriod {
-  if (!unit) return "unspecified";
-  const u = unit.toLowerCase();
-  if (u.includes("hour")) return "hourly";
-  if (u.includes("month")) return "monthly";
-  if (u.includes("year") || u.includes("ann")) return "annual";
-  return "unspecified";
-}
 
 /**
  * Pure HTML parser for SAP SuccessFactors RMK / Jobs2Web search result pages.
@@ -167,38 +164,7 @@ export const successFactorsAdapter: JobBoardAdapter = {
 
     const jsonLd = extractJsonLdJobPostings(html)[0];
     if (jsonLd?.description) {
-      const mergedLocs = new Set<string>(summary.locationHints ?? []);
-      for (const l of jsonLd.jobLocation ?? []) {
-        const joined = [
-          l.address?.addressLocality,
-          l.address?.addressRegion,
-          typeof l.address?.addressCountry === "string"
-            ? l.address.addressCountry
-            : l.address?.addressCountry?.name,
-        ]
-          .filter(Boolean)
-          .join(", ");
-        if (joined) mergedLocs.add(joined);
-      }
-      const empType = Array.isArray(jsonLd.employmentType)
-        ? jsonLd.employmentType.join(", ")
-        : jsonLd.employmentType;
-      return {
-        ...summary,
-        title: jsonLd.title ?? summary.title,
-        locationHints: [...mergedLocs],
-        postedAt: jsonLd.datePosted ?? summary.postedAt,
-        expiresAt: jsonLd.validThrough,
-        employmentType: empType ?? summary.employmentType,
-        workModeHint: jsonLd.jobLocationType === "TELECOMMUTE" ? "remote" : summary.workModeHint,
-        descriptionHtml: jsonLd.description,
-        qualificationsHtml: jsonLd.qualifications,
-        payMin: jsonLd.baseSalary?.value?.minValue ?? jsonLd.baseSalary?.value?.value,
-        payMax: jsonLd.baseSalary?.value?.maxValue ?? jsonLd.baseSalary?.value?.value,
-        payCurrency: jsonLd.baseSalary?.currency,
-        payPeriod: mapUnitText(jsonLd.baseSalary?.value?.unitText),
-        rawDetail: { jsonLd, locationHints: [...mergedLocs] },
-      };
+      return buildDetailFromJsonLd(summary, jsonLd);
     }
 
     // RMK standard description container: itemprop="description" or class="jobdescription"
@@ -217,6 +183,27 @@ export const successFactorsAdapter: JobBoardAdapter = {
         descriptionText,
         locationHints: summary.locationHints,
       },
+    };
+  },
+
+  parseRawPayload(
+    summary: RawJobSummary,
+    _rawSummary: Record<string, unknown>,
+    rawDetail: Record<string, unknown>
+  ): RawJobDetail {
+    const base: RawJobSummary = {
+      ...summary,
+      locationHints: mergeLocationHints(
+        summary.locationHints,
+        extractArrayLocationStrings(rawDetail["locationHints"])
+      ),
+    };
+    const jsonLd = isRecord(rawDetail["jsonLd"]) ? rawDetail["jsonLd"] : undefined;
+    if (jsonLd) return buildDetailFromJsonLd(base, jsonLd, { rawDetail });
+    return {
+      ...base,
+      descriptionHtml: asNonEmptyString(rawDetail["descriptionHtml"]),
+      descriptionText: asNonEmptyString(rawDetail["descriptionText"]),
     };
   },
 };

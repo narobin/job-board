@@ -1,5 +1,5 @@
 import type { ExtractedJob, NormalizedLocation, SearchFilters } from "../types/domain.ts";
-import { MAJOR_LABELS } from "../extract/deterministic.ts";
+import { MAJOR_LABELS } from "../types/enums.ts";
 import { deleteRawPayloads } from "../storage/r2.ts";
 
 export interface ExistingJobState {

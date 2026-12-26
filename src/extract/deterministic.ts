@@ -1,3 +1,4 @@
+import { APP_CONFIG } from "../config/app.config.ts";
 import type {
   ClassYear,
   ClearanceLevel,
@@ -16,93 +17,62 @@ import type {
 import { htmlToText } from "./html.ts";
 import { normalizeLocations } from "./locations.ts";
 
-const MAJOR_PATTERNS: Array<{ slug: MajorSlug; label: string; regex: RegExp }> = [
+const MAJOR_PATTERNS: Array<{ slug: MajorSlug; regex: RegExp }> = [
   {
     slug: "aerospace",
-    label: "Aerospace",
     regex:
       /\b(aerospace\s+(?:eng(?:ineer(?:ing)?)?|sci(?:ences?)?|degree|major|studies|program|or\s+(?:mechanical|electrical|civil|industrial|materials)|and\s+(?:mechanical|electrical)|related)|degree\s+in\s+(?:[\w,\s/]{0,120})?aerospace|aeronautical|astronautical|aero\/astro|flight\s+sciences?)\b/i,
   },
   {
     slug: "mechanical",
-    label: "Mechanical",
     regex: /\b(mechanical(?:\s+eng(?:ineer(?:ing)?)?)?|mech\s*e)\b/i,
   },
   {
     slug: "electrical",
-    label: "Electrical",
     regex: /\b(electrical(?:\s+eng(?:ineer(?:ing)?)?)?|ece|avionics|electronics?\s+eng)\b/i,
   },
   {
     slug: "computer_science",
-    label: "Computer Science",
     regex: /\b(computer\s+science|computer\s+eng(?:ineer(?:ing)?)?|cs\/ce)\b/i,
   },
   {
     slug: "software",
-    label: "Software",
     regex: /\b(software\s+eng(?:ineer(?:ing)?)?|embedded\s+software|flight\s+software)\b/i,
   },
   {
     slug: "systems",
-    label: "Systems",
     regex: /\b(systems?\s+eng(?:ineer(?:ing)?)?|model[- ]based\s+systems|mbse)\b/i,
   },
   {
     slug: "materials",
-    label: "Materials",
     regex: /\b(materials?\s+(?:science|eng(?:ineer(?:ing)?)?)|metallurg(?:y|ical)|composites?)\b/i,
   },
   {
     slug: "manufacturing",
-    label: "Manufacturing",
     regex: /\b(manufacturing\s+eng(?:ineer(?:ing)?)?|production\s+eng|weld(?:ing)?\s+eng)\b/i,
   },
   {
     slug: "industrial",
-    label: "Industrial",
     regex: /\b(industrial\s+eng(?:ineer(?:ing)?)?|operations?\s+research|supply\s+chain)\b/i,
   },
   {
     slug: "chemical",
-    label: "Chemical",
     regex: /\b(chemical\s+eng(?:ineer(?:ing)?)?|propellants?)\b/i,
   },
-  { slug: "physics", label: "Physics", regex: /\b(physics|applied\s+physics|optics|photonics)\b/i },
+  { slug: "physics", regex: /\b(physics|applied\s+physics|optics|photonics)\b/i },
   {
     slug: "math",
-    label: "Mathematics",
     regex: /\b(mathematics|applied\s+math|statistics|data\s+science)\b/i,
   },
   {
     slug: "robotics",
-    label: "Robotics",
     regex: /\b(robotics|mechatronics|autonomous\s+systems?|controls?\s+eng)\b/i,
   },
   {
     slug: "civil",
-    label: "Civil / Structural",
     regex: /\b(civil\s+eng(?:ineer(?:ing)?)?|structural\s+eng(?:ineer(?:ing)?)?)\b/i,
   },
 ];
-
-export const MAJOR_LABELS: Record<MajorSlug, string> = {
-  aerospace: "Aerospace",
-  mechanical: "Mechanical",
-  electrical: "Electrical",
-  computer_science: "Computer Science",
-  software: "Software",
-  systems: "Systems",
-  materials: "Materials",
-  manufacturing: "Manufacturing",
-  industrial: "Industrial",
-  chemical: "Chemical",
-  physics: "Physics",
-  math: "Math / Stats",
-  robotics: "Robotics / Controls",
-  civil: "Civil / Structural",
-  other: "Other",
-};
 
 const SKILL_PATTERNS: Array<{ label: string; regex: RegExp }> = [
   { label: "CAD", regex: /\bCAD\b/ },
@@ -506,7 +476,7 @@ function extractMajors(title: string, body: string, qualificationsText?: string)
   return found;
 }
 
-const STUDENT_ROLE_TYPES = new Set<RoleType>(["internship", "coop", "fellowship"]);
+const STUDENT_ROLE_TYPES = new Set<RoleType>(APP_CONFIG.ingest.defaultUiRoleFilter);
 
 function extractGradAndClassYears(
   body: string,

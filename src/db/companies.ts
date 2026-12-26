@@ -1,3 +1,4 @@
+import { APP_CONFIG } from "../config/app.config.ts";
 import type { CompanyConfig } from "../config/companies/schema.ts";
 
 export interface CompanyDirectoryRow {
@@ -131,13 +132,16 @@ export async function listCompaniesDirectory(
 
   const whereSql = where.length > 0 ? `WHERE ${where.join(" AND ")}` : "";
 
+  const roleFilter = APP_CONFIG.ingest.defaultUiRoleFilter;
+  const rolePlaceholders = roleFilter.map(() => "?").join(", ");
+
   const sql = `
     SELECT
       c.slug, c.name, c.enabled, c.website_url, c.careers_url,
       c.ohio_locations_json, c.sectors_json, c.adapter_type, c.description,
       c.last_scraped_at, c.last_status, c.last_job_count, c.last_error,
       COUNT(j.id) AS active_count,
-      COALESCE(SUM(CASE WHEN j.role_type IN ('internship', 'coop', 'fellowship') THEN 1 ELSE 0 END), 0) AS intern_count,
+      COALESCE(SUM(CASE WHEN j.role_type IN (${rolePlaceholders}) THEN 1 ELSE 0 END), 0) AS intern_count,
       COALESCE(SUM(CASE WHEN j.has_ohio = 1 THEN 1 ELSE 0 END), 0) AS ohio_count,
       COALESCE(SUM(CASE WHEN j.extraction_meta_json LIKE '%"detailPending":true%' THEN 1 ELSE 0 END), 0) AS pending_details_count
     FROM companies c
@@ -149,7 +153,7 @@ export async function listCompaniesDirectory(
 
   const result = await db
     .prepare(sql)
-    .bind(...params)
+    .bind(...roleFilter, ...params)
     .all<CompanyDirectoryRow>();
   return result.results;
 }
@@ -158,6 +162,9 @@ export async function getCompanyDirectoryRow(
   db: D1Database,
   slug: string
 ): Promise<CompanyDirectoryRow | null> {
+  const roleFilter = APP_CONFIG.ingest.defaultUiRoleFilter;
+  const rolePlaceholders = roleFilter.map(() => "?").join(", ");
+
   return db
     .prepare(
       `SELECT
@@ -165,7 +172,7 @@ export async function getCompanyDirectoryRow(
         c.ohio_locations_json, c.sectors_json, c.adapter_type, c.description,
         c.last_scraped_at, c.last_status, c.last_job_count, c.last_error,
         COUNT(j.id) AS active_count,
-        COALESCE(SUM(CASE WHEN j.role_type IN ('internship', 'coop', 'fellowship') THEN 1 ELSE 0 END), 0) AS intern_count,
+        COALESCE(SUM(CASE WHEN j.role_type IN (${rolePlaceholders}) THEN 1 ELSE 0 END), 0) AS intern_count,
         COALESCE(SUM(CASE WHEN j.has_ohio = 1 THEN 1 ELSE 0 END), 0) AS ohio_count,
         COALESCE(SUM(CASE WHEN j.extraction_meta_json LIKE '%"detailPending":true%' THEN 1 ELSE 0 END), 0) AS pending_details_count
       FROM companies c
@@ -173,6 +180,6 @@ export async function getCompanyDirectoryRow(
       WHERE c.slug = ?
       GROUP BY c.slug`
     )
-    .bind(slug)
+    .bind(...roleFilter, slug)
     .first<CompanyDirectoryRow>();
 }

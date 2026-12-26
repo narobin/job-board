@@ -180,7 +180,9 @@ export const DAYTON_DEFENSE_COMPANIES: CompanyConfig[] = [
   {
     slug: "peraton",
     name: "Peraton",
-    enabled: false, // search-jobs is JS/Algolia-rendered (careers-peraton.icims.com DNS unreachable here); inspect Algolia or use Browser Rendering later
+    enabled: false,
+    pausedReason:
+      "search-jobs is JS/Algolia-rendered and careers-peraton.icims.com DNS is unreachable in this environment; inspect Algolia or use Browser Rendering later",
     websiteUrl: "https://www.peraton.com",
     careersUrl: "https://www.careers.peraton.com/search-jobs",
     ohioLocations: ["Dayton, OH", "Beavercreek, OH"],

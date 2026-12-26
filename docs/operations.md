@@ -66,7 +66,8 @@ xh POST localhost:5173/__dev/enrich/123
 
 1. Request a free API key at https://developer.usajobs.gov/.
 2. Copy [`.dev.vars.example`](../.dev.vars.example) to `.dev.vars` (gitignored) and populate `USAJOBS_API_KEY` and `USAJOBS_USER_AGENT` (your registered email). In production, set both as Worker secrets via `cf`.
-3. Set `enabled: true` on `afrl-usajobs` ([`dayton-defense.ts`](../src/config/companies/dayton-defense.ts)) and `nasa-glenn-pathways` ([`autonomy-adjacent.ts`](../src/config/companies/autonomy-adjacent.ts)). Both secret bindings are declared unconditionally in [`cloudflare.config.ts`](../cloudflare.config.ts) so `cf dev` loads them from `.dev.vars`.
+
+- Both `afrl-usajobs` ([`dayton-defense.ts`](../src/config/companies/dayton-defense.ts)) and `nasa-glenn-pathways` ([`autonomy-adjacent.ts`](../src/config/companies/autonomy-adjacent.ts)) are configured in `src/config/companies/`. Both secret bindings are declared unconditionally in [`cloudflare.config.ts`](../cloudflare.config.ts) so `cf dev` loads them from `.dev.vars`.
 
 _(Note: when running `npm test`, Vitest may print a harmless warning that `USAJOBS_API_KEY`/`USAJOBS_USER_AGENT` aren't set in `.dev.vars.test`.)_
 
@@ -109,7 +110,7 @@ GitHub Actions CI ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)) ru
   - `post-edit-lint` (`PostToolUse`): runs targeted checks after file edits (`hooks/post_edit_lint.sh`).
   - `verify-before-stop` (`Stop`): checks verification status before finishing (`hooks/stop_verify.py`).
 - **Workspace Skills ([`.agents/skills/`](../.agents/skills/)):**
-  - `add-company` — onboarding, pausing, removing, or moving companies in `src/config/companies/`
+  - **`add-company`** — onboarding, pausing, removing, or moving companies in `src/config/companies/` and updating `data/research-backlog.json`
   - `bulk-company-research` — parallel swarm research and batched onboarding of many new employers
   - `add-or-fix-adapter` — creating or debugging ATS adapters and HTTP/truncation behavior
   - `local-d1-dev` — `cf dev`, local D1 migrations script, `/__dev/*`, and Miniflare checks

@@ -1,51 +1,26 @@
-export type RoleType =
-  | "internship"
-  | "coop"
-  | "fellowship"
-  | "rotational"
-  | "new_grad"
-  | "full_time"
-  | "part_time"
-  | "contract"
-  | "other";
+import type {
+  ClassYear,
+  ClearanceLevel,
+  DegreeLevel,
+  ExportControl,
+  MajorSlug,
+  PayPeriod,
+  RoleType,
+  TermSeason,
+  WorkMode,
+} from "./enums.ts";
 
-export type WorkMode = "onsite" | "hybrid" | "remote" | "unspecified";
-
-export type PayPeriod = "hourly" | "monthly" | "annual" | "unspecified";
-
-export type ExportControl = "none" | "itar" | "ear" | "us_person" | "unspecified";
-
-export type ClearanceLevel =
-  | "none"
-  | "public_trust"
-  | "secret"
-  | "top_secret"
-  | "ts_sci"
-  | "eligible"
-  | "unspecified";
-
-export type TermSeason = "summer" | "fall" | "spring" | "winter" | "year_round";
-
-export type DegreeLevel = "associate" | "bachelors" | "masters" | "phd";
-
-export type MajorSlug =
-  | "aerospace"
-  | "mechanical"
-  | "electrical"
-  | "computer_science"
-  | "software"
-  | "systems"
-  | "materials"
-  | "manufacturing"
-  | "industrial"
-  | "chemical"
-  | "physics"
-  | "math"
-  | "robotics"
-  | "civil"
-  | "other";
-
-export type ClassYear = "freshman" | "sophomore" | "junior" | "senior" | "grad";
+export type {
+  ClassYear,
+  ClearanceLevel,
+  DegreeLevel,
+  ExportControl,
+  MajorSlug,
+  PayPeriod,
+  RoleType,
+  TermSeason,
+  WorkMode,
+} from "./enums.ts";
 
 export interface NormalizedLocation {
   canonicalKey: string;

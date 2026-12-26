@@ -6,8 +6,10 @@ import {
   extractLinksFromHtml,
   htmlToText,
 } from "../../extract/html.ts";
-import type { PayPeriod, RawJobDetail, RawJobSummary } from "../../types/domain.ts";
+import type { RawJobDetail, RawJobSummary } from "../../types/domain.ts";
+import { asNonEmptyString, isRecord } from "../../utils/json.ts";
 import { HttpError } from "../http.ts";
+import { buildDetailFromJsonLd, extractJsonLdLocationHints } from "../normalize.ts";
 import type { JobBoardAdapter, ListJobsResult, ScrapeContext } from "../types.ts";
 
 function shortHash(input: string): string {
@@ -17,15 +19,6 @@ function shortHash(input: string): string {
     h = Math.imul(h, 16777619);
   }
   return (h >>> 0).toString(16).padStart(8, "0");
-}
-
-function mapUnitText(unit: string | undefined): PayPeriod {
-  if (!unit) return "unspecified";
-  const u = unit.toLowerCase();
-  if (u.includes("hour")) return "hourly";
-  if (u.includes("month")) return "monthly";
-  if (u.includes("year")) return "annual";
-  return "unspecified";
 }
 
 function stableIdFromUrl(url: string, disambiguator?: string): string {
@@ -138,19 +131,7 @@ export const jsonLdHtmlAdapter: JobBoardAdapter = {
       const embeddedPostings = extractJsonLdJobPostings(body);
       for (const p of embeddedPostings) {
         const url = p.url ?? listingUrl;
-        const locHints = (p.jobLocation ?? [])
-          .map((l) =>
-            [
-              l.address?.addressLocality,
-              l.address?.addressRegion,
-              typeof l.address?.addressCountry === "string"
-                ? l.address.addressCountry
-                : l.address?.addressCountry?.name,
-            ]
-              .filter(Boolean)
-              .join(", ")
-          )
-          .filter(Boolean);
+        const locHints = extractJsonLdLocationHints(p.jobLocation);
         const disambiguator = p.url
           ? undefined
           : `${p.title ?? ""}|${p.datePosted ?? ""}|${locHints.join(";")}`;
@@ -217,16 +198,7 @@ export const jsonLdHtmlAdapter: JobBoardAdapter = {
       embedded?: boolean;
     };
     if (rawObj.embedded && rawObj.jsonLd) {
-      const p = rawObj.jsonLd;
-      return {
-        ...summary,
-        descriptionHtml: p.description,
-        qualificationsHtml: p.qualifications,
-        payMin: p.baseSalary?.value?.minValue ?? p.baseSalary?.value?.value,
-        payMax: p.baseSalary?.value?.maxValue ?? p.baseSalary?.value?.value,
-        payCurrency: p.baseSalary?.currency,
-        payPeriod: mapUnitText(p.baseSalary?.value?.unitText),
-      };
+      return buildDetailFromJsonLd(summary, rawObj.jsonLd, { rawDetail: rawObj.jsonLd });
     }
 
     const html = await ctx.fetchText(summary.sourceUrl);
@@ -245,37 +217,25 @@ export const jsonLdHtmlAdapter: JobBoardAdapter = {
       };
     }
 
-    const locHints = (p.jobLocation ?? [])
-      .map((l) =>
-        [
-          l.address?.addressLocality,
-          l.address?.addressRegion,
-          typeof l.address?.addressCountry === "string"
-            ? l.address.addressCountry
-            : l.address?.addressCountry?.name,
-        ]
-          .filter(Boolean)
-          .join(", ")
-      )
-      .filter(Boolean);
+    return buildDetailFromJsonLd(summary, p, { rawDetail: p });
+  },
 
+  parseRawPayload(
+    summary: RawJobSummary,
+    rawSummary: Record<string, unknown>,
+    rawDetail: Record<string, unknown>
+  ): RawJobDetail {
+    const jsonLd = isRecord(rawDetail["jsonLd"])
+      ? rawDetail["jsonLd"]
+      : rawDetail["@type"] === "JobPosting"
+        ? rawDetail
+        : isRecord(rawSummary["jsonLd"])
+          ? rawSummary["jsonLd"]
+          : undefined;
+    if (jsonLd) return buildDetailFromJsonLd(summary, jsonLd, { rawDetail });
     return {
       ...summary,
-      title: p.title ?? summary.title,
-      locationHints: locHints.length > 0 ? locHints : summary.locationHints,
-      postedAt: p.datePosted ?? summary.postedAt,
-      expiresAt: p.validThrough ?? summary.expiresAt,
-      employmentType: Array.isArray(p.employmentType)
-        ? p.employmentType.join(", ")
-        : (p.employmentType ?? summary.employmentType),
-      workModeHint: p.jobLocationType === "TELECOMMUTE" ? "remote" : summary.workModeHint,
-      descriptionHtml: p.description,
-      qualificationsHtml: p.qualifications,
-      payMin: p.baseSalary?.value?.minValue ?? p.baseSalary?.value?.value,
-      payMax: p.baseSalary?.value?.maxValue ?? p.baseSalary?.value?.value,
-      payCurrency: p.baseSalary?.currency,
-      payPeriod: mapUnitText(p.baseSalary?.value?.unitText),
-      rawDetail: p,
+      descriptionText: asNonEmptyString(rawDetail["descriptionText"]),
     };
   },
 };

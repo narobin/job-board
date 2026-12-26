@@ -126,25 +126,53 @@ if (exists(hooksPath)) {
 }
 
 if (exists("data/catalog-tracker.json")) {
-  const tracker = JSON.parse(read("data/catalog-tracker.json"));
+  errors.push("Obsolete file present: data/catalog-tracker.json (use data/research-backlog.json)");
+}
+if (exists("docs/catalog.md")) {
+  errors.push("Obsolete file present: docs/catalog.md (source of truth is src/config/companies/)");
+}
+
+if (exists("src/config/companies")) {
   const companyDir = path.resolve("src/config/companies");
+  const companySlugs = new Set();
   let enabledCount = 0;
   let pausedCount = 0;
   for (const file of fs.readdirSync(companyDir)) {
     if (!file.endsWith(".ts") || file === "index.ts" || file === "schema.ts") continue;
     const text = fs.readFileSync(path.join(companyDir, file), "utf8");
-    const slugMatches = text.match(/\bslug:\s*["'][a-z0-9-]+["']/g) ?? [];
+    const slugMatches = [...text.matchAll(/\bslug:\s*["']([a-z0-9-]+)["']/g)];
+    for (const m of slugMatches) {
+      if (m[1]) companySlugs.add(m[1]);
+    }
     const disabledMatches = text.match(/\benabled:\s*false\b/g) ?? [];
     pausedCount += disabledMatches.length;
     enabledCount += slugMatches.length - disabledMatches.length;
   }
   const totalCount = enabledCount + pausedCount;
 
-  if (typeof tracker.summary?.total === "number" && tracker.summary.total !== totalCount) {
-    warnings.push(
-      `Catalog tracker total (${tracker.summary.total}) differs from config (${totalCount})`
-    );
+  if (exists("data/research-backlog.json")) {
+    const backlog = JSON.parse(read("data/research-backlog.json"));
+    const candidateSlugs = new Set();
+    for (const c of backlog.candidates ?? []) {
+      if (candidateSlugs.has(c.slug)) {
+        errors.push(`Duplicate slug in data/research-backlog.json candidates: ${c.slug}`);
+      }
+      candidateSlugs.add(c.slug);
+      if (companySlugs.has(c.slug)) {
+        errors.push(
+          `Research/production overlap: "${c.slug}" is in both src/config/companies/ and data/research-backlog.json candidates`
+        );
+      }
+    }
+    for (const slug of Object.keys(backlog.companyResearch ?? {})) {
+      if (!companySlugs.has(slug)) {
+        errors.push(
+          `Stale research overlay: "${slug}" in data/research-backlog.json companyResearch is missing from src/config/companies/`
+        );
+      }
+    }
   }
+
   const readme = read("README.md");
   const readmeMatch = readme.match(
     /\*\*(\d+)\s+curated companies\*\*\s*\(`(\d+)`\s+enabled,\s*`(\d+)`\s+paused\)/
@@ -152,7 +180,7 @@ if (exists("data/catalog-tracker.json")) {
   if (readmeMatch) {
     const [, rt, re, rp] = readmeMatch;
     if (Number(rt) !== totalCount || Number(re) !== enabledCount || Number(rp) !== pausedCount) {
-      warnings.push(
+      errors.push(
         `README company count (${rt}: ${re} enabled, ${rp} paused) differs from config (${totalCount}: ${enabledCount} enabled, ${pausedCount} paused)`
       );
     }

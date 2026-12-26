@@ -1,6 +1,8 @@
 import type { CompanyConfig } from "../../config/companies/schema.ts";
 import type { RawJobDetail, RawJobSummary } from "../../types/domain.ts";
+import { asNonEmptyString, isRecord } from "../../utils/json.ts";
 import { HttpError } from "../http.ts";
+import { extractArrayLocationStrings, mergeLocationHints } from "../normalize.ts";
 import type { JobBoardAdapter, ListJobsResult, ScrapeContext } from "../types.ts";
 
 interface EightfoldPosition {
@@ -184,6 +186,35 @@ export const eightfoldAdapter: JobBoardAdapter = {
       workModeHint: d.workLocationOption ?? summary.workModeHint,
       descriptionHtml: d.jobDescription,
       rawDetail: data,
+    };
+  },
+
+  parseRawPayload(
+    summary: RawJobSummary,
+    rawSummary: Record<string, unknown>,
+    rawDetail: Record<string, unknown>
+  ): RawJobDetail {
+    const d = isRecord(rawDetail["data"]) ? rawDetail["data"] : undefined;
+    const locationHints = mergeLocationHints(
+      summary.locationHints,
+      extractArrayLocationStrings(d?.["standardizedLocations"]),
+      extractArrayLocationStrings(d?.["locations"]),
+      extractArrayLocationStrings(rawSummary["standardizedLocations"]),
+      extractArrayLocationStrings(rawSummary["locations"])
+    );
+    return {
+      ...summary,
+      department:
+        summary.department ??
+        asNonEmptyString(d?.["department"]) ??
+        asNonEmptyString(rawSummary["department"]),
+      locationHints,
+      workModeHint:
+        summary.workModeHint ??
+        asNonEmptyString(d?.["workLocationOption"]) ??
+        asNonEmptyString(rawSummary["workLocationOption"]),
+      descriptionHtml:
+        asNonEmptyString(d?.["jobDescription"]) ?? asNonEmptyString(rawSummary["jobDescription"]),
     };
   },
 };

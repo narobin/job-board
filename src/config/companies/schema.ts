@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { SECTOR_TAGS } from "../../types/enums.ts";
 
 function isValidRegex(pattern: string): boolean {
   try {
@@ -8,21 +9,7 @@ function isValidRegex(pattern: string): boolean {
   }
 }
 
-const SectorTagSchema = z.enum([
-  "propulsion",
-  "defense",
-  "autonomy",
-  "uas",
-  "space",
-  "avionics",
-  "structures",
-  "materials",
-  "manufacturing",
-  "research",
-  "evtol",
-  "robotics",
-  "systems",
-]);
+const SectorTagSchema = z.enum(SECTOR_TAGS);
 
 const GreenhouseAdapterConfigSchema = z.object({
   type: z.literal("greenhouse"),
@@ -191,6 +178,7 @@ export const CompanyConfigSchema = z.object({
   slug: z.string().regex(/^[a-z0-9-]+$/),
   name: z.string().min(1),
   enabled: z.boolean().default(true),
+  pausedReason: z.string().min(1).optional(),
   websiteUrl: z.url(),
   careersUrl: z.url(),
   ohioLocations: z.array(z.string().min(1)).min(1),

@@ -88,7 +88,7 @@ Declared in [`cloudflare.config.ts`](../cloudflare.config.ts) and typed in [`src
 │   ├── 0001_initial_schema.sql # D1 schema, canonical locations, FTS5 + triggers
 │   └── 0002_perf_indexes.sql   # Scoped FTS5 trigger, has_ohio flag, partial/expr indexes
 ├── data/
-│   └── catalog-tracker.json    # Machine-readable Pass 1 research tracker
+│   └── research-backlog.json   # Unshipped candidates & research-only metadata (disjoint from config)
 ├── docs/                       # Project documentation
 ├── public/
 │   ├── _headers                # Cache headers for static fonts, CSS, and favicon
@@ -102,9 +102,9 @@ Declared in [`cloudflare.config.ts`](../cloudflare.config.ts) and typed in [`src
 │   ├── extract/                # html.ts, locations.ts, deterministic.ts, clef.ts
 │   ├── jobs/                   # orchestrator, scrape-company, reparse, enrich
 │   ├── routes/                 # pages.tsx, api.ts, dev.ts
-│   ├── scrapers/               # http.ts, registry.ts, types.ts, 12 adapters
+│   ├── scrapers/               # http.ts, normalize.ts, registry.ts, types.ts, 12 adapters
 │   ├── storage/r2.ts           # Deterministic gzipped R2 put/get/delete helpers
-│   ├── types/                  # domain.ts, env.ts
+│   ├── types/                  # enums.ts (canonical tuples/labels), domain.ts, env.ts
 │   ├── utils/
 │   │   ├── format.ts           # Formatting, URL filter parsing, snippet sanitizer
 │   │   └── json.ts             # Runtime JSON & type-narrowing helpers
@@ -119,7 +119,7 @@ Declared in [`cloudflare.config.ts`](../cloudflare.config.ts) and typed in [`src
 - **`oxfmt` ([`.oxfmtrc.json`](../.oxfmtrc.json)):** Fast formatting check (`npm run fmt:check`) and auto-formatter (`npm run fmt`).
 - **`dependency-cruiser` ([`.dependency-cruiser.cjs`](../.dependency-cruiser.cjs)):** Enforces unidirectional layering (`types` → `config` → `utils` → `storage` → `extract`/`scrapers`/`db` → `jobs` → `routes`/`views`), blocks Node I/O builtins inside `src/`, and prevents [`cloudflare.config.ts`](../cloudflare.config.ts) from importing [`src/config/app.config.ts`](../src/config/app.config.ts) (`views-layer` ignores type-only imports).
 - **`knip` ([`knip.json`](../knip.json)):** Detects unused files, exports, and dependencies.
-- **Repo invariants ([`scripts/check-repo-invariants.mjs`](../scripts/check-repo-invariants.mjs)):** Verifies `scrapeCron` / `triggers.scheduled` parity, forbids `wrangler.*` config files, restricts `raw()` in `src/views/` to `sanitizeFtsSnippet(...)`, validates `.agents/hooks.json` schema and script paths, and warns on catalog/README company count drift.
+- **Repo invariants ([`scripts/check-repo-invariants.mjs`](../scripts/check-repo-invariants.mjs)):** Verifies `scrapeCron` / `triggers.scheduled` parity, forbids `wrangler.*` config files and obsolete `docs/catalog.md`/`data/catalog-tracker.json`, checks `data/research-backlog.json` disjointness against `src/config/companies/`, restricts `raw()` in `src/views/` to `sanitizeFtsSnippet(...)`, validates `.agents/hooks.json` schema and script paths, and fails on README company count drift.
 - **Migration smoke check ([`scripts/test-migrations.mjs`](../scripts/test-migrations.mjs)):** Applies `migrations/*.sql` in an in-memory `node:sqlite` database and verifies `jobs_fts` insert/update/delete triggers.
 - **`gitleaks` ([`.gitleaks.toml`](../.gitleaks.toml)):** Scans staged commits via `devenv` pre-commit hooks and full history in CI.
 

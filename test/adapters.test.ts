@@ -1,4 +1,7 @@
+import fs from "node:fs";
+import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 import { COMPANIES } from "../src/config/companies/index.ts";
 import { CompanyConfigSchema, type CompanyConfig } from "../src/config/companies/schema.ts";
 import { ashbyAdapter } from "../src/scrapers/adapters/ashby.ts";
@@ -69,6 +72,40 @@ function callDetail(
   return adapter.fetchJobDetail(ctx, company, summary);
 }
 
+const ResearchBacklogSchema = z.object({
+  schemaVersion: z.literal(1),
+  updatedAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  candidates: z.array(
+    z.object({
+      slug: z.string().regex(/^[a-z0-9-]+$/),
+      name: z.string().min(1),
+      status: z.enum([
+        "ready",
+        "needs_adapter",
+        "blocked",
+        "dns_unreachable",
+        "unprobed",
+        "disqualified",
+        "deduplicated",
+      ]),
+      suspectedAts: z.string().min(1).optional(),
+      ohioLocations: z.array(z.string().min(1)).optional(),
+      careersUrl: z.url().optional(),
+      notes: z.string().min(1).optional(),
+    })
+  ),
+  companyResearch: z.record(
+    z.string().regex(/^[a-z0-9-]+$/),
+    z.object({
+      parent: z.string().min(1).optional(),
+      internProgramUrl: z.url().optional(),
+      lastProbeCount: z.number().int().nonnegative().optional(),
+      ohioHits: z.number().int().nonnegative().optional(),
+      notes: z.string().min(1).optional(),
+    })
+  ),
+});
+
 describe("company catalog integrity", () => {
   it("contains unique slugs and valid configs", () => {
     const slugs = COMPANIES.map((c) => c.slug);
@@ -76,6 +113,25 @@ describe("company catalog integrity", () => {
     expect(COMPANIES.length).toBeGreaterThanOrEqual(30);
     for (const company of COMPANIES) {
       expect(() => CompanyConfigSchema.parse(company)).not.toThrow();
+    }
+  });
+
+  it("keeps data/research-backlog.json valid and disjoint from production companies", () => {
+    const raw = JSON.parse(
+      fs.readFileSync(path.resolve("data/research-backlog.json"), "utf8")
+    ) as unknown;
+    const backlog = ResearchBacklogSchema.parse(raw);
+    const prodSlugs = new Set(COMPANIES.map((c) => c.slug));
+    const candidateSlugs = new Set<string>();
+
+    for (const candidate of backlog.candidates) {
+      expect(candidateSlugs.has(candidate.slug)).toBe(false);
+      candidateSlugs.add(candidate.slug);
+      expect(prodSlugs.has(candidate.slug)).toBe(false);
+    }
+
+    for (const slug of Object.keys(backlog.companyResearch)) {
+      expect(prodSlugs.has(slug)).toBe(true);
     }
   });
 });

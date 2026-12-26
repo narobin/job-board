@@ -18,7 +18,7 @@ description: Use when modifying deterministic extractors in src/extract/, offlin
    ```bash
    xh POST localhost:5173/__dev/reparse/<slug>
    ```
-   Verify `src/jobs/reparse-company.ts` reads `raw/<company>/<external_id>.json.gz` cleanly and updates D1 rows.
+   Verify `src/jobs/reparse-company.ts` reads `raw/<company>/<external_id>.json.gz` cleanly, delegates payload normalization to each adapter's `parseRawPayload()`, and updates D1 rows.
 5. **Run full verification**:
    ```bash
    devenv shell -- npm run check
