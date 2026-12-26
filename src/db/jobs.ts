@@ -1,3 +1,4 @@
+import { APP_CONFIG } from "../config/app.config.ts";
 import type { ExtractedJob, NormalizedLocation, SearchFilters } from "../types/domain.ts";
 import { MAJOR_LABELS } from "../types/enums.ts";
 import { deleteRawPayloads } from "../storage/r2.ts";
@@ -98,8 +99,6 @@ export async function getCompanyJobsMap(
   return map;
 }
 
-const D1_IN_CLAUSE_CHUNK = 90;
-
 export async function touchUnchangedJobs(
   db: D1Database,
   jobIds: number[],
@@ -107,8 +106,8 @@ export async function touchUnchangedJobs(
 ): Promise<number> {
   if (jobIds.length === 0) return 0;
   const stmts: D1PreparedStatement[] = [];
-  for (let i = 0; i < jobIds.length; i += D1_IN_CLAUSE_CHUNK) {
-    const chunk = jobIds.slice(i, i + D1_IN_CLAUSE_CHUNK);
+  for (let i = 0; i < jobIds.length; i += APP_CONFIG.db.inClauseChunkSize) {
+    const chunk = jobIds.slice(i, i + APP_CONFIG.db.inClauseChunkSize);
     const placeholders = chunk.map(() => "?").join(", ");
     stmts.push(
       db
@@ -211,6 +210,8 @@ export async function upsertExtractedJob(
   const majorsText = job.majors.map((m) => MAJOR_LABELS[m]).join(", ");
   const termsText = job.terms.map((t) => (t.year > 0 ? `${t.term} ${t.year}` : t.term)).join(", ");
   const hasOhio = job.locations.some((l) => l.state === "OH") ? 1 : 0;
+  const detailPending =
+    (job.provenance as Record<string, unknown>)["detailPending"] === true ? 1 : 0;
 
   let jobId: number;
   let isNew = false;
@@ -224,7 +225,7 @@ export async function upsertExtractedJob(
           us_citizenship_required, export_control, clearance_level,
           grad_year_min, grad_year_max, class_years_json, skills_json,
           description_text, qualifications_text, summary_snippet,
-          locations_text, majors_text, terms_text, has_ohio,
+          locations_text, majors_text, terms_text, has_ohio, detail_pending,
           content_hash, r2_key, posted_at, expires_at,
           first_seen_at, last_seen_at, archived_at, missed_runs, extraction_meta_json
         ) VALUES (
@@ -233,7 +234,7 @@ export async function upsertExtractedJob(
           ?, ?, ?,
           ?, ?, ?, ?,
           ?, ?, ?,
-          ?, ?, ?, ?,
+          ?, ?, ?, ?, ?,
           ?, ?, ?, ?,
           ?, ?, NULL, 0, ?
         )`
@@ -266,6 +267,7 @@ export async function upsertExtractedJob(
         majorsText,
         termsText,
         hasOhio,
+        detailPending,
         job.contentHash,
         r2Key,
         job.postedAt,
@@ -307,6 +309,7 @@ export async function upsertExtractedJob(
           majors_text = ?,
           terms_text = ?,
           has_ohio = ?,
+          detail_pending = ?,
           content_hash = ?,
           r2_key = COALESCE(?, r2_key),
           posted_at = COALESCE(?, posted_at),
@@ -343,6 +346,7 @@ export async function upsertExtractedJob(
         majorsText,
         termsText,
         hasOhio,
+        detailPending,
         job.contentHash,
         r2Key,
         job.postedAt,
@@ -374,6 +378,17 @@ export async function upsertExtractedJob(
             `INSERT OR IGNORE INTO job_locations (job_id, location_id, location_raw) VALUES (?, ?, ?)`
           )
           .bind(jobId, locId, loc.raw)
+      );
+      joinStmts.push(
+        db
+          .prepare(
+            `INSERT INTO company_locations (company_slug, location_id, source, first_seen_at, last_seen_at)
+             VALUES (?, ?, 'scraped', ?, ?)
+             ON CONFLICT(company_slug, location_id) DO UPDATE SET
+               source = CASE WHEN company_locations.source = 'seed' THEN 'both' ELSE company_locations.source END,
+               last_seen_at = excluded.last_seen_at`
+          )
+          .bind(companySlug, locId, seenAt, seenAt)
       );
     }
   }
@@ -501,7 +516,10 @@ export async function searchJobs(
   filters: SearchFilters
 ): Promise<{ items: JobListItem[]; total: number; page: number; pageSize: number }> {
   const page = Math.max(1, filters.page ?? 1);
-  const pageSize = Math.min(100, Math.max(1, filters.pageSize ?? 25));
+  const pageSize = Math.min(
+    APP_CONFIG.db.maxPageSize,
+    Math.max(1, filters.pageSize ?? APP_CONFIG.db.defaultPageSize)
+  );
   const offset = (page - 1) * pageSize;
 
   const where: string[] = [];

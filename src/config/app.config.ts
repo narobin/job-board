@@ -1,7 +1,9 @@
 interface AppConfig {
+  readonly codename: string;
   readonly appName: string;
   readonly appTagline: string;
   readonly scrapeCron: string;
+  readonly scrapeDlqName: string;
   readonly defaultMissedRunsToArchive: number;
   readonly sanityDropThreshold: number;
   readonly sanityMinPreviousCount: number;
@@ -10,6 +12,20 @@ interface AppConfig {
     readonly debugPrefix: string;
     readonly safetyExpiryDays: number;
     readonly maxPayloadBytes: number;
+    readonly maxDeleteBatch: number;
+  };
+  readonly db: {
+    readonly inClauseChunkSize: number;
+    readonly defaultPageSize: number;
+    readonly maxPageSize: number;
+    readonly companyProfilePageSize: number;
+    readonly recentRunsLimit: number;
+  };
+  readonly queues: {
+    readonly maxBatchSend: number;
+  };
+  readonly ui: {
+    readonly detailDescriptionMaxChars: number;
   };
   readonly ai: {
     readonly enabled: boolean;
@@ -27,11 +43,14 @@ interface AppConfig {
     readonly detailRefreshDays: number;
     readonly detailRefreshQuotaFraction: number;
     readonly maxDetailRetryAttempts: number;
+    readonly reparseConcurrency: number;
     readonly staleRunMinutes: number;
   };
   readonly http: {
     readonly userAgent: string;
     readonly timeoutMs: number;
+    readonly maxResponseBytes: number;
+    readonly maxRetryAfterMs: number;
     readonly maxConcurrencyPerCompany: number;
     readonly retryAttempts: number;
     readonly retryBaseDelayMs: number;
@@ -40,6 +59,7 @@ interface AppConfig {
 }
 
 export const APP_CONFIG: AppConfig = {
+  codename: "job-board",
   appName: "AeroSearch OH",
   appTagline: "Aerospace internship & early-career search engine, built for Ohio.",
 
@@ -48,6 +68,11 @@ export const APP_CONFIG: AppConfig = {
    * Keep in sync with `triggers.scheduled({ schedule })` in cloudflare.config.ts.
    */
   scrapeCron: "0 6 * * *",
+
+  /**
+   * Dead-letter queue name matching `triggers.queue({ name })` in cloudflare.config.ts.
+   */
+  scrapeDlqName: "ohio-aero-scrape-dlq",
 
   /**
    * Consecutive complete scrapes where a posting is absent before archiving
@@ -73,6 +98,23 @@ export const APP_CONFIG: AppConfig = {
     debugPrefix: "debug/",
     safetyExpiryDays: 45,
     maxPayloadBytes: 2_000_000,
+    maxDeleteBatch: 1000,
+  },
+
+  db: {
+    inClauseChunkSize: 90,
+    defaultPageSize: 25,
+    maxPageSize: 100,
+    companyProfilePageSize: 50,
+    recentRunsLimit: 50,
+  },
+
+  queues: {
+    maxBatchSend: 100,
+  },
+
+  ui: {
+    detailDescriptionMaxChars: 12_000,
   },
 
   /**
@@ -95,6 +137,7 @@ export const APP_CONFIG: AppConfig = {
     detailRefreshDays: 14,
     detailRefreshQuotaFraction: 0.15,
     maxDetailRetryAttempts: 3,
+    reparseConcurrency: 6,
     staleRunMinutes: 30,
   },
 
@@ -105,6 +148,8 @@ export const APP_CONFIG: AppConfig = {
     userAgent:
       "AeroSearchOH/0.1 (+https://github.com/noah/job-board; research internship aggregator)",
     timeoutMs: 15_000,
+    maxResponseBytes: 12_000_000,
+    maxRetryAfterMs: 30_000,
     maxConcurrencyPerCompany: 4,
     retryAttempts: 2,
     retryBaseDelayMs: 500,

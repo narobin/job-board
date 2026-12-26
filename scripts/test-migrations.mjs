@@ -16,34 +16,58 @@ if (files.length === 0) {
 
 const db = new DatabaseSync(":memory:");
 try {
+  db.exec("PRAGMA foreign_keys = OFF;");
   db.exec("BEGIN;");
   for (const file of files) {
     const sql = fs.readFileSync(path.join(migrationsDir, file), "utf8");
     db.exec(sql);
   }
   db.exec("COMMIT;");
+  db.exec("PRAGMA foreign_keys = ON;");
 
   const now = new Date().toISOString();
   db.prepare(
     `INSERT INTO companies (
-      slug, name, enabled, website_url, careers_url, ohio_locations_json, sectors_json, adapter_type, updated_at
-    ) VALUES (?, ?, 1, ?, ?, ?, ?, ?, ?)`
+      slug, name, enabled, paused_reason, website_url, careers_url,
+      fetch_mode, adapter_type, adapter_config_json, detail_mode,
+      created_at, updated_at
+    ) VALUES (?, ?, 1, NULL, ?, ?, 'http', ?, ?, 'full', ?, ?)`
   ).run(
     "smoke-co",
     "Smoke Aerospace",
     "https://example.com",
     "https://example.com/careers",
-    '["Dayton, OH"]',
-    '["propulsion"]',
     "greenhouse",
+    '{"type":"greenhouse","boardToken":"smoke","includeContent":true}',
+    now,
     now
+  );
+
+  let checkFailed = false;
+  try {
+    db.prepare(
+      `INSERT INTO companies (
+        slug, name, enabled, paused_reason, website_url, careers_url,
+        adapter_type, adapter_config_json, created_at, updated_at
+      ) VALUES ('bad-co', 'Bad Co', 0, NULL, 'https://example.com', 'https://example.com', 'lever', '{}', ?, ?)`
+    ).run(now, now);
+  } catch {
+    checkFailed = true;
+  }
+  if (!checkFailed) {
+    throw new Error("Expected paused company without paused_reason to fail CHECK constraint");
+  }
+
+  db.prepare("INSERT INTO company_sectors (company_slug, sector) VALUES (?, ?)").run(
+    "smoke-co",
+    "propulsion"
   );
 
   db.prepare(
     `INSERT INTO jobs (
       company_slug, company_name, external_id, title, source_url, role_type, status,
-      description_text, content_hash, first_seen_at, last_seen_at
-    ) VALUES (?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?)`
+      description_text, content_hash, detail_pending, first_seen_at, last_seen_at
+    ) VALUES (?, ?, ?, ?, ?, ?, 'active', ?, ?, 1, ?, ?)`
   ).run(
     "smoke-co",
     "Smoke Aerospace",
@@ -62,6 +86,21 @@ try {
     .all("supersonic*");
   if (insertHit.length !== 1) {
     throw new Error(`Expected 1 FTS5 insert hit, got ${insertHit.length}`);
+  }
+
+  db.prepare("UPDATE companies SET name = ? WHERE slug = ?").run(
+    "Smoke Orbital Systems",
+    "smoke-co"
+  );
+  const renamedJob = db.prepare("SELECT company_name FROM jobs WHERE external_id = 'ext-1'").get();
+  if (renamedJob.company_name !== "Smoke Orbital Systems") {
+    throw new Error(`Expected rename cascade to jobs.company_name, got ${renamedJob.company_name}`);
+  }
+  const ftsRenamed = db
+    .prepare("SELECT rowid FROM jobs_fts WHERE jobs_fts MATCH ?")
+    .all("orbital*");
+  if (ftsRenamed.length !== 1) {
+    throw new Error("Expected companies_rename_jobs trigger to cascade into jobs_fts");
   }
 
   const totalChanges = () => Number(db.prepare("SELECT total_changes() AS c").get().c);
@@ -118,11 +157,14 @@ try {
     "idx_jobs_active_pay_sort"
   );
   planUsesIndex(
+    `SELECT id FROM jobs j WHERE j.status = 'active' AND j.detail_pending = 1 AND j.company_slug = 'smoke-co'`,
+    "idx_jobs_company_pending"
+  );
+  planUsesIndex(
     `SELECT * FROM scrape_runs ORDER BY started_at DESC, id DESC LIMIT 50`,
     "idx_scrape_runs_started"
   );
 
-  // Verify has_ohio backfill on migration when locations/job_locations exist
   db.prepare(
     `INSERT INTO locations (canonical_key, city, state, country, display_name, is_us, is_remote)
      VALUES ('us|oh|dayton', 'Dayton', 'OH', 'US', 'Dayton, OH', 1, 0)`
@@ -134,16 +176,10 @@ try {
   db.prepare(
     "INSERT INTO job_locations (job_id, location_id, location_raw) VALUES (?, ?, 'Dayton, OH')"
   ).run(jobId, locId);
-  db.exec(
-    `UPDATE jobs SET has_ohio = 1 WHERE EXISTS (
-      SELECT 1 FROM job_locations jl JOIN locations l ON l.id = jl.location_id
-      WHERE jl.job_id = jobs.id AND l.state = 'OH'
-    );`
-  );
-  const hasOhio = db.prepare("SELECT has_ohio FROM jobs WHERE id = ?").get(jobId).has_ohio;
-  if (hasOhio !== 1) {
-    throw new Error(`Expected has_ohio backfill to set 1, got ${hasOhio}`);
-  }
+  db.prepare(
+    `INSERT INTO company_locations (company_slug, location_id, source, first_seen_at, last_seen_at)
+     VALUES ('smoke-co', ?, 'both', ?, ?)`
+  ).run(locId, now, now);
 
   db.prepare("DELETE FROM jobs WHERE external_id = ?").run("ext-1");
   const deleteHit = db
@@ -163,7 +199,7 @@ try {
   ).run("smoke-co", now);
 
   console.log(
-    `Migrations OK (${files.join(", ")}), FTS5 triggers scoped, and query plans verified.`
+    `Migrations OK (${files.join(", ")}), triggers/CHECKs/joins verified, and query plans clean.`
   );
 } finally {
   db.close();

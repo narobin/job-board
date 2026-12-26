@@ -1,6 +1,11 @@
 import { Hono } from "hono";
 import { APP_CONFIG } from "../config/app.config.ts";
-import { getCompanyDirectoryRow, listCompaniesDirectory } from "../db/companies.ts";
+import {
+  getCompanyDirectoryRow,
+  listAllCompanySectors,
+  listCompaniesDirectory,
+  listCompanyLocations,
+} from "../db/companies.ts";
 import { getJobDetailById, getSearchFacets, searchJobs } from "../db/jobs.ts";
 import { getRecentScrapeRuns } from "../db/runs.ts";
 import type { AppEnv } from "../types/env.ts";
@@ -10,7 +15,6 @@ import { JobDetailPage } from "../views/job-detail.tsx";
 import { SearchPage } from "../views/search.tsx";
 import { StatusPage } from "../views/status.tsx";
 import {
-  attachDetailMode,
   CACHE_CONTROL_DETAIL,
   CACHE_CONTROL_FEED,
   CACHE_CONTROL_STATUS,
@@ -58,14 +62,22 @@ pageRoutes.get("/jobs/:id", async (c) => {
 pageRoutes.get("/companies", async (c) => {
   const q = c.req.query("q");
   const sector = c.req.query("sector");
-  const companies = await listCompaniesDirectory(c.env.DB, { q, sector });
+  const [companies, allSectors] = await Promise.all([
+    listCompaniesDirectory(c.env.DB, { q, sector }),
+    listAllCompanySectors(c.env.DB),
+  ]);
   setCacheControl(c, CACHE_CONTROL_FEED);
-  return c.html(<CompaniesDirectoryPage companies={companies} q={q} sector={sector} />);
+  return c.html(
+    <CompaniesDirectoryPage companies={companies} allSectors={allSectors} q={q} sector={sector} />
+  );
 });
 
 pageRoutes.get("/companies/:slug", async (c) => {
   const slug = c.req.param("slug");
-  const company = await getCompanyDirectoryRow(c.env.DB, slug);
+  const [company, locations] = await Promise.all([
+    getCompanyDirectoryRow(c.env.DB, slug),
+    listCompanyLocations(c.env.DB, slug),
+  ]);
   if (!company) return c.text("Company not found", 404);
 
   const tabParam = c.req.query("tab");
@@ -81,19 +93,20 @@ pageRoutes.get("/companies/:slug", async (c) => {
     roleTypes: tab === "intern" ? [...APP_CONFIG.ingest.defaultUiRoleFilter] : undefined,
     allRoles: tab !== "intern",
     state: tab === "ohio" ? "OH" : undefined,
-    pageSize: 50,
+    pageSize: APP_CONFIG.db.companyProfilePageSize,
     sort: "newest",
   });
   setCacheControl(c, CACHE_CONTROL_FEED);
-  return c.html(<CompanyProfilePage company={company} jobs={jobsRes.items} tab={tab} />);
+  return c.html(
+    <CompanyProfilePage company={company} jobs={jobsRes.items} locations={locations} tab={tab} />
+  );
 });
 
 pageRoutes.get("/status", async (c) => {
-  const [rawCompanies, runs] = await Promise.all([
+  const [companies, runs] = await Promise.all([
     listCompaniesDirectory(c.env.DB),
-    getRecentScrapeRuns(c.env.DB, 50),
+    getRecentScrapeRuns(c.env.DB, APP_CONFIG.db.recentRunsLimit),
   ]);
-  const companies = attachDetailMode(rawCompanies);
   setCacheControl(c, CACHE_CONTROL_STATUS);
   return c.html(<StatusPage companies={companies} runs={runs} />);
 });

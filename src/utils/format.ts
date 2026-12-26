@@ -202,7 +202,7 @@ export function parseSearchFiltersFromParams(url: URL): SearchFilters {
     includeArchived: sp.get("archived") === "1",
     sort: isOneOf(SORT_OPTIONS, sortRaw) ? sortRaw : undefined,
     page: Number.isFinite(page) && page > 0 ? page : 1,
-    pageSize: 25,
+    pageSize: APP_CONFIG.db.defaultPageSize,
   };
 }
 

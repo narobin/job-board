@@ -1,6 +1,6 @@
 ---
 name: bulk-company-research
-description: Use when running large-scale or swarm research to discover, verify, and add many new employers to src/config/companies/ using parallel cheap subagents.
+description: Use when running large-scale or swarm research to discover, verify, and add many new employers to data/companies.json using parallel cheap subagents.
 ---
 
 # Bulk / Swarm Company Research & Onboarding
@@ -14,7 +14,7 @@ _(Use `invoke_subagent` by default; only use native `/swarm` when explicitly inv
 ### 1. Plan & Partition (Primary Agent)
 
 1. Confirm scope with any constraints given (target count, region, sector focus, whether to include paused/blocked entries).
-2. Read current slugs and adapter coverage in `src/config/companies/` and unshipped candidates in `data/research-backlog.json` to prevent duplicates.
+2. Read current slugs and adapter coverage in `data/companies.json` and unshipped candidates in `data/research-backlog.json` to prevent duplicates.
 3. Partition candidate employers (or discovery slices by sub-region/sector) into disjoint batches of roughly `5–10` companies each.
 4. Require every candidate to satisfy the qualification criteria (Ohio location, documented intern/co-op program, publicly accessible job board, and roles applicable to an aerospace engineering degree — broadly including propulsion, defense, space, UAS, robotics, materials, thermal/fluids, and R&D mobility/energy).
 
@@ -36,17 +36,14 @@ Launch one `flash` / `flash_lite` subagent per batch in parallel. Instruct resea
 
 1. Merge all subagent reports. Deduplicate slugs and check for shared parent/subsidiary career gateways.
 2. Spot-check any ambiguous configs or high-volume boards (`12 MB` response cap, detail-fetch budgets).
-3. Group `ready` entries (and verified `enabled: false` entries worth tracking) by target module under `src/config/companies/`.
+3. Collect verified `ready` entries (and verified `enabled: false` entries with `pausedReason` worth tracking) for a single write to `data/companies.json`.
 4. Flag recurring unsupported ATS platforms across `needs_adapter` entries so the user can prioritize a new adapter rather than one-off hacks.
 
-### 4. Parallel Implementation Fan-Out (Cheap Subagents, One File Each)
+### 4. Apply Seed Updates & Verify (Primary Agent)
 
-1. Spawn one `flash` subagent **per sector module** that has changes (`primes.ts`, `dayton-defense.ts`, `supply-chain.ts`, `autonomy-adjacent.ts`) so concurrent edits never collide on the same file.
-   - Each subagent follows [add-company](../add-company/SKILL.md) to add its assigned entries only and **does not** touch `data/research-backlog.json` or `README.md`.
-2. Once all sector-file subagents finish, the primary agent updates shared files once:
-   - `data/research-backlog.json` (remove shipped slugs from `candidates`, record unshipped candidates and optional `companyResearch` notes — never duplicate production fields)
-   - `README.md` (if headline employer counts changed; enforced by `npm run invariants`)
-3. Run `npm run check` (inside `devenv`), and spot-check representative newly enabled slugs live via `POST /__dev/scrape/<slug>?maxDetails=5` if local dev is running.
+1. Apply all verified entries once into `data/companies.json` (never let parallel subagents edit the same JSON file concurrently).
+2. Update `data/research-backlog.json` (remove shipped slugs from `candidates`, record unshipped candidates and optional `companyResearch` notes) and `README.md` headline counts.
+3. Run `devenv shell -- npm run db:seed -- --dry-run` (and `--local` if local D1 is initialized), then `devenv shell -- npm run check`.
 
 ### 5. Report Formatted Summary to the User
 

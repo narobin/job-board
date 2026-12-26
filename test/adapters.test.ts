@@ -1,9 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { z } from "zod";
-import { COMPANIES } from "../src/config/companies/index.ts";
-import { CompanyConfigSchema, type CompanyConfig } from "../src/config/companies/schema.ts";
+import { CompanyConfigSchema, ResearchBacklogSchema } from "../src/config/company-schema.ts";
+import type { CompanyConfig } from "../src/types/company.ts";
 import { ashbyAdapter } from "../src/scrapers/adapters/ashby.ts";
 import { eightfoldAdapter } from "../src/scrapers/adapters/eightfold.ts";
 import { greenhouseAdapter } from "../src/scrapers/adapters/greenhouse.ts";
@@ -72,39 +71,9 @@ function callDetail(
   return adapter.fetchJobDetail(ctx, company, summary);
 }
 
-const ResearchBacklogSchema = z.object({
-  schemaVersion: z.literal(1),
-  updatedAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  candidates: z.array(
-    z.object({
-      slug: z.string().regex(/^[a-z0-9-]+$/),
-      name: z.string().min(1),
-      status: z.enum([
-        "ready",
-        "needs_adapter",
-        "blocked",
-        "dns_unreachable",
-        "unprobed",
-        "disqualified",
-        "deduplicated",
-      ]),
-      suspectedAts: z.string().min(1).optional(),
-      ohioLocations: z.array(z.string().min(1)).optional(),
-      careersUrl: z.url().optional(),
-      notes: z.string().min(1).optional(),
-    })
-  ),
-  companyResearch: z.record(
-    z.string().regex(/^[a-z0-9-]+$/),
-    z.object({
-      parent: z.string().min(1).optional(),
-      internProgramUrl: z.url().optional(),
-      lastProbeCount: z.number().int().nonnegative().optional(),
-      ohioHits: z.number().int().nonnegative().optional(),
-      notes: z.string().min(1).optional(),
-    })
-  ),
-});
+const COMPANIES: CompanyConfig[] = (
+  JSON.parse(fs.readFileSync(path.resolve("data/companies.json"), "utf8")) as unknown[]
+).map((entry) => CompanyConfigSchema.parse(entry));
 
 describe("company catalog integrity", () => {
   it("contains unique slugs and valid configs", () => {

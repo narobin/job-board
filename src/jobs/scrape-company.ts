@@ -1,6 +1,6 @@
 import { APP_CONFIG } from "../config/app.config.ts";
-import type { CompanyConfig } from "../config/companies/schema.ts";
-import { updateCompanyScrapeStatus, upsertCompanyToDb } from "../db/companies.ts";
+import { updateCompanyScrapeStatus } from "../db/companies.ts";
+import type { CompanyConfig } from "../types/company.ts";
 import {
   applyMissedRunsAndArchive,
   getCompanyJobsMap,
@@ -153,7 +153,6 @@ export async function scrapeCompany(
   options?: { maxDetails?: number | undefined }
 ): Promise<ScrapeCompanyResult> {
   const startedMs = Date.now();
-  await upsertCompanyToDb(env.DB, company);
   const runId = await createScrapeRun(env.DB, company.slug, trigger);
   const ctx = createScrapeContext(env, company.slug, { timeoutMs: company.timeoutMs });
   const adapter = getAdapter(company.adapter.type);

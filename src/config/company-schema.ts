@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { SECTOR_TAGS } from "../../types/enums.ts";
+import { SECTOR_TAGS } from "../types/enums.ts";
 
 function isValidRegex(pattern: string): boolean {
   try {
@@ -30,41 +30,29 @@ const LeverAdapterConfigSchema = z.object({
 
 const WorkdayAdapterConfigSchema = z.object({
   type: z.literal("workday"),
-  /** e.g. "snc.wd1.myworkdayjobs.com" */
   host: z.string().min(1),
-  /** e.g. "snc" */
   tenant: z.string().min(1),
-  /** e.g. "SNC_External_Career_Site" */
   site: z.string().min(1),
-  /** Page size (Workday typically caps at 20). */
   pageSize: z.number().int().min(1).max(20).default(20),
-  /** Fetch individual job detail JSON (slower on huge boards). */
   fetchDetails: z.boolean().default(true),
   maxPages: z.number().int().min(1).max(250).default(50),
-  /** Optional Workday CXS facet filters (e.g. country / US scoping). */
   appliedFacets: z.record(z.string(), z.array(z.string())).optional(),
 });
 
 const OracleHcmAdapterConfigSchema = z.object({
   type: z.literal("oracle_hcm"),
-  /** e.g. "icfcjb.fa.ocs.oraclecloud.com" */
   host: z.string().min(1),
-  /** e.g. "CX_1" */
   siteNumber: z.string().min(1),
-  /** e.g. "en" */
   lang: z.string().default("en"),
   pageSize: z.number().int().min(1).max(200).default(50),
   maxPages: z.number().int().min(1).max(100).default(25),
-  /** Optional location search hint to keep enterprise pulls focused on US. */
   locationId: z.string().optional(),
   fetchDetails: z.boolean().default(false),
 });
 
 const PhenomAdapterConfigSchema = z.object({
   type: z.literal("phenom"),
-  /** e.g. "https://careers.geaerospace.com" */
   origin: z.url(),
-  /** e.g. "/widgets" */
   widgetsPath: z.string().default("/widgets"),
   lang: z.string().default("en_global"),
   country: z.string().default("global"),
@@ -74,37 +62,27 @@ const PhenomAdapterConfigSchema = z.object({
   pageSize: z.number().int().min(1).max(100).default(50),
   maxPages: z.number().int().min(1).max(100).default(30),
   pageDelayMs: z.number().int().min(0).max(5000).optional(),
-  /** Filter facet passed to Phenom `selected_fields`. */
   selectedFields: z.record(z.string(), z.array(z.string())).default({}),
-  /** Base URL for job detail links when job.jobUrl is relative. */
   jobPathPrefix: z.string().default("/global/en/job/"),
-  /** Fetch full job detail HTML pages to extract JSON-LD JobPosting descriptions. */
   fetchDetails: z.boolean().default(false),
 });
 
 const EightfoldAdapterConfigSchema = z.object({
   type: z.literal("eightfold"),
-  /** e.g. "https://eaton.eightfold.ai" */
   origin: z.url(),
-  /** e.g. "eaton.com" */
   domain: z.string().min(1),
-  /** Optional location query, e.g. "United States". */
   location: z.string().default("United States"),
   pageSize: z.number().int().min(1).max(10).default(10),
   maxPages: z.number().int().min(1).max(200).default(40),
-  /** Courtesy delay between paginated requests (Eightfold rate-limits aggressively). */
   pageDelayMs: z.number().int().min(0).max(10_000).default(1200),
   fetchDetails: z.boolean().default(false),
 });
 
 const UsaJobsAdapterConfigSchema = z.object({
   type: z.literal("usajobs"),
-  /** Optional agency / sub-agency codes (e.g. AFRL, NASA). */
   organizationCodes: z.array(z.string()).default([]),
   keywords: z.array(z.string()).default([]),
-  /** Optional explicit location filter (defaults to US). */
   locationName: z.string().optional(),
-  /** Optional USAJobs HiringPath filter (e.g. "student"). */
   hiringPath: z.string().optional(),
   resultsPerPage: z.number().int().min(1).max(500).default(250),
   maxPages: z.number().int().min(1).max(20).default(5),
@@ -119,16 +97,11 @@ const JsonLdHtmlAdapterConfigSchema = z.object({
 
 const SuccessFactorsAdapterConfigSchema = z.object({
   type: z.literal("successfactors"),
-  /** e.g. "https://jobs.lubrizol.com" */
   origin: z.url(),
-  /** Optional search path (defaults to "/search/"). */
   searchPath: z.string().default("/search/"),
-  /** Optional query string passed as `q`. */
   query: z.string().default(""),
-  /** Results per page (RMK defaults to 25). */
   pageSize: z.number().int().min(10).max(100).default(25),
   maxPages: z.number().int().min(1).max(60).default(20),
-  /** Courtesy delay between paginated pages. */
   pageDelayMs: z.number().int().min(0).max(5000).default(300),
 });
 
@@ -136,11 +109,8 @@ const RadancyAdapterConfigSchema = z.object({
   type: z.literal("radancy"),
   origin: z.url(),
   searchPath: z.string().default("/en/search-jobs"),
-  /** Optional TalentBrew AJAX results endpoint (returns `{ results: "<html>" }`). */
   resultsPath: z.string().optional(),
-  /** Page size passed as `RecordsPerPage` when `resultsPath` is configured. */
   recordsPerPage: z.number().int().min(10).max(100).optional(),
-  /** Optional `Location` query param passed when `resultsPath` is configured. */
   location: z.string().optional(),
   jobLinkPattern: z.string().refine(isValidRegex, "Invalid regex pattern").default("/job/"),
   maxPages: z.number().int().min(1).max(200).default(15),
@@ -149,7 +119,6 @@ const RadancyAdapterConfigSchema = z.object({
 
 const IcimsAdapterConfigSchema = z.object({
   type: z.literal("icims"),
-  /** e.g. "https://careers-example.icims.com" */
   origin: z.url(),
   searchPath: z.string().default("/jobs/search"),
   maxPages: z.number().int().min(1).max(50).default(15),
@@ -171,9 +140,6 @@ const AdapterConfigSchema = z.discriminatedUnion("type", [
   JsonLdHtmlAdapterConfigSchema,
 ]);
 
-type AdapterConfig = z.infer<typeof AdapterConfigSchema>;
-export type AdapterType = AdapterConfig["type"];
-
 export const CompanyConfigSchema = z
   .object({
     slug: z.string().regex(/^[a-z0-9-]+$/),
@@ -186,9 +152,7 @@ export const CompanyConfigSchema = z
     sectors: z.array(SectorTagSchema).min(1),
     description: z.string().optional(),
     missedRunsToArchive: z.number().int().min(1).max(30).optional(),
-    /** Optional per-company override for detail-page fetches per scrape run. */
     maxDetailFetches: z.number().int().min(1).max(1000).optional(),
-    /** Optional per-company outbound HTTP timeout override (ms). */
     timeoutMs: z.number().int().min(5000).max(60_000).optional(),
     fetchMode: z.enum(["http", "browser"]).default("http"),
     adapter: AdapterConfigSchema,
@@ -217,4 +181,36 @@ export const CompanyConfigSchema = z
     }
   });
 
-export type CompanyConfig = z.infer<typeof CompanyConfigSchema>;
+export const ResearchBacklogSchema = z.object({
+  schemaVersion: z.literal(1),
+  updatedAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  candidates: z.array(
+    z.object({
+      slug: z.string().regex(/^[a-z0-9-]+$/),
+      name: z.string().min(1),
+      status: z.enum([
+        "ready",
+        "needs_adapter",
+        "blocked",
+        "dns_unreachable",
+        "unprobed",
+        "disqualified",
+        "deduplicated",
+      ]),
+      suspectedAts: z.string().min(1).optional(),
+      ohioLocations: z.array(z.string().min(1)).optional(),
+      careersUrl: z.url().optional(),
+      notes: z.string().min(1).optional(),
+    })
+  ),
+  companyResearch: z.record(
+    z.string().regex(/^[a-z0-9-]+$/),
+    z.object({
+      parent: z.string().min(1).optional(),
+      internProgramUrl: z.url().optional(),
+      lastProbeCount: z.number().int().nonnegative().optional(),
+      ohioHits: z.number().int().nonnegative().optional(),
+      notes: z.string().min(1).optional(),
+    })
+  ),
+});

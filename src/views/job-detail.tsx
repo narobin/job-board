@@ -1,4 +1,5 @@
 import type { FC } from "hono/jsx";
+import { APP_CONFIG } from "../config/app.config.ts";
 import type { JobDetailRecord } from "../db/jobs.ts";
 import { groupLocationsByState, parseLocationDisplay } from "../extract/locations.ts";
 import { lookupLabel } from "../types/enums.ts";
@@ -72,7 +73,9 @@ export const JobDetailPage: FC<JobDetailProps> = ({ job }) => {
     Boolean(job.qualifications_text.trim()) &&
     !isQualificationsDuplicate(job.qualifications_text, job.description_text);
 
-  const body = job.description_text ? truncatePostingText(job.description_text, 12_000) : null;
+  const body = job.description_text
+    ? truncatePostingText(job.description_text, APP_CONFIG.ui.detailDescriptionMaxChars)
+    : null;
 
   const groupedLocations =
     job.locations.length > 6

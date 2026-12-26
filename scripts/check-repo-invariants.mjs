@@ -129,7 +129,14 @@ if (exists("data/catalog-tracker.json")) {
   errors.push("Obsolete file present: data/catalog-tracker.json (use data/research-backlog.json)");
 }
 if (exists("docs/catalog.md")) {
-  errors.push("Obsolete file present: docs/catalog.md (source of truth is src/config/companies/)");
+  errors.push(
+    "Obsolete file present: docs/catalog.md (source of truth is data/companies.json -> D1)"
+  );
+}
+if (exists("src/config/companies")) {
+  errors.push(
+    "Obsolete directory present: src/config/companies/ (use data/companies.json + npm run db:seed)"
+  );
 }
 
 function walkFiles(dir, predicate) {

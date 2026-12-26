@@ -22,10 +22,10 @@ CODE_EXACT = {
     "devenv.nix",
     "devenv.yaml",
 }
-DOC_PREFIXES = ("docs/",)
-DOC_DIRS = {"docs"}
+DOC_PREFIXES = (".agents/skills/",)
+DOC_DIRS = set()
 DOC_EXACT = {"README.md", "AGENTS.md", "data/research-backlog.json"}
-COMPANY_CONFIG_PREFIX = "src/config/companies/"
+COMPANY_CONFIG_PREFIX = "data/companies.json"
 
 
 def _normalize_rel(path_str: str, cwd: Path) -> str:

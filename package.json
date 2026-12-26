@@ -1,5 +1,5 @@
 {
-  "name": "ohio-aero-jobs",
+  "name": "job-board",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -15,6 +15,7 @@
     "arch": "depcruise --config .dependency-cruiser.cjs src cloudflare.config.ts",
     "knip": "knip",
     "invariants": "node scripts/check-repo-invariants.mjs",
+    "db:seed": "node scripts/seed-companies.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",

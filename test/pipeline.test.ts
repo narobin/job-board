@@ -1,9 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { CompanyDirectoryRow } from "../src/db/companies.ts";
 import { extractBalancedElementInnerHtml, extractMainContentText } from "../src/extract/html.ts";
 import { isPlaceholderLocation, normalizeLocations } from "../src/extract/locations.ts";
 import { reparseCompanyFromR2 } from "../src/jobs/reparse-company.ts";
-import { attachDetailMode } from "../src/routes/shared.ts";
 import { createScrapeContext } from "../src/scrapers/http.ts";
 import {
   buildDetailFromJsonLd,
@@ -144,46 +142,11 @@ describe("reparseCompanyFromR2 safety", () => {
   });
 });
 
-function baseRow(slug: string): CompanyDirectoryRow {
-  return {
-    slug,
-    name: slug,
-    enabled: 1,
-    website_url: "https://example.com",
-    careers_url: "https://example.com/careers",
-    ohio_locations_json: "[]",
-    sectors_json: "[]",
-    adapter_type: "oracle_hcm",
-    description: null,
-    last_scraped_at: null,
-    last_status: null,
-    last_job_count: null,
-    last_error: null,
-    active_count: 0,
-    intern_count: 0,
-    ohio_count: 0,
-    pending_details_count: 0,
-  };
-}
-
-describe("shared formatting, detail-mode, and normalize helpers", () => {
+describe("shared formatting and normalize helpers", () => {
   it("formats standard daily UTC crons and leaves others intact", () => {
     expect(formatCronUtcSummary("0 6 * * *")).toBe("daily 06:00 UTC");
     expect(formatCronUtcSummary("30 14 * * *")).toBe("daily 14:30 UTC");
     expect(formatCronUtcSummary("0 */6 * * *")).toBe("0 */6 * * *");
-  });
-
-  it("derives detail_mode from adapter capabilities", () => {
-    const rows = attachDetailMode([
-      baseRow("centrus-energy"),
-      baseRow("ge-aerospace"),
-      baseRow("anduril"),
-    ]);
-    expect(rows.map((r) => [r.slug, r.detail_mode])).toEqual([
-      ["centrus-energy", "teaser"],
-      ["ge-aerospace", "full"],
-      ["anduril", "full"],
-    ]);
   });
 
   it("normalizes pay periods, merged locations, and JSON-LD postings", () => {

@@ -1,9 +1,9 @@
 ---
 name: local-d1-dev
-description: Use when starting cf dev, applying local D1 SQLite migrations, running /__dev/* trigger endpoints, or verifying the built Worker bundle with Miniflare.
+description: Use when starting cf dev, applying local D1 SQLite migrations, seeding data/companies.json into D1, running /__dev/* endpoints, configuring USAJobs/R2 ops, or troubleshooting scrapers.
 ---
 
-# Local D1 & Worker Development
+# Local D1, Seeding & Worker Operations
 
 ## Steps
 
@@ -16,26 +16,57 @@ description: Use when starting cf dev, applying local D1 SQLite migrations, runn
    ```bash
    devenv shell -- node .agents/skills/local-d1-dev/scripts/apply-local-migrations.mjs
    ```
-   This applies sorted `*.sql` files from `migrations/` and records each applied filename in `d1_migrations`.
-3. **Use `/__dev/*` trigger endpoints** (default port `5173`):
-   - `POST /__dev/sync` — sync `src/config/companies/` into D1 (marks removed configs `enabled = 0`)
+   This applies sorted `*.sql` files from `migrations/` (with foreign keys toggled off during table rebuilds) and records each filename in `d1_migrations`.
+3. **Seed `data/companies.json` into D1** (validates against `CompanyConfigSchema` and `data/research-backlog.json` disjointness; never overwrites scrape status columns):
+   ```bash
+   devenv shell -- npm run db:seed -- --dry-run   # validate & preview diff
+   devenv shell -- npm run db:seed -- --local     # apply to local Miniflare SQLite
+   devenv shell -- npm run db:seed -- --remote    # print/apply SQL via `cf d1 execute`
+   ```
+4. **Use `/__dev/*` trigger endpoints** (default port `5173`, `ENVIRONMENT === "development"` only):
    - `POST /__dev/scrape` — scrape all enabled companies inline
    - `POST /__dev/scrape?mode=queue` — enqueue all enabled companies onto `SCRAPE_QUEUE`
    - `POST /__dev/scrape/<slug>?maxDetails=5` — scrape a single company with bounded detail fetches
    - `POST /__dev/reparse/<slug>` — re-run deterministic extraction from R2 payloads without HTTP
    - `POST /__dev/enrich/<jobId>` — test Clef AI enrichment on a single job
-4. **Automated Worker bundle verification** (when not testing interactively):
+5. **Automated Worker bundle verification** (when not testing interactively):
    ```bash
    devenv shell -- npm run build
    ```
-   Then run Miniflare against the built bundle at `.cloudflare/output/v1/workers/default/bundle/index.js`.
-5. **Run verification suite** before finishing:
+   Then run Miniflare against `.cloudflare/output/v1/workers/default/bundle/index.js`.
+6. **Run full verification** before finishing:
    ```bash
    devenv shell -- npm run check
    ```
 
-## Gotchas
+## Operations Reference
 
-- **`cf dev` in background shells:** In non-TTY backgrounded shells, `cf dev` may bind TCP without flushing HTTP responses. Run `npm run dev` in an interactive terminal, or build with `npm run build` and dispatch via Miniflare for automated checks.
-- **`cf d1 list --local` returns `[]`:** Until a remote D1 UUID `id` is configured in `cloudflare.config.ts`, `cf d1 migrations apply` rejects non-UUID names; use `apply-local-migrations.mjs` for local SQLite state.
-- **`/__dev/*` guard:** All `/__dev/*` routes in `src/routes/dev.ts` return `404` unless `ENVIRONMENT === "development"`.
+### Enabling USAJobs (`afrl-usajobs`, `nasa-glenn-pathways`)
+
+1. Request a free API key at https://developer.usajobs.gov/.
+2. Copy `.dev.vars.example` to `.dev.vars` (gitignored) and populate `USAJOBS_API_KEY` and `USAJOBS_USER_AGENT` (your registered email). Set both as Worker secrets in production via `cf`.
+3. Both secret bindings are declared unconditionally in `cloudflare.config.ts` so `cf dev` loads them from `.dev.vars`.
+
+### Production R2 Lifecycle Rules
+
+Configure once in the Cloudflare dashboard or via `cf`:
+
+- `raw/` prefix: expire after **45 days** (safety net for orphaned objects)
+- `debug/` prefix: expire after **7 days**
+- Incomplete multipart uploads: abort after **7 days**
+
+### CI & Pre-Commit Hooks
+
+- `.github/workflows/ci.yml` runs `npm run check`, `npm audit --omit=dev --audit-level=high`, and `gitleaks`.
+- `devenv.nix` installs `end-of-file-fixer`, `trim-trailing-whitespace`, `gitleaks`, `oxfmt --check`, `oxlint`, `repo-invariants`, and `actionlint`.
+
+## Gotchas & Troubleshooting
+
+- **`cf dev` in background shells:** May bind TCP without flushing HTTP responses; run in an interactive terminal or verify built bundles via Miniflare.
+- **`cf d1 list --local` returns `[]`:** Use `apply-local-migrations.mjs` and `npm run db:seed -- --local` for local Miniflare SQLite state.
+- **Eightfold HTTP `429` (`eaton`, `caci`):** PCSX hard-caps `pageSize` at `10`. Keep `pageDelayMs: 1200` and bounded `maxPages`; partial progress is saved with `skipped_sanity`.
+- **Large Greenhouse boards (`anduril`):** `?content=true` exceeds 47 MB. Use `includeContent: false` with bounded `maxDetailFetches`.
+- **`status = 'skipped_sanity'`:** Usually caused by `maxPages` capping below `total`, mid-pagination `429`, or a >60% board drop. Check `error_message` on `/status`.
+- **Missing Ohio matches:** Inspect raw strings in `job_locations.location_raw` (e.g., ISO `US-OH` codes handled in `src/extract/locations.ts`).
+- **`*.icims.com` DNS / client-side Algolia (`peraton`):** Keep `enabled: false` with `pausedReason` set in `data/companies.json`.
+- **`/__dev/*` guard:** All `/__dev/*` routes return `404` outside `ENVIRONMENT === "development"`.

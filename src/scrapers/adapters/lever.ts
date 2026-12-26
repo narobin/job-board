@@ -1,4 +1,4 @@
-import type { CompanyConfig } from "../../config/companies/schema.ts";
+import type { CompanyConfig } from "../../types/company.ts";
 import type { RawJobDetail, RawJobSummary } from "../../types/domain.ts";
 import { asFiniteNumber, asNonEmptyString, isRecord } from "../../utils/json.ts";
 import { mapPayPeriod } from "../normalize.ts";

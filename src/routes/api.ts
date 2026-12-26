@@ -1,11 +1,11 @@
 import { Hono } from "hono";
-import { listCompaniesDirectory } from "../db/companies.ts";
+import { APP_CONFIG } from "../config/app.config.ts";
+import { listCompaniesDirectory, listCompanyLocations } from "../db/companies.ts";
 import { getJobDetailById, getSearchFacets, searchJobs } from "../db/jobs.ts";
 import { getRecentScrapeRuns } from "../db/runs.ts";
 import type { AppEnv } from "../types/env.ts";
 import { parseSearchFiltersFromParams } from "../utils/format.ts";
 import {
-  attachDetailMode,
   CACHE_CONTROL_DETAIL,
   CACHE_CONTROL_FEED,
   CACHE_CONTROL_STATUS,
@@ -53,12 +53,20 @@ apiRoutes.get("/companies", async (c) => {
   return c.json({ companies });
 });
 
+apiRoutes.get("/companies/:slug/locations", async (c) => {
+  const slug = c.req.param("slug");
+  const ohioOnly = c.req.query("state")?.toUpperCase() === "OH";
+  const all = await listCompanyLocations(c.env.DB, slug);
+  const locations = ohioOnly ? all.filter((l) => l.state === "OH") : all;
+  setCacheControl(c, CACHE_CONTROL_FEED);
+  return c.json({ slug, locations });
+});
+
 apiRoutes.get("/status", async (c) => {
-  const [rawCompanies, runs] = await Promise.all([
+  const [companies, runs] = await Promise.all([
     listCompaniesDirectory(c.env.DB),
-    getRecentScrapeRuns(c.env.DB, 50),
+    getRecentScrapeRuns(c.env.DB, APP_CONFIG.db.recentRunsLimit),
   ]);
-  const companies = attachDetailMode(rawCompanies);
   setCacheControl(c, CACHE_CONTROL_STATUS);
   return c.json({ companies, runs });
 });

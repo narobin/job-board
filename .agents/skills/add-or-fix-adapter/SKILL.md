@@ -9,10 +9,11 @@ description: Use when creating, modifying, or debugging ATS adapters under src/s
 
 1. **Read the contracts** before editing:
    - `src/scrapers/types.ts` (`JobBoardAdapter`, `ScrapeContext`, `ListJobsResult`)
-   - `src/config/companies/schema.ts` (`AdapterConfigSchema`, `CompanyConfigSchema`)
+   - `src/config/company-schema.ts` (`AdapterConfigSchema`, `CompanyConfigSchema`)
+   - `src/types/company.ts` (`AdapterType`, `AdapterConfig`, `CompanyConfig`)
    - `src/scrapers/http.ts` (`createScrapeContext`, `HttpError`, bounded streaming & retries)
-2. **Add or update the config schema** (if introducing a new adapter or option):
-   - Define `<Name>AdapterConfigSchema` in `src/config/companies/schema.ts` and include it in `AdapterConfigSchema`.
+2. **Add or update the config schema and type** (if introducing a new adapter or option):
+   - Add the variant to `src/types/company.ts`, `ADAPTER_TYPES` in `src/db/companies.ts`, and `AdapterConfigSchema` in `src/config/company-schema.ts`.
 3. **Implement the adapter** in `src/scrapers/adapters/<name>.ts`:
    - Satisfy `JobBoardAdapter` (`type`, `listJobs`, optional `needsExternalDetail`, optional `fetchJobDetail`, and `parseRawPayload` so offline R2 reparsing reuses the adapter's logic).
    - Reuse shared helpers from `src/scrapers/normalize.ts` (`mapPayPeriod`, `extractJsonLdLocationHints`, `buildDetailFromJsonLd`, `mergeLocationHints`, `extractArrayLocationStrings`).
@@ -23,7 +24,7 @@ description: Use when creating, modifying, or debugging ATS adapters under src/s
 7. **Verify live and run full checks**:
    - Test against a live company slug using `POST /__dev/scrape/<slug>?maxDetails=5` in local dev.
    - Run `devenv shell -- npm run check`.
-8. **Update `data/research-backlog.json` and `README.md` if company configs changed** (keep shipped companies strictly in `src/config/companies/` and disjoint from `data/research-backlog.json` `candidates`).
+8. **Update `data/companies.json`, `data/research-backlog.json`, and `README.md` if company configs changed**, then re-seed with `npm run db:seed -- --local`.
 
 ## Gotchas
 

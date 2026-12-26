@@ -2,9 +2,6 @@ import { APP_CONFIG } from "../config/app.config.ts";
 import type { AppEnv } from "../types/env.ts";
 import type { ScrapeContext } from "./types.ts";
 
-const MAX_RESPONSE_BYTES = 12_000_000;
-const MAX_RETRY_AFTER_MS = 30_000;
-
 export class HttpError extends Error {
   status: number;
   url: string;
@@ -33,11 +30,11 @@ function parseRetryAfterMs(header: string | null): number | undefined {
   if (!header) return undefined;
   const trimmed = header.trim();
   if (/^\d+$/.test(trimmed)) {
-    return Math.min(MAX_RETRY_AFTER_MS, Number.parseInt(trimmed, 10) * 1000);
+    return Math.min(APP_CONFIG.http.maxRetryAfterMs, Number.parseInt(trimmed, 10) * 1000);
   }
   const dateMs = Date.parse(trimmed);
   if (!Number.isNaN(dateMs)) {
-    return Math.min(MAX_RETRY_AFTER_MS, Math.max(500, dateMs - Date.now()));
+    return Math.min(APP_CONFIG.http.maxRetryAfterMs, Math.max(500, dateMs - Date.now()));
   }
   return undefined;
 }
@@ -48,9 +45,9 @@ function computeBackoffMs(attempt: number, status?: number, retryAfterMs?: numbe
     status === 429
       ? Math.max(2000, APP_CONFIG.http.retryBaseDelayMs * 4)
       : APP_CONFIG.http.retryBaseDelayMs;
-  const exp = Math.min(MAX_RETRY_AFTER_MS, base * 2 ** attempt);
+  const exp = Math.min(APP_CONFIG.http.maxRetryAfterMs, base * 2 ** attempt);
   const jitter = Math.floor(Math.random() * 400);
-  return Math.min(MAX_RETRY_AFTER_MS, exp + jitter);
+  return Math.min(APP_CONFIG.http.maxRetryAfterMs, exp + jitter);
 }
 
 async function readBoundedText(response: Response, maxBytes: number): Promise<string> {
@@ -156,7 +153,7 @@ export function createScrapeContext(
       if (!headers.has("Accept")) headers.set("Accept", "application/json");
       const res = await fetchWithRetry(url, { ...init, headers }, timeoutMs);
       const contentType = res.headers.get("Content-Type")?.toLowerCase() ?? "";
-      const text = await readBoundedText(res, MAX_RESPONSE_BYTES);
+      const text = await readBoundedText(res, APP_CONFIG.http.maxResponseBytes);
       const trimmed = text.trimStart();
       if (contentType.includes("text/html") || trimmed.startsWith("<")) {
         const title = trimmed.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]?.trim();
@@ -169,7 +166,7 @@ export function createScrapeContext(
     },
     async fetchText(url: string, init?: RequestInit): Promise<string> {
       const res = await fetchWithRetry(url, init, timeoutMs);
-      return readBoundedText(res, MAX_RESPONSE_BYTES);
+      return readBoundedText(res, APP_CONFIG.http.maxResponseBytes);
     },
     sleep,
     log(level, msg, meta) {

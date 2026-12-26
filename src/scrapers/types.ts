@@ -1,4 +1,4 @@
-import type { AdapterType, CompanyConfig } from "../config/companies/schema.ts";
+import type { AdapterType, CompanyConfig } from "../types/company.ts";
 import type { RawJobDetail, RawJobSummary } from "../types/domain.ts";
 import type { AppEnv } from "../types/env.ts";
 

@@ -1,6 +1,5 @@
 import { Hono } from "hono";
-import { COMPANIES, getCompanyBySlug } from "../config/companies/index.ts";
-import { syncCompaniesToDb } from "../db/companies.ts";
+import { getCompanyConfigFromDb } from "../db/companies.ts";
 import { enrichJobById } from "../jobs/enrich-job.ts";
 import { triggerAllScrapes } from "../jobs/orchestrator.ts";
 import { reparseCompanyFromR2 } from "../jobs/reparse-company.ts";
@@ -20,11 +19,6 @@ devRoutes.use("*", async (c, next) => {
   return next();
 });
 
-devRoutes.post("/sync", async (c) => {
-  await syncCompaniesToDb(c.env.DB, COMPANIES);
-  return c.json({ ok: true, synced: COMPANIES.length });
-});
-
 devRoutes.post("/scrape", async (c) => {
   const inline = c.req.query("mode") !== "queue";
   const result = await triggerAllScrapes(c.env, "dev", { inline });
@@ -33,9 +27,12 @@ devRoutes.post("/scrape", async (c) => {
 
 devRoutes.post("/scrape/:slug", async (c) => {
   const slug = c.req.param("slug");
-  const company = getCompanyBySlug(slug);
+  const company = await getCompanyConfigFromDb(c.env.DB, slug);
   if (!company) {
-    return c.json({ error: `Unknown company slug: ${slug}` }, 404);
+    return c.json(
+      { error: `Unknown company slug in D1: ${slug} (run npm run db:seed -- --local)` },
+      404
+    );
   }
   const maxDetailsRaw = c.req.query("maxDetails");
   const maxDetails = maxDetailsRaw ? Number.parseInt(maxDetailsRaw, 10) : undefined;
@@ -47,9 +44,9 @@ devRoutes.post("/scrape/:slug", async (c) => {
 
 devRoutes.post("/reparse/:slug", async (c) => {
   const slug = c.req.param("slug");
-  const company = getCompanyBySlug(slug);
+  const company = await getCompanyConfigFromDb(c.env.DB, slug);
   if (!company) {
-    return c.json({ error: `Unknown company slug: ${slug}` }, 404);
+    return c.json({ error: `Unknown company slug in D1: ${slug}` }, 404);
   }
   const result = await reparseCompanyFromR2(c.env, company);
   return c.json({ ok: true, companySlug: slug, ...result });

@@ -1,5 +1,6 @@
 import { Hono } from "hono";
-import { getCompanyBySlug } from "./config/companies/index.ts";
+import { APP_CONFIG } from "./config/app.config.ts";
+import { getCompanyConfigFromDb } from "./db/companies.ts";
 import { handleEnrichQueueMessage } from "./jobs/enrich-job.ts";
 import { triggerAllScrapes } from "./jobs/orchestrator.ts";
 import { scrapeCompany } from "./jobs/scrape-company.ts";
@@ -62,7 +63,7 @@ export default {
     batch: MessageBatch<ScrapeQueueMessage | EnrichQueueMessage>,
     env: AppEnv
   ): Promise<void> {
-    if (batch.queue === "ohio-aero-scrape-dlq") {
+    if (batch.queue === APP_CONFIG.scrapeDlqName) {
       for (const message of batch.messages) {
         console.error(
           JSON.stringify({
@@ -82,7 +83,7 @@ export default {
       try {
         const body = message.body;
         if (body.kind === "scrape_company") {
-          const company = getCompanyBySlug(body.companySlug);
+          const company = await getCompanyConfigFromDb(env.DB, body.companySlug);
           if (!company) {
             console.warn(
               JSON.stringify({

@@ -1,25 +1,23 @@
 import type { FC } from "hono/jsx";
 import { APP_CONFIG } from "../config/app.config.ts";
-import type { CompanyDirectoryRow } from "../db/companies.ts";
+import type { CompanyDirectoryRow, CompanyLocationRow } from "../db/companies.ts";
 import type { JobListItem } from "../db/jobs.ts";
-import { parseJsonStringArray } from "../utils/json.ts";
 import { JobRow } from "./components/job-row.tsx";
 import { Layout } from "./layout.tsx";
 
 interface CompaniesPageProps {
   companies: CompanyDirectoryRow[];
+  allSectors: string[];
   q?: string | undefined;
   sector?: string | undefined;
 }
 
-export const CompaniesDirectoryPage: FC<CompaniesPageProps> = ({ companies, q, sector }) => {
-  const allSectors = new Set<string>();
-  for (const c of companies) {
-    for (const s of parseJsonStringArray(c.sectors_json)) {
-      allSectors.add(s);
-    }
-  }
-
+export const CompaniesDirectoryPage: FC<CompaniesPageProps> = ({
+  companies,
+  allSectors,
+  q,
+  sector,
+}) => {
   return (
     <Layout title="Companies" activeNav="companies" width="feed">
       <div class="page-head">
@@ -40,7 +38,7 @@ export const CompaniesDirectoryPage: FC<CompaniesPageProps> = ({ companies, q, s
         />
         <select name="sector" aria-label="Sector filter">
           <option value="">All sectors</option>
-          {[...allSectors].toSorted().map((s) => (
+          {allSectors.map((s) => (
             <option value={s} selected={sector === s}>
               {s}
             </option>
@@ -60,41 +58,38 @@ export const CompaniesDirectoryPage: FC<CompaniesPageProps> = ({ companies, q, s
         </div>
       ) : (
         <ul class="company-list">
-          {companies.map((c) => {
-            const ohLocs = parseJsonStringArray(c.ohio_locations_json);
-            return (
-              <li class="company-row">
-                <div class="company-row-main">
-                  <div class="company-row-title">
-                    <a href={`/companies/${c.slug}`}>{c.name}</a>
-                    <span class="company-sites">{ohLocs.join(" · ")}</span>
-                  </div>
-                  {c.description && <p class="company-desc">{c.description}</p>}
+          {companies.map((c) => (
+            <li class="company-row">
+              <div class="company-row-main">
+                <div class="company-row-title">
+                  <a href={`/companies/${c.slug}`}>{c.name}</a>
+                  <span class="company-sites">{c.ohio_locations.join(" · ")}</span>
                 </div>
-                <div class="company-row-side">
-                  <div class="company-counts">
-                    <span>
-                      <strong>{c.intern_count}</strong> intern
-                    </span>
-                    <span class={c.ohio_count > 0 ? "oh-count" : ""}>
-                      <strong>{c.ohio_count}</strong> OH
-                    </span>
-                    <span>
-                      <strong>{c.active_count}</strong> US
-                    </span>
-                  </div>
-                  <a
-                    href={c.careers_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="company-careers-link"
-                  >
-                    careers ↗
-                  </a>
+                {c.description && <p class="company-desc">{c.description}</p>}
+              </div>
+              <div class="company-row-side">
+                <div class="company-counts">
+                  <span>
+                    <strong>{c.intern_count}</strong> intern
+                  </span>
+                  <span class={c.ohio_count > 0 ? "oh-count" : ""}>
+                    <strong>{c.ohio_count}</strong> OH
+                  </span>
+                  <span>
+                    <strong>{c.active_count}</strong> US
+                  </span>
                 </div>
-              </li>
-            );
-          })}
+                <a
+                  href={c.careers_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="company-careers-link"
+                >
+                  careers ↗
+                </a>
+              </div>
+            </li>
+          ))}
         </ul>
       )}
     </Layout>
@@ -104,11 +99,15 @@ export const CompaniesDirectoryPage: FC<CompaniesPageProps> = ({ companies, q, s
 interface CompanyProfileProps {
   company: CompanyDirectoryRow;
   jobs: JobListItem[];
+  locations: CompanyLocationRow[];
   tab: "intern" | "ohio" | "all";
 }
 
-export const CompanyProfilePage: FC<CompanyProfileProps> = ({ company, jobs, tab }) => {
-  const ohLocs = parseJsonStringArray(company.ohio_locations_json);
+export const CompanyProfilePage: FC<CompanyProfileProps> = ({ company, jobs, locations, tab }) => {
+  const ohioLocs =
+    company.ohio_locations.length > 0
+      ? company.ohio_locations
+      : locations.filter((l) => l.state === "OH").map((l) => l.display_name);
 
   return (
     <Layout title={company.name} activeNav="companies" width="feed">
@@ -119,7 +118,12 @@ export const CompanyProfilePage: FC<CompanyProfileProps> = ({ company, jobs, tab
       <header class="profile-head">
         <div>
           <h1>{company.name}</h1>
-          <div class="company-sites">{ohLocs.join(" · ")}</div>
+          <div class="company-sites">
+            {ohioLocs.join(" · ")}
+            {locations.length > ohioLocs.length && (
+              <span class="muted"> · {locations.length} known offices total</span>
+            )}
+          </div>
         </div>
         <a
           href={company.careers_url}
@@ -184,7 +188,7 @@ export const CompanyProfilePage: FC<CompanyProfileProps> = ({ company, jobs, tab
       ) : (
         <ul class="job-feed">
           {jobs.map((job) => (
-            <JobRow job={job} hideCompany focusState={tab === "ohio" ? "OH" : undefined} />
+            <JobRow job={job} hideCompany />
           ))}
         </ul>
       )}

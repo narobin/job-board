@@ -1,5 +1,5 @@
 import { APP_CONFIG } from "../../config/app.config.ts";
-import type { CompanyConfig } from "../../config/companies/schema.ts";
+import type { CompanyConfig } from "../../types/company.ts";
 import type { RawJobDetail, RawJobSummary } from "../../types/domain.ts";
 import { asNonEmptyString, isRecord } from "../../utils/json.ts";
 import { HttpError } from "../http.ts";

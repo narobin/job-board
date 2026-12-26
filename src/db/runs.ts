@@ -1,3 +1,5 @@
+import { APP_CONFIG } from "../config/app.config.ts";
+
 export type ScrapeRunStatus = "running" | "complete" | "failed" | "skipped_sanity";
 export type ScrapeTrigger = "cron" | "queue" | "dev" | "reparse";
 
@@ -128,7 +130,10 @@ export async function reapStaleScrapeRuns(db: D1Database, maxAgeMinutes: number)
   return res.meta.changes;
 }
 
-export async function getRecentScrapeRuns(db: D1Database, limit = 50): Promise<ScrapeRunRow[]> {
+export async function getRecentScrapeRuns(
+  db: D1Database,
+  limit = APP_CONFIG.db.recentRunsLimit
+): Promise<ScrapeRunRow[]> {
   const res = await db
     .prepare(`SELECT * FROM scrape_runs ORDER BY started_at DESC, id DESC LIMIT ?`)
     .bind(limit)

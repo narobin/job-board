@@ -1,4 +1,4 @@
--- 0002_scrape_observability.sql
+-- 0003_scrape_observability.sql
 -- Adds run-level observability metrics to scrape_runs.
 
 ALTER TABLE scrape_runs ADD COLUMN pending_details_count INTEGER NOT NULL DEFAULT 0;

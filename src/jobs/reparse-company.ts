@@ -1,4 +1,5 @@
-import type { CompanyConfig } from "../config/companies/schema.ts";
+import { APP_CONFIG } from "../config/app.config.ts";
+import type { CompanyConfig } from "../types/company.ts";
 import { upsertExtractedJob } from "../db/jobs.ts";
 import { createScrapeRun, finishScrapeRun } from "../db/runs.ts";
 import { extractJobDeterministically } from "../extract/deterministic.ts";
@@ -45,7 +46,7 @@ export async function reparseCompanyFromR2(
   const now = new Date().toISOString();
   const locationIdCache = new Map<string, number>();
 
-  await forEachWithConcurrency(rows.results, 6, async (row) => {
+  await forEachWithConcurrency(rows.results, APP_CONFIG.ingest.reparseConcurrency, async (row) => {
     try {
       const payload = await getRawPayload(env.RAW_BUCKET, row.r2_key);
       if (!payload) {

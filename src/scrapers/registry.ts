@@ -1,4 +1,4 @@
-import type { AdapterType } from "../config/companies/schema.ts";
+import type { AdapterType } from "../types/company.ts";
 import { ashbyAdapter } from "./adapters/ashby.ts";
 import { eightfoldAdapter } from "./adapters/eightfold.ts";
 import { greenhouseAdapter } from "./adapters/greenhouse.ts";

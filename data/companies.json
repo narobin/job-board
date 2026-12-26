@@ -1,0 +1,1354 @@
+[
+  {
+    "slug": "ge-aerospace",
+    "name": "GE Aerospace",
+    "enabled": true,
+    "websiteUrl": "https://www.geaerospace.com",
+    "careersUrl": "https://careers.geaerospace.com/global/en/search-results",
+    "ohioLocations": ["Evendale, OH", "Cincinnati, OH", "Dayton, OH", "Peebles, OH"],
+    "sectors": ["propulsion", "defense", "manufacturing", "materials", "research"],
+    "description": "Jet engine and aerospace propulsion leader headquartered in Evendale (Greater Cincinnati) with test sites in Ohio.",
+    "fetchMode": "http",
+    "maxDetailFetches": 200,
+    "adapter": {
+      "type": "phenom",
+      "origin": "https://careers.geaerospace.com",
+      "widgetsPath": "/widgets",
+      "lang": "en_global",
+      "country": "global",
+      "pageName": "search-results",
+      "pageId": "page11",
+      "siteType": "external",
+      "pageSize": 50,
+      "maxPages": 25,
+      "selectedFields": {
+        "country": ["United States of America"]
+      },
+      "jobPathPrefix": "/global/en/job/",
+      "fetchDetails": true
+    }
+  },
+  {
+    "slug": "honeywell",
+    "name": "Honeywell Aerospace",
+    "enabled": true,
+    "websiteUrl": "https://aerospace.honeywell.com",
+    "careersUrl": "https://careers.honeywell.com",
+    "ohioLocations": ["Urbana, OH", "Heath, OH", "Independence, OH"],
+    "sectors": ["avionics", "propulsion", "systems", "manufacturing"],
+    "description": "Global aerospace supplier with avionics, mechanical systems, and manufacturing sites across Ohio.",
+    "fetchMode": "http",
+    "maxDetailFetches": 200,
+    "adapter": {
+      "type": "oracle_hcm",
+      "host": "icfcjb.fa.ocs.oraclecloud.com",
+      "siteNumber": "CX_1",
+      "lang": "en",
+      "pageSize": 50,
+      "maxPages": 25,
+      "fetchDetails": true
+    }
+  },
+  {
+    "slug": "snc",
+    "name": "Sierra Nevada Corporation (SNC)",
+    "enabled": true,
+    "websiteUrl": "https://www.sncorp.com",
+    "careersUrl": "https://snc.wd1.myworkdayjobs.com/SNC_External_Career_Site",
+    "ohioLocations": ["Dayton, OH", "Vandalia, OH", "Beavercreek, OH"],
+    "sectors": ["defense", "avionics", "space", "systems", "structures"],
+    "description": "Aerospace and national security contractor with major aircraft integration and engineering operations near Dayton.",
+    "fetchMode": "http",
+    "maxDetailFetches": 400,
+    "adapter": {
+      "type": "workday",
+      "host": "snc.wd1.myworkdayjobs.com",
+      "tenant": "snc",
+      "site": "SNC_External_Career_Site",
+      "pageSize": 20,
+      "fetchDetails": true,
+      "maxPages": 30
+    }
+  },
+  {
+    "slug": "rtx-collins",
+    "name": "Collins Aerospace (RTX)",
+    "enabled": true,
+    "websiteUrl": "https://www.rtx.com/collins-aerospace",
+    "careersUrl": "https://globalhr.wd5.myworkdayjobs.com/REC_RTX_Ext_Gateway",
+    "ohioLocations": ["Troy, OH"],
+    "sectors": ["structures", "manufacturing", "defense", "systems"],
+    "description": "RTX shared Workday gateway covering Collins Aerospace (Landing Systems in Troy, OH), Pratt & Whitney, and Raytheon.",
+    "maxDetailFetches": 100,
+    "fetchMode": "http",
+    "adapter": {
+      "type": "workday",
+      "host": "globalhr.wd5.myworkdayjobs.com",
+      "tenant": "globalhr",
+      "site": "REC_RTX_Ext_Gateway",
+      "pageSize": 20,
+      "fetchDetails": true,
+      "maxPages": 180
+    }
+  },
+  {
+    "slug": "northrop-grumman",
+    "name": "Northrop Grumman",
+    "enabled": true,
+    "websiteUrl": "https://www.northropgrumman.com",
+    "careersUrl": "https://ngc.wd1.myworkdayjobs.com/Northrop_Grumman_External_Site",
+    "ohioLocations": ["Cincinnati, OH", "Kettering, OH"],
+    "sectors": ["defense", "space", "avionics", "systems", "autonomy"],
+    "description": "Major aerospace and defense prime with engineering, cyber, and avionics operations in Cincinnati and Kettering, OH.",
+    "maxDetailFetches": 100,
+    "fetchMode": "http",
+    "adapter": {
+      "type": "workday",
+      "host": "ngc.wd1.myworkdayjobs.com",
+      "tenant": "ngc",
+      "site": "Northrop_Grumman_External_Site",
+      "pageSize": 20,
+      "fetchDetails": true,
+      "maxPages": 180
+    }
+  },
+  {
+    "slug": "bae-systems",
+    "name": "BAE Systems",
+    "enabled": true,
+    "websiteUrl": "https://www.baesystems.com",
+    "careersUrl": "https://jobs.baesystems.com/global/en/students-graduates",
+    "ohioLocations": ["Dayton, OH", "Fairborn, OH", "Wright-Patterson AFB, OH"],
+    "sectors": ["defense", "space", "avionics", "systems"],
+    "description": "Global defense prime supporting Space & Mission Systems and Electronic Warfare near Wright-Patterson AFB.",
+    "maxDetailFetches": 100,
+    "fetchMode": "http",
+    "adapter": {
+      "type": "phenom",
+      "origin": "https://jobs.baesystems.com",
+      "widgetsPath": "/widgets",
+      "lang": "en_global",
+      "country": "global",
+      "pageName": "search-results",
+      "pageId": "page11",
+      "siteType": "external",
+      "pageSize": 50,
+      "maxPages": 50,
+      "selectedFields": {
+        "country": ["United States"]
+      },
+      "jobPathPrefix": "/global/en/job/",
+      "fetchDetails": true
+    }
+  },
+  {
+    "slug": "boeing",
+    "name": "Boeing",
+    "enabled": true,
+    "websiteUrl": "https://www.boeing.com",
+    "careersUrl": "https://boeing.wd1.myworkdayjobs.com/EXTERNAL_CAREERS",
+    "ohioLocations": ["Heath, OH"],
+    "sectors": ["defense", "avionics", "manufacturing", "systems", "space"],
+    "description": "Major aerospace OEM operating guidance, navigation, and electronics fabrication in Heath, OH.",
+    "maxDetailFetches": 100,
+    "fetchMode": "http",
+    "adapter": {
+      "type": "workday",
+      "host": "boeing.wd1.myworkdayjobs.com",
+      "tenant": "boeing",
+      "site": "EXTERNAL_CAREERS",
+      "pageSize": 20,
+      "fetchDetails": true,
+      "maxPages": 60
+    }
+  },
+  {
+    "slug": "moog",
+    "name": "Moog Inc.",
+    "enabled": true,
+    "websiteUrl": "https://www.moog.com",
+    "careersUrl": "https://moog.wd5.myworkdayjobs.com/MOOG_External_Career_Site",
+    "ohioLocations": ["Orrville, OH", "Cleveland, OH"],
+    "sectors": ["defense", "systems", "manufacturing", "avionics"],
+    "description": "Aerospace, defense, and precision motion control supplier with facilities in Orrville and Greater Cleveland.",
+    "maxDetailFetches": 100,
+    "fetchMode": "http",
+    "adapter": {
+      "type": "workday",
+      "host": "moog.wd5.myworkdayjobs.com",
+      "tenant": "moog",
+      "site": "MOOG_External_Career_Site",
+      "pageSize": 20,
+      "fetchDetails": true,
+      "maxPages": 40
+    }
+  },
+  {
+    "slug": "standardaero",
+    "name": "StandardAero",
+    "enabled": true,
+    "websiteUrl": "https://www.standardaero.com",
+    "careersUrl": "https://cva.fa.us1.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/",
+    "ohioLocations": ["Cincinnati, OH", "Sharonville, OH", "Hillsboro, OH"],
+    "sectors": ["propulsion", "manufacturing", "defense"],
+    "description": "Major independent aerospace MRO provider performing engine/component repair and tooling across Southwest Ohio.",
+    "maxDetailFetches": 100,
+    "fetchMode": "http",
+    "adapter": {
+      "type": "oracle_hcm",
+      "host": "cva.fa.us1.oraclecloud.com",
+      "siteNumber": "CX_1",
+      "lang": "en",
+      "pageSize": 50,
+      "maxPages": 20,
+      "fetchDetails": true
+    }
+  },
+  {
+    "slug": "l3harris",
+    "name": "L3Harris Technologies",
+    "enabled": true,
+    "websiteUrl": "https://www.l3harris.com",
+    "careersUrl": "https://careers.l3harris.com/en/search-jobs",
+    "ohioLocations": ["Mason, OH"],
+    "sectors": ["defense", "avionics", "space", "systems", "manufacturing"],
+    "description": "Major defense and aerospace prime operating an engineering and manufacturing facility in Mason, OH.",
+    "maxDetailFetches": 60,
+    "fetchMode": "http",
+    "adapter": {
+      "type": "radancy",
+      "origin": "https://careers.l3harris.com",
+      "searchPath": "/en/search-jobs",
+      "resultsPath": "/en/search-jobs/results",
+      "recordsPerPage": 100,
+      "jobLinkPattern": "/en/job/",
+      "maxPages": 30,
+      "pageDelayMs": 300
+    }
+  },
+  {
+    "slug": "anduril",
+    "name": "Anduril Industries",
+    "enabled": true,
+    "websiteUrl": "https://www.anduril.com",
+    "careersUrl": "https://www.anduril.com/open-roles",
+    "ohioLocations": ["Pickaway County, OH", "Columbus, OH"],
+    "sectors": ["defense", "autonomy", "uas", "manufacturing", "systems"],
+    "description": "Defense technology company building Arsenal-1 hyperspectral autonomous manufacturing facility in Central Ohio.",
+    "fetchMode": "http",
+    "maxDetailFetches": 400,
+    "adapter": {
+      "type": "greenhouse",
+      "boardToken": "andurilindustries",
+      "includeContent": false
+    }
+  },
+  {
+    "slug": "leidos",
+    "name": "Leidos",
+    "enabled": true,
+    "websiteUrl": "https://www.leidos.com",
+    "careersUrl": "https://leidos.wd5.myworkdayjobs.com/External",
+    "ohioLocations": ["Dayton, OH", "Beavercreek, OH"],
+    "sectors": ["defense", "systems", "autonomy", "research"],
+    "description": "Defense and aerospace contractor supporting Wright-Patterson AFB modeling, simulation (AFSIM), and systems programs.",
+    "maxDetailFetches": 100,
+    "fetchMode": "http",
+    "adapter": {
+      "type": "workday",
+      "host": "leidos.wd5.myworkdayjobs.com",
+      "tenant": "leidos",
+      "site": "External",
+      "pageSize": 20,
+      "fetchDetails": true,
+      "maxPages": 120
+    }
+  },
+  {
+    "slug": "booz-allen",
+    "name": "Booz Allen Hamilton",
+    "enabled": true,
+    "websiteUrl": "https://www.boozallen.com",
+    "careersUrl": "https://bah.wd1.myworkdayjobs.com/BAH_Jobs",
+    "ohioLocations": ["Dayton, OH", "Beavercreek, OH"],
+    "sectors": ["defense", "systems", "avionics", "research"],
+    "description": "Defense engineering and consulting firm with major Dayton/Beavercreek footprint supporting WPAFB systems and EW.",
+    "maxDetailFetches": 100,
+    "fetchMode": "http",
+    "adapter": {
+      "type": "workday",
+      "host": "bah.wd1.myworkdayjobs.com",
+      "tenant": "bah",
+      "site": "BAH_Jobs",
+      "pageSize": 20,
+      "fetchDetails": true,
+      "maxPages": 120
+    }
+  },
+  {
+    "slug": "caci",
+    "name": "CACI International",
+    "enabled": true,
+    "websiteUrl": "https://www.caci.com",
+    "careersUrl": "https://searchcareers.caci.com/careers",
+    "ohioLocations": ["Dayton, OH", "Beavercreek, OH"],
+    "sectors": ["defense", "systems", "research"],
+    "description": "Defense and national security engineering firm recruiting in the Dayton/Beavercreek corridor.",
+    "maxDetailFetches": 50,
+    "fetchMode": "http",
+    "adapter": {
+      "type": "eightfold",
+      "origin": "https://searchcareers.caci.com",
+      "domain": "caci.com",
+      "location": "United States",
+      "pageSize": 10,
+      "maxPages": 160,
+      "pageDelayMs": 1200,
+      "fetchDetails": true
+    }
+  },
+  {
+    "slug": "radiance-tech",
+    "name": "Radiance Technologies",
+    "enabled": true,
+    "websiteUrl": "https://www.radiancetech.com",
+    "careersUrl": "https://radiancetech.wd12.myworkdayjobs.com/Radiance_External",
+    "ohioLocations": ["Beavercreek, OH", "Dayton, OH"],
+    "sectors": ["defense", "space", "systems", "research"],
+    "description": "Employee-owned defense contractor with major Beavercreek hub supporting NASIC at Wright-Patterson AFB.",
+    "maxDetailFetches": 100,
+    "fetchMode": "http",
+    "adapter": {
+      "type": "workday",
+      "host": "radiancetech.wd12.myworkdayjobs.com",
+      "tenant": "radiancetech",
+      "site": "Radiance_External",
+      "pageSize": 20,
+      "fetchDetails": true,
+      "maxPages": 25
+    }
+  },
+  {
+    "slug": "aerospace-corp",
+    "name": "The Aerospace Corporation",
+    "enabled": true,
+    "websiteUrl": "https://aerospace.org",
+    "careersUrl": "https://aero.wd5.myworkdayjobs.com/External",
+    "ohioLocations": ["Wright-Patterson AFB, OH"],
+    "sectors": ["space", "defense", "systems", "research"],
+    "description": "Nonprofit space FFRDC operating on-site support at Wright-Patterson Air Force Base near Dayton, OH.",
+    "maxDetailFetches": 100,
+    "fetchMode": "http",
+    "adapter": {
+      "type": "workday",
+      "host": "aero.wd5.myworkdayjobs.com",
+      "tenant": "aero",
+      "site": "External",
+      "pageSize": 20,
+      "fetchDetails": true,
+      "maxPages": 35
+    }
+  },
+  {
+    "slug": "battelle",
+    "name": "Battelle Memorial Institute",
+    "enabled": true,
+    "websiteUrl": "https://www.battelle.org",
+    "careersUrl": "https://jobs.battelle.org/us/en/search-results",
+    "ohioLocations": ["Columbus, OH", "West Jefferson, OH"],
+    "sectors": ["research", "defense", "materials", "systems"],
+    "description": "Nonprofit applied science & technology R&D institute headquartered in Columbus, OH (major aerospace/defense programs).",
+    "fetchMode": "http",
+    "maxDetailFetches": 200,
+    "adapter": {
+      "type": "phenom",
+      "origin": "https://jobs.battelle.org",
+      "widgetsPath": "/widgets",
+      "lang": "en_us",
+      "country": "us",
+      "pageName": "search-results",
+      "pageId": "page11",
+      "siteType": "external",
+      "pageSize": 50,
+      "maxPages": 20,
+      "selectedFields": {},
+      "jobPathPrefix": "/us/en/job/",
+      "fetchDetails": true
+    }
+  },
+  {
+    "slug": "afrl-usajobs",
+    "name": "Air Force Research Laboratory",
+    "enabled": true,
+    "websiteUrl": "https://www.afrl.af.mil",
+    "careersUrl": "https://www.usajobs.gov",
+    "ohioLocations": ["Wright-Patterson AFB, OH", "Dayton, OH"],
+    "sectors": ["research", "defense", "propulsion", "materials", "autonomy", "space"],
+    "description": "Federal aerospace research laboratory headquartered at Wright-Patterson AFB in Dayton, Ohio.",
+    "fetchMode": "http",
+    "adapter": {
+      "type": "usajobs",
+      "organizationCodes": ["AF1M", "AF"],
+      "keywords": [],
+      "locationName": "Ohio",
+      "resultsPerPage": 250,
+      "maxPages": 3
+    }
+  },
+  {
+    "slug": "peraton",
+    "name": "Peraton",
+    "enabled": false,
+    "pausedReason": "search-jobs is JS/Algolia-rendered and careers-peraton.icims.com DNS is unreachable in this environment; inspect Algolia or use Browser Rendering later",
+    "websiteUrl": "https://www.peraton.com",
+    "careersUrl": "https://www.careers.peraton.com/search-jobs",
+    "ohioLocations": ["Dayton, OH", "Beavercreek, OH"],
+    "sectors": ["defense", "systems", "space"],
+    "description": "National security and defense contractor hiring systems, software, and engineering interns near Wright-Patterson AFB.",
+    "maxDetailFetches": 60,
+    "fetchMode": "http",
+    "adapter": {
+      "type": "radancy",
+      "origin": "https://www.careers.peraton.com",
+      "searchPath": "/search-jobs",
+      "jobLinkPattern": "/jobs/",
+      "maxPages": 10,
+      "pageDelayMs": 300
+    }
+  },
+  {
+    "slug": "str",
+    "name": "STR (Systems & Technology Research)",
+    "enabled": true,
+    "websiteUrl": "https://str.us",
+    "careersUrl": "https://str.us/careers/job-postings",
+    "ohioLocations": ["Beavercreek, OH", "Dayton, OH"],
+    "sectors": ["defense", "research", "systems", "autonomy", "avionics"],
+    "description": "Mid-size defense R&D firm with Beavercreek offices supporting AFRL sensors, radar, EW, and autonomy programs.",
+    "fetchMode": "http",
+    "adapter": {
+      "type": "greenhouse",
+      "boardToken": "systemstechnologyresearch",
+      "includeContent": true
+    }
+  },
+  {
+    "slug": "aevex-aerospace",
+    "name": "AEVEX Aerospace",
+    "enabled": true,
+    "websiteUrl": "https://aevex.com",
+    "careersUrl": "https://aevex.com/careers/",
+    "ohioLocations": ["Dayton, OH", "Beavercreek, OH"],
+    "sectors": ["uas", "defense", "avionics", "systems", "research"],
+    "description": "Defense and UAS mission-systems firm with Dayton/Beavercreek operations in airborne ISR and tactical platforms.",
+    "fetchMode": "http",
+    "adapter": {
+      "type": "greenhouse",
+      "boardToken": "aevexaerospace",
+      "includeContent": true
+    }
+  },
+  {
+    "slug": "tenet3",
+    "name": "Tenet3",
+    "enabled": true,
+    "websiteUrl": "https://www.tenet3.com",
+    "careersUrl": "https://boards.greenhouse.io/tenet3",
+    "ohioLocations": ["Dayton, OH"],
+    "sectors": ["defense", "systems", "research", "avionics"],
+    "description": "Dayton-headquartered small defense firm specializing in digital engineering, MBSE, and cyber system assurance.",
+    "fetchMode": "http",
+    "adapter": {
+      "type": "greenhouse",
+      "boardToken": "tenet3",
+      "includeContent": true
+    }
+  },
+  {
+    "slug": "accredited-labs",
+    "name": "Accredited Labs (Cal Tec Process Management)",
+    "enabled": true,
+    "websiteUrl": "https://www.caltecpm.com",
+    "careersUrl": "https://job-boards.greenhouse.io/accreditedlabs",
+    "ohioLocations": ["Beavercreek, OH"],
+    "sectors": ["manufacturing", "defense", "systems"],
+    "description": "ISO/IEC 17025 precision calibration lab in Beavercreek serving aerospace and defense manufacturing.",
+    "fetchMode": "http",
+    "adapter": {
+      "type": "greenhouse",
+      "boardToken": "accreditedlabs",
+      "includeContent": true
+    }
+  },
+  {
+    "slug": "woolpert",
+    "name": "Woolpert",
+    "enabled": true,
+    "websiteUrl": "https://woolpert.com",
+    "careersUrl": "https://woolpert.com/careers",
+    "ohioLocations": ["Beavercreek, OH", "Dayton, OH"],
+    "sectors": ["systems", "research", "defense"],
+    "description": "Beavercreek-headquartered architecture, engineering, aviation planning, and defense geospatial/LiDAR firm.",
+    "fetchMode": "http",
+    "adapter": {
+      "type": "greenhouse",
+      "boardToken": "woolpert",
+      "includeContent": true
+    }
+  },
+  {
+    "slug": "makai-defense",
+    "name": "Makai, LLC",
+    "enabled": true,
+    "websiteUrl": "https://www.makaidefense.com",
+    "careersUrl": "https://app.ashbyhq.com/makai",
+    "ohioLocations": ["Wright-Patterson AFB, OH", "Dayton, OH"],
+    "sectors": ["defense", "systems", "avionics"],
+    "description": "Small NHO-owned defense systems integrator supporting Air Force C3BM and C5ISR programs at Wright-Patterson AFB.",
+    "fetchMode": "http",
+    "adapter": {
+      "type": "ashby",
+      "boardName": "makai",
+      "includeCompensation": true
+    }
+  },
+  {
+    "slug": "aerovironment",
+    "name": "AeroVironment (incl. BlueHalo)",
+    "enabled": true,
+    "websiteUrl": "https://www.avinc.com",
+    "careersUrl": "https://avav.wd1.myworkdayjobs.com/AVAV",
+    "ohioLocations": ["Dayton, OH", "Beavercreek, OH", "Xenia, OH", "Wright-Patterson AFB, OH"],
+    "sectors": ["uas", "autonomy", "defense", "research", "materials"],
+    "description": "Uncrewed systems and defense-tech firm expanding Dayton/Beavercreek/Xenia R&D (houses legacy UES, Inc. via BlueHalo).",
+    "maxDetailFetches": 80,
+    "fetchMode": "http",
+    "adapter": {
+      "type": "workday",
+      "host": "avav.wd1.myworkdayjobs.com",
+      "tenant": "avav",
+      "site": "AVAV",
+      "pageSize": 20,
+      "fetchDetails": true,
+      "maxPages": 25
+    }
+  },
+  {
+    "slug": "torch-technologies",
+    "name": "Torch Technologies",
+    "enabled": true,
+    "websiteUrl": "https://www.torchtechnologies.com",
+    "careersUrl": "https://starfish.wd501.myworkdayjobs.com/Careers",
+    "ohioLocations": ["Kettering, OH", "Beavercreek, OH", "Dayton, OH"],
+    "sectors": ["defense", "systems", "avionics", "research"],
+    "description": "Employee-owned defense engineering firm supporting WPAFB/AFLCMC modeling, simulation, and systems acquisition.",
+    "maxDetailFetches": 80,
+    "fetchMode": "http",
+    "adapter": {
+      "type": "workday",
+      "host": "starfish.wd501.myworkdayjobs.com",
+      "tenant": "starfish",
+      "site": "Careers",
+      "pageSize": 20,
+      "fetchDetails": true,
+      "maxPages": 15
+    }
+  },
+  {
+    "slug": "eaton",
+    "name": "Eaton Corporation",
+    "enabled": true,
+    "websiteUrl": "https://www.eaton.com",
+    "careersUrl": "https://eaton.eightfold.ai/careers",
+    "ohioLocations": ["Beachwood, OH", "Cleveland, OH", "Euclid, OH"],
+    "sectors": ["systems", "avionics", "manufacturing", "materials"],
+    "description": "Power management and aerospace hydraulics/fuel/motion systems company with US HQ in Beachwood, OH.",
+    "fetchMode": "http",
+    "maxDetailFetches": 100,
+    "adapter": {
+      "type": "eightfold",
+      "origin": "https://eaton.eightfold.ai",
+      "domain": "eaton.com",
+      "location": "United States",
+      "pageSize": 10,
+      "maxPages": 120,
+      "pageDelayMs": 2000,
+      "fetchDetails": true
+    }
+  },
+  {
+    "slug": "howmet",
+    "name": "Howmet Aerospace",
+    "enabled": true,
+    "websiteUrl": "https://www.howmet.com",
+    "careersUrl": "https://www.howmet.com/careers/",
+    "ohioLocations": ["Cleveland, OH", "Niles, OH", "Canton, OH"],
+    "sectors": ["propulsion", "structures", "materials", "manufacturing"],
+    "description": "Engineered aerospace metal components, jet engine forgings/castings, and structural products in NE Ohio.",
+    "maxDetailFetches": 100,
+    "fetchMode": "http",
+    "adapter": {
+      "type": "oracle_hcm",
+      "host": "fa-exty-saasfaprod1.fa.ocs.oraclecloud.com",
+      "siteNumber": "CX_1",
+      "lang": "en",
+      "pageSize": 50,
+      "maxPages": 25,
+      "fetchDetails": true
+    }
+  },
+  {
+    "slug": "swagelok",
+    "name": "Swagelok",
+    "enabled": true,
+    "websiteUrl": "https://www.swagelok.com",
+    "careersUrl": "https://jobs.swagelok.com/",
+    "ohioLocations": ["Solon, OH"],
+    "sectors": ["manufacturing", "systems"],
+    "description": "Solon-headquartered developer of high-reliability fluid system components, valves, and fittings.",
+    "maxDetailFetches": 100,
+    "fetchMode": "http",
+    "adapter": {
+      "type": "phenom",
+      "origin": "https://jobs.swagelok.com",
+      "widgetsPath": "/widgets",
+      "lang": "en_us",
+      "country": "us",
+      "pageName": "search-results",
+      "pageId": "page11",
+      "siteType": "external",
+      "pageSize": 50,
+      "maxPages": 20,
+      "selectedFields": {},
+      "jobPathPrefix": "/us/en/job/",
+      "fetchDetails": true
+    }
+  },
+  {
+    "slug": "crane-ae",
+    "name": "Crane Aerospace & Electronics (Crane Co.)",
+    "enabled": true,
+    "websiteUrl": "https://www.craneae.com",
+    "careersUrl": "https://cranecompany.wd5.myworkdayjobs.com/careers",
+    "ohioLocations": ["Elyria, OH"],
+    "sectors": ["propulsion", "systems", "manufacturing", "defense"],
+    "description": "Manufactures aerospace fuel/lubrication pumps, thermal management, and fluid systems in Elyria, OH.",
+    "maxDetailFetches": 100,
+    "fetchMode": "http",
+    "adapter": {
+      "type": "workday",
+      "host": "cranecompany.wd5.myworkdayjobs.com",
+      "tenant": "cranecompany",
+      "site": "careers",
+      "pageSize": 20,
+      "fetchDetails": true,
+      "maxPages": 25
+    }
+  },
+  {
+    "slug": "materion",
+    "name": "Materion Corporation",
+    "enabled": true,
+    "websiteUrl": "https://www.materion.com",
+    "careersUrl": "https://materion.wd5.myworkdayjobs.com/Materion",
+    "ohioLocations": ["Mayfield Heights, OH", "Elmore, OH"],
+    "sectors": ["materials", "manufacturing", "defense", "space"],
+    "description": "Advanced performance materials, specialty alloys, and precision optics for aerospace, defense, and space.",
+    "maxDetailFetches": 100,
+    "fetchMode": "http",
+    "adapter": {
+      "type": "workday",
+      "host": "materion.wd5.myworkdayjobs.com",
+      "tenant": "materion",
+      "site": "Materion",
+      "pageSize": 20,
+      "fetchDetails": true,
+      "maxPages": 20
+    }
+  },
+  {
+    "slug": "goodyear",
+    "name": "The Goodyear Tire & Rubber Company",
+    "enabled": true,
+    "websiteUrl": "https://www.goodyear.com",
+    "careersUrl": "https://goodyear.wd1.myworkdayjobs.com/GoodyearCareers",
+    "ohioLocations": ["Akron, OH"],
+    "sectors": ["materials", "research", "manufacturing"],
+    "description": "Akron HQ and Innovation Center recruiting aerospace/aeronautical, mechanical, and materials engineering students.",
+    "maxDetailFetches": 100,
+    "fetchMode": "http",
+    "adapter": {
+      "type": "workday",
+      "host": "goodyear.wd1.myworkdayjobs.com",
+      "tenant": "goodyear",
+      "site": "GoodyearCareers",
+      "pageSize": 20,
+      "fetchDetails": true,
+      "maxPages": 20
+    }
+  },
+  {
+    "slug": "owens-corning",
+    "name": "Owens Corning",
+    "enabled": true,
+    "websiteUrl": "https://www.owenscorning.com",
+    "careersUrl": "https://careers.owenscorning.com/search/",
+    "ohioLocations": ["Toledo, OH", "Maumee, OH", "Medina, OH", "Wakeman, OH"],
+    "sectors": ["materials", "manufacturing", "research"],
+    "description": "Global composites and industrial materials leader headquartered in Toledo with engineering internships and co-ops.",
+    "maxDetailFetches": 60,
+    "fetchMode": "http",
+    "adapter": {
+      "type": "successfactors",
+      "origin": "https://careers.owenscorning.com",
+      "searchPath": "/search/",
+      "query": "",
+      "pageSize": 20,
+      "maxPages": 15,
+      "pageDelayMs": 300
+    }
+  },
+  {
+    "slug": "lincoln-electric",
+    "name": "Lincoln Electric",
+    "enabled": true,
+    "websiteUrl": "https://www.lincolnelectric.com",
+    "careersUrl": "https://jobs.lincolnelectric.com/search/",
+    "ohioLocations": ["Cleveland, OH", "Euclid, OH"],
+    "sectors": ["manufacturing", "robotics", "materials", "research"],
+    "description": "Automated manufacturing, robotics, and welding R&D leader in Euclid/Cleveland offering engineering co-ops.",
+    "maxDetailFetches": 60,
+    "fetchMode": "http",
+    "adapter": {
+      "type": "successfactors",
+      "origin": "https://jobs.lincolnelectric.com",
+      "searchPath": "/search/",
+      "query": "",
+      "pageSize": 50,
+      "maxPages": 10,
+      "pageDelayMs": 300
+    }
+  },
+  {
+    "slug": "lubrizol",
+    "name": "The Lubrizol Corporation",
+    "enabled": true,
+    "websiteUrl": "https://www.lubrizol.com",
+    "careersUrl": "https://jobs.lubrizol.com/search/",
+    "ohioLocations": ["Wickliffe, OH", "Brecksville, OH", "Painesville, OH"],
+    "sectors": ["materials", "research", "manufacturing"],
+    "description": "Specialty chemicals and mechanical test-rig R&D firm in NE Ohio offering engineering co-ops and internships.",
+    "maxDetailFetches": 60,
+    "fetchMode": "http",
+    "adapter": {
+      "type": "successfactors",
+      "origin": "https://jobs.lubrizol.com",
+      "searchPath": "/search/",
+      "query": "",
+      "pageSize": 25,
+      "maxPages": 12,
+      "pageDelayMs": 300
+    }
+  },
+  {
+    "slug": "timken",
+    "name": "The Timken Company",
+    "enabled": true,
+    "websiteUrl": "https://www.timken.com",
+    "careersUrl": "https://careers.timken.com/search/",
+    "ohioLocations": ["North Canton, OH"],
+    "sectors": ["manufacturing", "materials", "systems"],
+    "description": "North Canton HQ designing engineered bearings and precision motion components for aerospace and defense.",
+    "maxDetailFetches": 60,
+    "fetchMode": "http",
+    "adapter": {
+      "type": "successfactors",
+      "origin": "https://careers.timken.com",
+      "searchPath": "/search/",
+      "query": "",
+      "pageSize": 25,
+      "maxPages": 12,
+      "pageDelayMs": 300
+    }
+  },
+  {
+    "slug": "rebuild-manufacturing",
+    "name": "Re:Build Manufacturing (Cutting Dynamics)",
+    "enabled": true,
+    "websiteUrl": "https://rebuildmanufacturing.com",
+    "careersUrl": "https://app.greenhouse.io/rebuildmanufacturing",
+    "ohioLocations": ["Avon, OH", "Cleveland, OH"],
+    "sectors": ["manufacturing", "structures", "materials", "defense"],
+    "description": "Mid-size industrial platform operating AS9100 aerospace structures, titanium forming, and CNC machining in Avon, OH.",
+    "fetchMode": "http",
+    "adapter": {
+      "type": "greenhouse",
+      "boardToken": "rebuildmanufacturing",
+      "includeContent": true
+    }
+  },
+  {
+    "slug": "quest-defense",
+    "name": "Quest Defense Systems and Solutions (QDSS)",
+    "enabled": true,
+    "websiteUrl": "https://www.quest-defense.com",
+    "careersUrl": "https://boards.greenhouse.io/qdssjobsohio",
+    "ohioLocations": ["Blue Ash, OH", "Cincinnati, OH"],
+    "sectors": ["propulsion", "defense", "systems", "manufacturing"],
+    "description": "Blue Ash engineering firm designing aero-engine externals, ducts, harnesses, and turbine assembly tooling.",
+    "fetchMode": "http",
+    "adapter": {
+      "type": "greenhouse",
+      "boardToken": "qdssjobsohio",
+      "includeContent": true
+    }
+  },
+  {
+    "slug": "formlabs",
+    "name": "Formlabs",
+    "enabled": true,
+    "websiteUrl": "https://formlabs.com",
+    "careersUrl": "https://job-boards.greenhouse.io/formlabs",
+    "ohioLocations": ["Millbury, OH"],
+    "sectors": ["materials", "manufacturing", "robotics"],
+    "description": "3D printing OEM operating its Formlabs Spectra photopolymer resin and SLS materials plant in Millbury, OH.",
+    "maxDetailFetches": 80,
+    "fetchMode": "http",
+    "adapter": {
+      "type": "greenhouse",
+      "boardToken": "formlabs",
+      "includeContent": false
+    }
+  },
+  {
+    "slug": "atricure",
+    "name": "AtriCure",
+    "enabled": true,
+    "websiteUrl": "https://www.atricure.com",
+    "careersUrl": "https://boards.greenhouse.io/atricure",
+    "ohioLocations": ["Mason, OH"],
+    "sectors": ["manufacturing", "systems", "research"],
+    "description": "Mason-headquartered electromechanical device R&D and precision automated assembly manufacturer.",
+    "fetchMode": "http",
+    "adapter": {
+      "type": "greenhouse",
+      "boardToken": "atricure",
+      "includeContent": true
+    }
+  },
+  {
+    "slug": "oklo",
+    "name": "Oklo",
+    "enabled": true,
+    "websiteUrl": "https://oklo.com",
+    "careersUrl": "https://boards.greenhouse.io/oklo",
+    "ohioLocations": ["Piketon, OH"],
+    "sectors": ["research", "systems", "materials", "manufacturing"],
+    "description": "Advanced fission reactor company developing a planned 1.2 GW powerhouse campus in Piketon, OH.",
+    "fetchMode": "http",
+    "adapter": {
+      "type": "greenhouse",
+      "boardToken": "oklo",
+      "includeContent": true
+    }
+  },
+  {
+    "slug": "momentive-technologies",
+    "name": "Momentive Technologies",
+    "enabled": true,
+    "websiteUrl": "https://www.momentivetech.com",
+    "careersUrl": "https://mqt.wd1.myworkdayjobs.com/MOMT",
+    "ohioLocations": ["Strongsville, OH"],
+    "sectors": ["materials", "manufacturing", "research"],
+    "description": "Strongsville-headquartered producer of high-purity fused quartz and advanced ceramics for optics, thermal, and aero uses.",
+    "maxDetailFetches": 45,
+    "fetchMode": "http",
+    "adapter": {
+      "type": "workday",
+      "host": "mqt.wd1.myworkdayjobs.com",
+      "tenant": "mqt",
+      "site": "MOMT",
+      "pageSize": 20,
+      "fetchDetails": true,
+      "maxPages": 10
+    }
+  },
+  {
+    "slug": "stoneridge",
+    "name": "Stoneridge",
+    "enabled": true,
+    "websiteUrl": "https://www.stoneridge.com",
+    "careersUrl": "https://stoneridge.wd5.myworkdayjobs.com/Careers",
+    "ohioLocations": ["Lexington, OH"],
+    "sectors": ["avionics", "systems", "manufacturing"],
+    "description": "Smaller electronics and sensors manufacturer with engineering and production operations in Lexington, OH.",
+    "maxDetailFetches": 20,
+    "fetchMode": "http",
+    "adapter": {
+      "type": "workday",
+      "host": "stoneridge.wd5.myworkdayjobs.com",
+      "tenant": "stoneridge",
+      "site": "Careers",
+      "pageSize": 20,
+      "fetchDetails": true,
+      "maxPages": 5
+    }
+  },
+  {
+    "slug": "curtiss-wright",
+    "name": "Curtiss-Wright Corporation",
+    "enabled": true,
+    "websiteUrl": "https://www.curtisswright.com",
+    "careersUrl": "https://curtisswright.wd1.myworkdayjobs.com/CW_External_Career_Site",
+    "ohioLocations": ["Brecksville, OH", "Middleburg Heights, OH", "Cincinnati, OH"],
+    "sectors": ["defense", "manufacturing", "systems", "propulsion"],
+    "description": "Aerospace, defense, and nuclear controls/valves manufacturer with facilities in Brecksville, Middleburg Heights, and Cincinnati.",
+    "maxDetailFetches": 80,
+    "fetchMode": "http",
+    "adapter": {
+      "type": "workday",
+      "host": "curtisswright.wd1.myworkdayjobs.com",
+      "tenant": "curtisswright",
+      "site": "CW_External_Career_Site",
+      "pageSize": 20,
+      "fetchDetails": true,
+      "maxPages": 25
+    }
+  },
+  {
+    "slug": "flowserve",
+    "name": "Flowserve",
+    "enabled": true,
+    "websiteUrl": "https://www.flowserve.com",
+    "careersUrl": "https://flowserve.wd1.myworkdayjobs.com/applied",
+    "ohioLocations": ["Dayton, OH", "Springboro, OH"],
+    "sectors": ["manufacturing", "systems", "materials"],
+    "description": "Precision pumps, valves, and mechanical seals manufacturer with engineering and service sites in Dayton and Springboro.",
+    "maxDetailFetches": 80,
+    "fetchMode": "http",
+    "adapter": {
+      "type": "workday",
+      "host": "flowserve.wd1.myworkdayjobs.com",
+      "tenant": "flowserve",
+      "site": "applied",
+      "pageSize": 20,
+      "fetchDetails": true,
+      "maxPages": 25
+    }
+  },
+  {
+    "slug": "copeland",
+    "name": "Copeland",
+    "enabled": true,
+    "websiteUrl": "https://www.copeland.com",
+    "careersUrl": "https://copeland.wd5.myworkdayjobs.com/Copeland_External_Careers_Page",
+    "ohioLocations": ["Sidney, OH"],
+    "sectors": ["systems", "manufacturing", "materials", "research"],
+    "description": "Thermal management and precision compressor OEM with major R&D, metallurgy, and engineering labs in Sidney, OH.",
+    "maxDetailFetches": 80,
+    "fetchMode": "http",
+    "adapter": {
+      "type": "workday",
+      "host": "copeland.wd5.myworkdayjobs.com",
+      "tenant": "copeland",
+      "site": "Copeland_External_Careers_Page",
+      "pageSize": 20,
+      "fetchDetails": true,
+      "maxPages": 30
+    }
+  },
+  {
+    "slug": "nvent",
+    "name": "nVent",
+    "enabled": true,
+    "websiteUrl": "https://www.nvent.com",
+    "careersUrl": "https://nvent.wd5.myworkdayjobs.com/nVent",
+    "ohioLocations": ["Solon, OH"],
+    "sectors": ["systems", "manufacturing", "materials"],
+    "description": "Electrical protection and thermal management manufacturer operating R&D and fabrication facilities in Solon, OH.",
+    "maxDetailFetches": 80,
+    "fetchMode": "http",
+    "adapter": {
+      "type": "workday",
+      "host": "nvent.wd5.myworkdayjobs.com",
+      "tenant": "nvent",
+      "site": "nVent",
+      "pageSize": 20,
+      "fetchDetails": true,
+      "maxPages": 35
+    }
+  },
+  {
+    "slug": "regal-rexnord",
+    "name": "Regal Rexnord",
+    "enabled": true,
+    "websiteUrl": "https://www.regalrexnord.com",
+    "careersUrl": "https://regalrexnord.wd1.myworkdayjobs.com/careers",
+    "ohioLocations": ["Tipp City, OH"],
+    "sectors": ["systems", "manufacturing", "robotics", "propulsion"],
+    "description": "Precision motion-control, actuation, and electric motor OEM operating engineering and test labs in Tipp City, OH.",
+    "maxDetailFetches": 80,
+    "fetchMode": "http",
+    "adapter": {
+      "type": "workday",
+      "host": "regalrexnord.wd1.myworkdayjobs.com",
+      "tenant": "regalrexnord",
+      "site": "careers",
+      "pageSize": 20,
+      "fetchDetails": true,
+      "maxPages": 40
+    }
+  },
+  {
+    "slug": "rockwell-automation",
+    "name": "Rockwell Automation",
+    "enabled": true,
+    "websiteUrl": "https://www.rockwellautomation.com",
+    "careersUrl": "https://rockwellautomation.wd1.myworkdayjobs.com/External_Rockwell_Automation",
+    "ohioLocations": ["Mayfield Heights, OH"],
+    "sectors": ["systems", "robotics", "manufacturing", "research"],
+    "description": "Industrial automation and embedded control systems leader with major engineering operations in Mayfield Heights, OH.",
+    "maxDetailFetches": 80,
+    "fetchMode": "http",
+    "adapter": {
+      "type": "workday",
+      "host": "rockwellautomation.wd1.myworkdayjobs.com",
+      "tenant": "rockwellautomation",
+      "site": "External_Rockwell_Automation",
+      "pageSize": 20,
+      "fetchDetails": true,
+      "maxPages": 30
+    }
+  },
+  {
+    "slug": "centrus-energy",
+    "name": "Centrus Energy",
+    "enabled": true,
+    "websiteUrl": "https://www.centrusenergy.com",
+    "careersUrl": "https://www.centrusenergy.com/careers/",
+    "ohioLocations": ["Piketon, OH"],
+    "sectors": ["materials", "manufacturing", "research", "defense"],
+    "description": "Nuclear fuel and precision centrifuge company operating the American Centrifuge Plant (HALEU) in Piketon, OH.",
+    "fetchMode": "http",
+    "adapter": {
+      "type": "oracle_hcm",
+      "host": "eese.fa.us8.oraclecloud.com",
+      "siteNumber": "CX_1",
+      "lang": "en",
+      "pageSize": 50,
+      "maxPages": 5,
+      "fetchDetails": false
+    }
+  },
+  {
+    "slug": "worthington-enterprises",
+    "name": "Worthington Enterprises (incl. Worthington Steel)",
+    "enabled": true,
+    "websiteUrl": "https://www.worthingtonenterprises.com",
+    "careersUrl": "https://cbdt.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/requisitions",
+    "ohioLocations": ["Columbus, OH", "Worthington, OH", "Valley City, OH"],
+    "sectors": ["manufacturing", "materials", "systems", "research"],
+    "description": "Columbus-area pressure cylinder, hydrogen/cryogenic containment, and specialty steel engineering group (shared Oracle HCM board).",
+    "fetchMode": "http",
+    "adapter": {
+      "type": "oracle_hcm",
+      "host": "cbdt.fa.us2.oraclecloud.com",
+      "siteNumber": "CX_1",
+      "lang": "en",
+      "pageSize": 50,
+      "maxPages": 5,
+      "fetchDetails": false
+    }
+  },
+  {
+    "slug": "avient",
+    "name": "Avient Corporation",
+    "enabled": true,
+    "websiteUrl": "https://www.avient.com",
+    "careersUrl": "https://fa-eqzh-saasfaprod1.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/requisitions",
+    "ohioLocations": ["Avon Lake, OH", "Berea, OH", "Norwalk, OH"],
+    "sectors": ["materials", "manufacturing", "research"],
+    "description": "Specialty polymers and engineered composites company headquartered in Avon Lake, OH.",
+    "fetchMode": "http",
+    "adapter": {
+      "type": "oracle_hcm",
+      "host": "fa-eqzh-saasfaprod1.fa.ocs.oraclecloud.com",
+      "siteNumber": "CX_1",
+      "lang": "en",
+      "pageSize": 50,
+      "maxPages": 10,
+      "fetchDetails": false
+    }
+  },
+  {
+    "slug": "first-solar",
+    "name": "First Solar",
+    "enabled": true,
+    "websiteUrl": "https://www.firstsolar.com",
+    "careersUrl": "https://fa-esbv-saasfaprod1.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX/requisitions",
+    "ohioLocations": ["Perrysburg, OH", "Walbridge, OH"],
+    "sectors": ["manufacturing", "materials", "research"],
+    "description": "Thin-film PV materials R&D and automated manufacturing hub in Perrysburg and Walbridge, OH.",
+    "fetchMode": "http",
+    "adapter": {
+      "type": "oracle_hcm",
+      "host": "fa-esbv-saasfaprod1.fa.ocs.oraclecloud.com",
+      "siteNumber": "CX",
+      "lang": "en",
+      "pageSize": 50,
+      "maxPages": 12,
+      "fetchDetails": false
+    }
+  },
+  {
+    "slug": "vertiv",
+    "name": "Vertiv",
+    "enabled": true,
+    "websiteUrl": "https://www.vertiv.com",
+    "careersUrl": "https://egup.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX/requisitions/",
+    "ohioLocations": ["Westerville, OH", "Columbus, OH", "Delaware, OH", "Lorain, OH"],
+    "sectors": ["systems", "manufacturing", "materials"],
+    "description": "Westerville-headquartered thermal management, power systems, and critical infrastructure engineering firm.",
+    "fetchMode": "http",
+    "adapter": {
+      "type": "oracle_hcm",
+      "host": "egup.fa.us2.oraclecloud.com",
+      "siteNumber": "CX",
+      "lang": "en",
+      "pageSize": 50,
+      "maxPages": 50,
+      "fetchDetails": false
+    }
+  },
+  {
+    "slug": "pivot-robotics",
+    "name": "Pivot Robotics",
+    "enabled": true,
+    "websiteUrl": "https://www.pivotrobotics.com",
+    "careersUrl": "https://jobs.ashbyhq.com/pivotrobotics",
+    "ohioLocations": ["New Boston, OH"],
+    "sectors": ["robotics", "autonomy", "manufacturing"],
+    "description": "AI-powered robotics and industrial automation startup operating robotic production cells in Southern Ohio.",
+    "fetchMode": "http",
+    "adapter": {
+      "type": "ashby",
+      "boardName": "pivotrobotics",
+      "includeCompensation": true
+    }
+  },
+  {
+    "slug": "path-robotics",
+    "name": "Path Robotics",
+    "enabled": true,
+    "websiteUrl": "https://www.path-robotics.com",
+    "careersUrl": "https://www.path-robotics.com/careers",
+    "ohioLocations": ["Columbus, OH"],
+    "sectors": ["robotics", "autonomy", "manufacturing"],
+    "description": "AI-enabled autonomous robotic welding company in Columbus hiring robotics, perception, and CAD hardware interns.",
+    "fetchMode": "http",
+    "adapter": {
+      "type": "greenhouse",
+      "boardToken": "pathrobotics",
+      "includeContent": true
+    }
+  },
+  {
+    "slug": "honda-america",
+    "name": "Honda Development & Manufacturing of America",
+    "enabled": true,
+    "websiteUrl": "https://ohio.honda.com",
+    "careersUrl": "https://careers.honda.com",
+    "ohioLocations": ["Raymond, OH", "Marysville, OH", "Troy, OH"],
+    "sectors": ["manufacturing", "research", "systems", "materials"],
+    "description": "Major Ohio R&D and manufacturing hub performing aerodynamics, wind-tunnel testing, CAE/FEA, and materials engineering.",
+    "maxDetailFetches": 100,
+    "fetchMode": "http",
+    "adapter": {
+      "type": "phenom",
+      "origin": "https://careers.honda.com",
+      "widgetsPath": "/widgets",
+      "lang": "en_us",
+      "country": "us",
+      "pageName": "search-results",
+      "pageId": "page11",
+      "siteType": "external",
+      "pageSize": 50,
+      "maxPages": 25,
+      "selectedFields": {},
+      "jobPathPrefix": "/us/en/job/",
+      "fetchDetails": true
+    }
+  },
+  {
+    "slug": "nasa-glenn-pathways",
+    "name": "NASA Glenn Research Center (Pathways)",
+    "enabled": true,
+    "websiteUrl": "https://www.nasa.gov/glenn/",
+    "careersUrl": "https://www.usajobs.gov/",
+    "ohioLocations": ["Cleveland, OH", "Sandusky, OH"],
+    "sectors": ["propulsion", "space", "materials", "research", "systems", "avionics"],
+    "description": "Federal NASA research center Pathways internships in Cleveland and Sandusky posted on USAJOBS.",
+    "fetchMode": "http",
+    "adapter": {
+      "type": "usajobs",
+      "organizationCodes": ["NN"],
+      "keywords": [],
+      "locationName": "Ohio",
+      "resultsPerPage": 250,
+      "maxPages": 3
+    }
+  },
+  {
+    "slug": "lta-research",
+    "name": "LTA Research",
+    "enabled": true,
+    "websiteUrl": "https://www.ltaresearch.com",
+    "careersUrl": "https://jobs.lever.co/ltaresearch",
+    "ohioLocations": ["Akron, OH"],
+    "sectors": ["evtol", "structures", "propulsion", "manufacturing", "systems"],
+    "description": "Electric rigid airship developer operating out of the historic Akron Airdock.",
+    "fetchMode": "http",
+    "adapter": {
+      "type": "lever",
+      "site": "ltaresearch"
+    }
+  },
+  {
+    "slug": "ursa-major",
+    "name": "Ursa Major Technologies",
+    "enabled": true,
+    "websiteUrl": "https://www.ursamajor.com",
+    "careersUrl": "https://boards.greenhouse.io/ursamajor",
+    "ohioLocations": ["Youngstown, OH"],
+    "sectors": ["propulsion", "defense", "space", "manufacturing", "materials"],
+    "description": "Rocket propulsion and hypersonics scale-up operating metal additive manufacturing systems in Youngstown, OH.",
+    "fetchMode": "http",
+    "adapter": {
+      "type": "greenhouse",
+      "boardToken": "ursamajor",
+      "includeContent": true
+    }
+  },
+  {
+    "slug": "electra-aero",
+    "name": "Electra.aero",
+    "enabled": true,
+    "websiteUrl": "https://www.electra.aero",
+    "careersUrl": "https://www.electra.aero/careers",
+    "ohioLocations": ["Springfield, OH"],
+    "sectors": ["evtol", "autonomy", "propulsion", "manufacturing", "systems"],
+    "description": "Hybrid-electric ultra-short takeoff aircraft developer building its EL9 production campus in Springfield, OH.",
+    "fetchMode": "http",
+    "adapter": {
+      "type": "greenhouse",
+      "boardToken": "electraaero",
+      "includeContent": true
+    }
+  },
+  {
+    "slug": "beta-technologies",
+    "name": "BETA Technologies",
+    "enabled": true,
+    "websiteUrl": "https://www.beta.team",
+    "careersUrl": "https://www.beta.team/open-positions",
+    "ohioLocations": ["Springfield, OH"],
+    "sectors": ["evtol", "avionics", "propulsion", "autonomy", "systems"],
+    "description": "Electric aircraft (eVTOL/CTOL) developer conducting flight testing and charging operations in Springfield, OH.",
+    "fetchMode": "http",
+    "adapter": {
+      "type": "greenhouse",
+      "boardToken": "betatechnologiesinc",
+      "includeContent": true
+    }
+  },
+  {
+    "slug": "voyager-technologies",
+    "name": "Voyager Technologies (ZIN Technologies)",
+    "enabled": true,
+    "websiteUrl": "https://voyagertechnologies.com",
+    "careersUrl": "https://job-boards.greenhouse.io/voyagertechnologiesinc",
+    "ohioLocations": ["Middleburg Heights, OH", "Brook Park, OH"],
+    "sectors": ["space", "defense", "systems", "manufacturing", "research"],
+    "description": "Space and defense technology firm operating legacy ZIN Technologies microgravity/aerospace facilities near NASA Glenn.",
+    "fetchMode": "http",
+    "adapter": {
+      "type": "greenhouse",
+      "boardToken": "voyagertechnologiesinc",
+      "includeContent": true
+    }
+  },
+  {
+    "slug": "shield-ai",
+    "name": "Shield AI",
+    "enabled": true,
+    "websiteUrl": "https://shield.ai",
+    "careersUrl": "https://app.ashbyhq.com/shield",
+    "ohioLocations": ["Dayton, OH"],
+    "sectors": ["autonomy", "uas", "defense", "systems", "avionics"],
+    "description": "Defense autonomy and AI-pilot company with a Dayton office supporting Wright-Patterson AFB mission autonomy.",
+    "fetchMode": "http",
+    "adapter": {
+      "type": "ashby",
+      "boardName": "shield",
+      "includeCompensation": false
+    }
+  },
+  {
+    "slug": "addtronics-bow-robotics",
+    "name": "Bow Robotics (Addtronics)",
+    "enabled": true,
+    "websiteUrl": "https://www.addtronics.com",
+    "careersUrl": "https://boards.greenhouse.io/addtronics",
+    "ohioLocations": ["West Chester, OH"],
+    "sectors": ["robotics", "manufacturing", "systems"],
+    "description": "Industrial robot service and integration firm in West Chester, OH (Addtronics robotics holding group).",
+    "fetchMode": "http",
+    "adapter": {
+      "type": "greenhouse",
+      "boardToken": "addtronics",
+      "includeContent": true
+    }
+  },
+  {
+    "slug": "jbt-marel",
+    "name": "JBT Marel",
+    "enabled": true,
+    "websiteUrl": "https://www.jbtc.com",
+    "careersUrl": "https://jbtm.wd108.myworkdayjobs.com/JBT_Marel_Career_Site",
+    "ohioLocations": ["Sandusky, OH"],
+    "sectors": ["manufacturing", "robotics", "systems"],
+    "description": "Automated industrial equipment OEM designing thermal, freezing, and robotic systems in Sandusky, OH.",
+    "maxDetailFetches": 80,
+    "fetchMode": "http",
+    "adapter": {
+      "type": "workday",
+      "host": "jbtm.wd108.myworkdayjobs.com",
+      "tenant": "jbtm",
+      "site": "JBT_Marel_Career_Site",
+      "pageSize": 20,
+      "fetchDetails": true,
+      "maxPages": 25
+    }
+  },
+  {
+    "slug": "bendix-cvs",
+    "name": "Bendix Commercial Vehicle Systems (Knorr-Bremse)",
+    "enabled": true,
+    "websiteUrl": "https://www.bendix.com",
+    "careersUrl": "https://careers.knorr-bremse.com/search/",
+    "ohioLocations": ["Avon, OH"],
+    "sectors": ["systems", "avionics", "manufacturing", "autonomy"],
+    "description": "Avon-headquartered developer of pneumatic actuators, braking controls, and radar/camera ADAS systems.",
+    "maxDetailFetches": 60,
+    "fetchMode": "http",
+    "adapter": {
+      "type": "successfactors",
+      "origin": "https://careers.knorr-bremse.com",
+      "searchPath": "/search/",
+      "query": "",
+      "pageSize": 50,
+      "maxPages": 12,
+      "pageDelayMs": 300
+    }
+  }
+]

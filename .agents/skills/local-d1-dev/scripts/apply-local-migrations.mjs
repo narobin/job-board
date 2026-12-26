@@ -66,6 +66,7 @@ function main() {
         continue;
       }
       const sql = fs.readFileSync(path.join(MIGRATIONS_DIR, file), "utf8");
+      db.exec("PRAGMA foreign_keys = OFF;");
       db.exec("BEGIN;");
       try {
         db.exec(sql);
@@ -78,6 +79,8 @@ function main() {
         throw new Error(
           `Failed applying ${file}: ${err instanceof Error ? err.message : String(err)}`
         );
+      } finally {
+        db.exec("PRAGMA foreign_keys = ON;");
       }
     }
 

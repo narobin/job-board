@@ -43,7 +43,6 @@ async function gunzipToString(data: ArrayBuffer | ReadableStream): Promise<strin
 }
 
 const TEXT_ENCODER = new TextEncoder();
-const MAX_R2_DELETE_BATCH = 1000;
 
 export async function putRawPayload(
   bucket: R2Bucket,
@@ -105,7 +104,7 @@ export async function getRawPayload(
 
 export async function deleteRawPayloads(bucket: R2Bucket, keys: string[]): Promise<void> {
   const nonEmpty = keys.filter((k) => k.length > 0);
-  for (let i = 0; i < nonEmpty.length; i += MAX_R2_DELETE_BATCH) {
-    await bucket.delete(nonEmpty.slice(i, i + MAX_R2_DELETE_BATCH));
+  for (let i = 0; i < nonEmpty.length; i += APP_CONFIG.r2.maxDeleteBatch) {
+    await bucket.delete(nonEmpty.slice(i, i + APP_CONFIG.r2.maxDeleteBatch));
   }
 }
