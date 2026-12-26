@@ -241,6 +241,17 @@ const NON_US_COUNTRIES = [
   "chile",
 ];
 
+const NON_US_COUNTRY_RE = new RegExp(`\\b(?:${NON_US_COUNTRIES.join("|")})\\b`, "i");
+
+const OHIO_CITY_TO_METRO = new Map<string, string>();
+const OHIO_METRO_ENTRIES: Array<{ metro: string; cities: string[] }> = [];
+for (const entry of OHIO_METROS) {
+  OHIO_METRO_ENTRIES.push(entry);
+  for (const city of entry.cities) {
+    OHIO_CITY_TO_METRO.set(city, entry.metro);
+  }
+}
+
 function slugifyPart(value: string): string {
   return value
     .toLowerCase()
@@ -260,8 +271,10 @@ function titleCaseCity(city: string): string {
 function resolveOhioMetro(city: string | null): string | null {
   if (!city) return null;
   const normalized = city.toLowerCase().trim();
-  for (const entry of OHIO_METROS) {
-    if (entry.cities.some((c) => normalized === c || normalized.includes(c))) {
+  const exact = OHIO_CITY_TO_METRO.get(normalized);
+  if (exact) return exact;
+  for (const entry of OHIO_METRO_ENTRIES) {
+    if (entry.cities.some((c) => normalized.includes(c))) {
       return entry.metro;
     }
   }
@@ -286,7 +299,7 @@ export function normalizeLocation(rawInput: string): NormalizedLocation | null {
     .filter((p) => p && !/^\d{5}(-\d{4})?$/.test(p));
 
   const explicitlyUs = /\b(united states|u\.s\.a\.?|usa|\bus\b)\b/i.test(raw);
-  const explicitlyNonUs = NON_US_COUNTRIES.some((c) => new RegExp(`\\b${c}\\b`, "i").test(lower));
+  const explicitlyNonUs = NON_US_COUNTRY_RE.test(lower);
 
   // Attempt to identify US state
   let state: string | null = null;

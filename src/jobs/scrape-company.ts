@@ -4,14 +4,14 @@ import { updateCompanyScrapeStatus, upsertCompanyToDb } from "../db/companies.ts
 import {
   applyMissedRunsAndArchive,
   getCompanyJobsMap,
-  touchUnchangedJob,
+  touchUnchangedJobs,
   upsertExtractedJob,
 } from "../db/jobs.ts";
 import { createScrapeRun, finishScrapeRun, type ScrapeTrigger } from "../db/runs.ts";
 import { needsClefEnrichment } from "../extract/clef.ts";
 import { extractJobDeterministically, normalizePostedDate } from "../extract/deterministic.ts";
 import { normalizeLocations } from "../extract/locations.ts";
-import { createScrapeContext, HttpError, mapWithConcurrency } from "../scrapers/http.ts";
+import { createScrapeContext, forEachWithConcurrency, HttpError } from "../scrapers/http.ts";
 import { getAdapter } from "../scrapers/registry.ts";
 import type { ListJobsResult } from "../scrapers/types.ts";
 import { putRawPayload } from "../storage/r2.ts";
@@ -49,6 +49,7 @@ interface ParsedDetailMeta {
   detailAttempts: number;
   detailFetchedAt: string | null;
   sourceUpdatedAt: string | null;
+  rawFp: string | undefined;
 }
 
 function parseDetailMeta(metaJson: string | undefined): ParsedDetailMeta {
@@ -59,6 +60,7 @@ function parseDetailMeta(metaJson: string | undefined): ParsedDetailMeta {
       detailAttempts: 0,
       detailFetchedAt: null,
       sourceUpdatedAt: null,
+      rawFp: undefined,
     };
   }
   const rec = parseJsonRecord(metaJson);
@@ -68,6 +70,7 @@ function parseDetailMeta(metaJson: string | undefined): ParsedDetailMeta {
     detailAttempts: typeof rec["detailAttempts"] === "number" ? rec["detailAttempts"] : 0,
     detailFetchedAt: typeof rec["detailFetchedAt"] === "string" ? rec["detailFetchedAt"] : null,
     sourceUpdatedAt: typeof rec["sourceUpdatedAt"] === "string" ? rec["sourceUpdatedAt"] : null,
+    rawFp: typeof rec["rawFp"] === "string" ? rec["rawFp"] : undefined,
   };
 }
 
@@ -90,46 +93,52 @@ function isDetailStale(detailFetchedAt: string | null, nowMs: number, ttlDays: n
   return nowMs - fetchedMs >= ttlDays * 86_400_000;
 }
 
+type HydrationNeed = "unseen" | "pending" | "changed" | "stale" | "skip";
+
 function classifyHydrationNeed(
   summary: RawJobSummary,
   existing: { status: string; extraction_meta_json: string } | undefined,
+  existingMeta: ParsedDetailMeta,
   needsExternalDetail: boolean,
   nowMs: number
-): "unseen" | "pending" | "changed" | "stale" | "skip" {
+): HydrationNeed {
   if (!existing || existing.status !== "active") return "unseen";
   if (!needsExternalDetail) return "skip";
-  const meta = parseDetailMeta(existing.extraction_meta_json);
-  if (meta.detailGone) return "skip";
-  if (hasSourceTimestampChanged(summary.updatedAt, meta.sourceUpdatedAt)) return "changed";
-  if (meta.detailPending) {
-    if (meta.detailAttempts >= APP_CONFIG.ingest.maxDetailRetryAttempts) return "skip";
+  if (existingMeta.detailGone) return "skip";
+  if (hasSourceTimestampChanged(summary.updatedAt, existingMeta.sourceUpdatedAt)) return "changed";
+  if (existingMeta.detailPending) {
+    if (existingMeta.detailAttempts >= APP_CONFIG.ingest.maxDetailRetryAttempts) return "skip";
     return "pending";
   }
-  if (isDetailStale(meta.detailFetchedAt, nowMs, APP_CONFIG.ingest.detailRefreshDays)) {
+  if (isDetailStale(existingMeta.detailFetchedAt, nowMs, APP_CONFIG.ingest.detailRefreshDays)) {
     return "stale";
   }
   return "skip";
 }
 
-function scoreSummaryPriority(
-  summary: RawJobSummary,
-  existingMap: Map<string, { status: string; extraction_meta_json: string }>,
-  needsExternalDetail: boolean,
-  nowMs: number
-): number {
-  let score = 0;
-  const existing = existingMap.get(summary.externalId);
-  const need = classifyHydrationNeed(summary, existing, needsExternalDetail, nowMs);
-
-  if (need === "unseen" || need === "pending") score += 100;
-  else if (need === "changed") score += 80;
-  else if (need === "stale") score += 20;
-
-  const locs = summary.locationHints?.length ? normalizeLocations(summary.locationHints) : [];
-  if (locs.some((l) => l.state === "OH")) score += 50;
-  if (EARLY_CAREER_TITLE_RE.test(summary.title)) score += 25;
-
-  return score;
+/**
+ * Cheap deterministic FNV-1a fingerprint over raw summary fields so unchanged
+ * postings on inline-detail boards skip HTML stripping, regexes, and R2 writes.
+ */
+function computeRawFingerprint(summary: RawJobSummary): string {
+  const input = JSON.stringify({
+    t: summary.title,
+    d: summary.department,
+    l: summary.locationHints,
+    e: summary.employmentType,
+    w: summary.workModeHint,
+    r: summary.raw,
+  });
+  let h1 = 0x811c9dc5;
+  let h2 = 0x01000193;
+  for (let i = 0; i < input.length; i++) {
+    const ch = input.charCodeAt(i);
+    h1 ^= ch;
+    h1 = Math.imul(h1, 0x01000193);
+    h2 ^= ch + i;
+    h2 = Math.imul(h2, 0x85ebca6b);
+  }
+  return `${(h1 >>> 0).toString(36)}-${(h2 >>> 0).toString(36)}-${input.length.toString(36)}`;
 }
 
 function normalizeListResult(raw: RawJobSummary[] | ListJobsResult): ListJobsResult {
@@ -155,6 +164,7 @@ export async function scrapeCompany(
   let insertedCount = 0;
   let updatedCount = 0;
   let unchangedCount = 0;
+  let rawSkippedCount = 0;
   let archivedCount = 0;
   let pendingDetailsCount = 0;
   let filteredNonUsCount = 0;
@@ -183,35 +193,72 @@ export async function scrapeCompany(
     }
     seenCount = allSummaries.length;
 
-    // Only drop summaries pre-detail when every parsed location is explicitly non-US.
-    // Unknown placeholders such as Workday's "2 Locations" must proceed to detail fetch.
-    const candidateSummaries = allSummaries.filter((s) => {
-      if (!s.locationHints || s.locationHints.length === 0) return true;
-      const locs = normalizeLocations(s.locationHints);
-      if (locs.length === 0) return true;
-      const hasUs = locs.some((l) => l.isUs);
-      const hasUnknown = locs.some((l) => l.country === "UNKNOWN");
-      if (hasUs) return true;
-      if (hasUnknown) {
-        unknownLocationCount++;
-        return true;
-      }
-      filteredNonUsCount++;
-      return false;
-    });
-
     const existingMap = await getCompanyJobsMap(env.DB, company.slug);
     const needsExternalDetail = Boolean(
       adapter.fetchJobDetail && adapter.needsExternalDetail?.(company)
     );
 
-    const prioritizedSummaries = candidateSummaries.toSorted(
-      (a, b) =>
-        scoreSummaryPriority(b, existingMap, needsExternalDetail, startedMs) -
-        scoreSummaryPriority(a, existingMap, needsExternalDetail, startedMs)
-    );
+    // Filter only explicitly non-US rows and compute priority once per candidate (Schwartzian transform).
+    // Unknown placeholders such as Workday's "2 Locations" must proceed to detail fetch.
+    const candidates: Array<{
+      summary: RawJobSummary;
+      score: number;
+      need: HydrationNeed;
+      existing: ReturnType<typeof existingMap.get>;
+      existingMeta: ParsedDetailMeta;
+    }> = [];
+
+    let staleCandidates = 0;
+    let primaryCandidates = 0;
+
+    for (const summary of allSummaries) {
+      let isOhio = false;
+      if (summary.locationHints && summary.locationHints.length > 0) {
+        const locs = normalizeLocations(summary.locationHints);
+        if (locs.length > 0) {
+          const hasUs = locs.some((l) => l.isUs);
+          const hasUnknown = locs.some((l) => l.country === "UNKNOWN");
+          if (!hasUs && !hasUnknown) {
+            filteredNonUsCount++;
+            continue;
+          }
+          if (!hasUs && hasUnknown) {
+            unknownLocationCount++;
+          }
+          isOhio = locs.some((l) => l.state === "OH");
+        }
+      }
+
+      const existing = existingMap.get(summary.externalId);
+      const existingMeta = parseDetailMeta(existing?.extraction_meta_json);
+      const need = classifyHydrationNeed(
+        summary,
+        existing,
+        existingMeta,
+        needsExternalDetail,
+        startedMs
+      );
+
+      if (needsExternalDetail) {
+        if (need === "stale") staleCandidates++;
+        else if (need === "unseen" || need === "pending" || need === "changed") primaryCandidates++;
+      }
+
+      let score = 0;
+      if (need === "unseen" || need === "pending") score += 100;
+      else if (need === "changed") score += 80;
+      else if (need === "stale") score += 20;
+      if (isOhio) score += 50;
+      if (EARLY_CAREER_TITLE_RE.test(summary.title)) score += 25;
+
+      candidates.push({ summary, score, need, existing, existingMeta });
+    }
+
+    candidates.sort((a, b) => b.score - a.score);
 
     const seenExternalIds = new Set<string>();
+    const unchangedIds: number[] = [];
+    const locationIdCache = new Map<string, number>();
     const maxDetails =
       options?.maxDetails ??
       company.maxDetailFetches ??
@@ -219,15 +266,6 @@ export async function scrapeCompany(
 
     // Split detail budget between primary hydration (unseen/pending/changed) and rolling TTL refreshes,
     // letting either pool consume unused capacity from the other.
-    let staleCandidates = 0;
-    let primaryCandidates = 0;
-    if (needsExternalDetail) {
-      for (const s of prioritizedSummaries) {
-        const need = classifyHydrationNeed(s, existingMap.get(s.externalId), true, startedMs);
-        if (need === "stale") staleCandidates++;
-        else if (need === "unseen" || need === "pending" || need === "changed") primaryCandidates++;
-      }
-    }
     const desiredRefreshQuota =
       staleCandidates > 0
         ? Math.min(
@@ -239,15 +277,32 @@ export async function scrapeCompany(
     let primaryBudget = maxDetails - refreshBudget;
     let aiEnrichBudget: number = APP_CONFIG.ai.maxJobsPerRun;
 
-    const processSummary = async (summary: RawJobSummary) => {
-      const existing = existingMap.get(summary.externalId);
-      const existingMeta = parseDetailMeta(existing?.extraction_meta_json);
-      const need = classifyHydrationNeed(summary, existing, needsExternalDetail, startedMs);
+    const processCandidate = async (candidate: (typeof candidates)[number]) => {
+      const { summary, need, existing, existingMeta } = candidate;
 
       if (existing && existing.status === "active" && needsExternalDetail && need === "skip") {
         seenExternalIds.add(summary.externalId);
-        await touchUnchangedJob(env.DB, existing.id, now);
+        unchangedIds.push(existing.id);
         unchangedCount++;
+        return;
+      }
+
+      // Fast path for inline-detail boards: skip HTML stripping, regexes, and R2 writes
+      // when the raw summary payload matches the previous complete scrape.
+      const rawFp = !needsExternalDetail ? computeRawFingerprint(summary) : undefined;
+      if (
+        existing &&
+        existing.status === "active" &&
+        !needsExternalDetail &&
+        !existingMeta.detailPending &&
+        rawFp !== undefined &&
+        existingMeta.rawFp === rawFp
+      ) {
+        usCount++;
+        seenExternalIds.add(summary.externalId);
+        unchangedIds.push(existing.id);
+        unchangedCount++;
+        rawSkippedCount++;
         return;
       }
 
@@ -328,7 +383,7 @@ export async function scrapeCompany(
             detailPending = true;
           } else {
             seenExternalIds.add(summary.externalId);
-            if (existing) await touchUnchangedJob(env.DB, existing.id, now);
+            if (existing) unchangedIds.push(existing.id);
             unchangedCount++;
             return;
           }
@@ -360,16 +415,17 @@ export async function scrapeCompany(
 
       usCount++;
       seenExternalIds.add(extracted.externalId);
-      const metaOut = extracted.provenance as Record<string, unknown>;
+      const provenanceMeta: Record<string, unknown> = extracted.provenance;
       if (detailPending) {
         pendingDetailsCount++;
-        metaOut["detailPending"] = true;
+        provenanceMeta["detailPending"] = true;
       }
-      if (detailGone) metaOut["detailGone"] = true;
-      if (detailAttempts > 0) metaOut["detailAttempts"] = detailAttempts;
-      if (detailFetchedAt) metaOut["detailFetchedAt"] = detailFetchedAt;
+      if (rawFp !== undefined) provenanceMeta["rawFp"] = rawFp;
+      if (detailGone) provenanceMeta["detailGone"] = true;
+      if (detailAttempts > 0) provenanceMeta["detailAttempts"] = detailAttempts;
+      if (detailFetchedAt) provenanceMeta["detailFetchedAt"] = detailFetchedAt;
       const sourceUpdatedIso = normalizePostedDate(summary.updatedAt ?? detail.updatedAt);
-      if (sourceUpdatedIso) metaOut["sourceUpdatedAt"] = sourceUpdatedIso;
+      if (sourceUpdatedIso) provenanceMeta["sourceUpdatedAt"] = sourceUpdatedIso;
 
       if (
         existing &&
@@ -378,12 +434,11 @@ export async function scrapeCompany(
         existingMeta.detailPending === detailPending &&
         !usedDetailFetch
       ) {
-        await touchUnchangedJob(env.DB, existing.id, now);
+        unchangedIds.push(existing.id);
         unchangedCount++;
         return;
       }
 
-      // Write/overwrite raw payload in R2 (deterministic key, gzipped).
       let r2Key: string | null = null;
       try {
         r2Key = await putRawPayload(env.RAW_BUCKET, {
@@ -407,7 +462,11 @@ export async function scrapeCompany(
         company.name,
         extracted,
         r2Key,
-        now
+        now,
+        {
+          existingId: existing?.id,
+          locationIdCache,
+        }
       );
 
       if (isNew) insertedCount++;
@@ -432,15 +491,16 @@ export async function scrapeCompany(
       }
     };
 
-    await mapWithConcurrency(
-      prioritizedSummaries,
+    await forEachWithConcurrency(
+      candidates,
       APP_CONFIG.http.maxConcurrencyPerCompany,
-      processSummary
+      processCandidate
     );
 
-    const previousActiveCount = [...existingMap.values()].filter(
-      (r) => r.status === "active"
-    ).length;
+    const touchBatches = await touchUnchangedJobs(env.DB, unchangedIds, now);
+
+    const existingRows = [...existingMap.values()];
+    const previousActiveCount = existingRows.filter((r) => r.status === "active").length;
 
     const minExpected = previousActiveCount * (1 - APP_CONFIG.sanityDropThreshold);
     const trippedSanity =
@@ -509,7 +569,8 @@ export async function scrapeCompany(
       env.RAW_BUCKET,
       company.slug,
       seenExternalIds,
-      threshold
+      threshold,
+      existingRows
     );
 
     await finishScrapeRun(env.DB, runId, {
@@ -538,6 +599,7 @@ export async function scrapeCompany(
       insertedCount,
       updatedCount,
       unchangedCount,
+      rawSkippedCount,
       archivedCount,
       pendingDetailsCount,
       filteredNonUsCount,
@@ -545,6 +607,8 @@ export async function scrapeCompany(
       detailErrorsCount,
       teaserFallbackCount,
       refreshedCount,
+      touchBatches,
+      locationCacheSize: locationIdCache.size,
       durationMs,
     });
 

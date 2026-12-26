@@ -136,16 +136,12 @@ export async function listCompaniesDirectory(
       c.slug, c.name, c.enabled, c.website_url, c.careers_url,
       c.ohio_locations_json, c.sectors_json, c.adapter_type, c.description,
       c.last_scraped_at, c.last_status, c.last_job_count, c.last_error,
-      COALESCE(SUM(CASE WHEN j.status = 'active' THEN 1 ELSE 0 END), 0) AS active_count,
-      COALESCE(SUM(CASE WHEN j.status = 'active' AND j.role_type IN ('internship', 'coop', 'fellowship') THEN 1 ELSE 0 END), 0) AS intern_count,
-      COALESCE(SUM(CASE WHEN j.status = 'active' AND EXISTS (
-        SELECT 1 FROM job_locations jl
-        JOIN locations l ON l.id = jl.location_id
-        WHERE jl.job_id = j.id AND l.state = 'OH'
-      ) THEN 1 ELSE 0 END), 0) AS ohio_count,
-      COALESCE(SUM(CASE WHEN j.status = 'active' AND j.extraction_meta_json LIKE '%"detailPending":true%' THEN 1 ELSE 0 END), 0) AS pending_details_count
+      COUNT(j.id) AS active_count,
+      COALESCE(SUM(CASE WHEN j.role_type IN ('internship', 'coop', 'fellowship') THEN 1 ELSE 0 END), 0) AS intern_count,
+      COALESCE(SUM(CASE WHEN j.has_ohio = 1 THEN 1 ELSE 0 END), 0) AS ohio_count,
+      COALESCE(SUM(CASE WHEN j.extraction_meta_json LIKE '%"detailPending":true%' THEN 1 ELSE 0 END), 0) AS pending_details_count
     FROM companies c
-    LEFT JOIN jobs j ON j.company_slug = c.slug
+    LEFT JOIN jobs j ON j.company_slug = c.slug AND j.status = 'active'
     ${whereSql}
     GROUP BY c.slug
     ORDER BY c.enabled DESC, ohio_count DESC, intern_count DESC, c.name ASC
@@ -162,6 +158,21 @@ export async function getCompanyDirectoryRow(
   db: D1Database,
   slug: string
 ): Promise<CompanyDirectoryRow | null> {
-  const rows = await listCompaniesDirectory(db);
-  return rows.find((r) => r.slug === slug) ?? null;
+  return db
+    .prepare(
+      `SELECT
+        c.slug, c.name, c.enabled, c.website_url, c.careers_url,
+        c.ohio_locations_json, c.sectors_json, c.adapter_type, c.description,
+        c.last_scraped_at, c.last_status, c.last_job_count, c.last_error,
+        COUNT(j.id) AS active_count,
+        COALESCE(SUM(CASE WHEN j.role_type IN ('internship', 'coop', 'fellowship') THEN 1 ELSE 0 END), 0) AS intern_count,
+        COALESCE(SUM(CASE WHEN j.has_ohio = 1 THEN 1 ELSE 0 END), 0) AS ohio_count,
+        COALESCE(SUM(CASE WHEN j.extraction_meta_json LIKE '%"detailPending":true%' THEN 1 ELSE 0 END), 0) AS pending_details_count
+      FROM companies c
+      LEFT JOIN jobs j ON j.company_slug = c.slug AND j.status = 'active'
+      WHERE c.slug = ?
+      GROUP BY c.slug`
+    )
+    .bind(slug)
+    .first<CompanyDirectoryRow>();
 }

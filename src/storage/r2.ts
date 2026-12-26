@@ -42,16 +42,23 @@ async function gunzipToString(data: ArrayBuffer | ReadableStream): Promise<strin
   return new Response(stream).text();
 }
 
+const TEXT_ENCODER = new TextEncoder();
+const MAX_R2_DELETE_BATCH = 1000;
+
 export async function putRawPayload(
   bucket: R2Bucket,
   payload: StoredRawPayload
 ): Promise<string | null> {
   const json = JSON.stringify(payload);
-  if (json.length > APP_CONFIG.r2.maxPayloadBytes) {
+  const byteLength =
+    json.length > APP_CONFIG.r2.maxPayloadBytes / 3
+      ? TEXT_ENCODER.encode(json).byteLength
+      : json.length;
+  if (byteLength > APP_CONFIG.r2.maxPayloadBytes) {
     // Store a truncated shell so oversized blobs don't blow storage quota.
     const trimmed = JSON.stringify({
       ...payload,
-      detail: { truncated: true, originalLength: json.length },
+      detail: { truncated: true, originalLength: byteLength },
       summary: { truncated: true },
     });
     const key = buildRawObjectKey(payload.companySlug, payload.externalId);
@@ -96,10 +103,9 @@ export async function getRawPayload(
   return isStoredRawPayload(parsed) ? parsed : null;
 }
 
-export async function deleteRawPayload(
-  bucket: R2Bucket,
-  key: string | null | undefined
-): Promise<void> {
-  if (!key) return;
-  await bucket.delete(key);
+export async function deleteRawPayloads(bucket: R2Bucket, keys: string[]): Promise<void> {
+  const nonEmpty = keys.filter((k) => k.length > 0);
+  for (let i = 0; i < nonEmpty.length; i += MAX_R2_DELETE_BATCH) {
+    await bucket.delete(nonEmpty.slice(i, i + MAX_R2_DELETE_BATCH));
+  }
 }

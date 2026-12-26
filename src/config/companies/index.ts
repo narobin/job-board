@@ -1,23 +1,20 @@
 import { AUTONOMY_ADJACENT_COMPANIES } from "./autonomy-adjacent.ts";
 import { DAYTON_DEFENSE_COMPANIES } from "./dayton-defense.ts";
 import { PRIMES_COMPANIES } from "./primes.ts";
-import { CompanyConfigSchema, type CompanyConfig } from "./schema.ts";
+import type { CompanyConfig } from "./schema.ts";
 import { SUPPLY_CHAIN_COMPANIES } from "./supply-chain.ts";
 
 /**
  * Curated catalog of aerospace / adjacent engineering employers with at least
  * one Ohio location. Add, pause, or remove entries in the sector modules.
+ * Runtime Zod validation lives in test/adapters.test.ts to keep Worker cold starts Zod-free.
  */
-const RAW_COMPANIES: CompanyConfig[] = [
+export const COMPANIES: readonly CompanyConfig[] = [
   ...PRIMES_COMPANIES,
   ...DAYTON_DEFENSE_COMPANIES,
   ...SUPPLY_CHAIN_COMPANIES,
   ...AUTONOMY_ADJACENT_COMPANIES,
 ];
-
-export const COMPANIES: readonly CompanyConfig[] = RAW_COMPANIES.map((c) =>
-  CompanyConfigSchema.parse(c)
-);
 
 export function getEnabledCompanies(): CompanyConfig[] {
   return COMPANIES.filter((c) => c.enabled);
@@ -42,4 +39,4 @@ export function getCompanyDetailMode(slug: string): "full" | "teaser" {
   return "full";
 }
 
-export { type CompanyConfig } from "./schema.ts";
+export type { CompanyConfig } from "./schema.ts";

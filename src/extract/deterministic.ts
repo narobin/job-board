@@ -21,7 +21,7 @@ const MAJOR_PATTERNS: Array<{ slug: MajorSlug; label: string; regex: RegExp }> =
     slug: "aerospace",
     label: "Aerospace",
     regex:
-      /\b(aerospace\s+(?:eng(?:ineer(?:ing)?)?|sci(?:ences?)?|degree|major|studies|program|or\s+(?:mechanical|electrical|civil|industrial|materials)|and\s+(?:mechanical|electrical)|related)|degree\s+in\s+(?:[\w,\s/]+)?aerospace|aeronautical|astronautical|aero\/astro|flight\s+sciences?)\b/i,
+      /\b(aerospace\s+(?:eng(?:ineer(?:ing)?)?|sci(?:ences?)?|degree|major|studies|program|or\s+(?:mechanical|electrical|civil|industrial|materials)|and\s+(?:mechanical|electrical)|related)|degree\s+in\s+(?:[\w,\s/]{0,120})?aerospace|aeronautical|astronautical|aero\/astro|flight\s+sciences?)\b/i,
   },
   {
     slug: "mechanical",
@@ -142,8 +142,10 @@ const SKILL_PATTERNS: Array<{ label: string; regex: RegExp }> = [
   },
 ];
 
+const TEXT_ENCODER = new TextEncoder();
+
 async function sha256Hex(input: string): Promise<string> {
-  const bytes = new TextEncoder().encode(input);
+  const bytes = TEXT_ENCODER.encode(input);
   const digest = await crypto.subtle.digest("SHA-256", bytes);
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
@@ -210,18 +212,46 @@ function extractRoleType(
   return { value: "other", confidence: 0.4 };
 }
 
+const SEASON_PATTERNS: ReadonlyArray<{
+  season: TermSeason;
+  yearRegex: RegExp;
+  bareRegex: RegExp;
+  titleRegex: RegExp;
+}> = [
+  {
+    season: "summer",
+    yearRegex: /\bsummer\s+(20[2-3]\d)\b|\b(20[2-3]\d)\s+summer\b/gi,
+    bareRegex: /\bsummer\s+(?:intern|co-?op|term|semester|session|program|20\d{2})/i,
+    titleRegex: /\bsummer\b/i,
+  },
+  {
+    season: "fall",
+    yearRegex: /\bfall\s+(20[2-3]\d)\b|\b(20[2-3]\d)\s+fall\b/gi,
+    bareRegex: /\b(?:fall|autumn)\s+(?:intern|co-?op|term|semester|session|20\d{2})/i,
+    titleRegex: /\bfall\b/i,
+  },
+  {
+    season: "spring",
+    yearRegex: /\bspring\s+(20[2-3]\d)\b|\b(20[2-3]\d)\s+spring\b/gi,
+    bareRegex: /\bspring\s+(?:intern|co-?op|term|semester|session|20\d{2})/i,
+    titleRegex: /\bspring\b/i,
+  },
+  {
+    season: "winter",
+    yearRegex: /\bwinter\s+(20[2-3]\d)\b|\b(20[2-3]\d)\s+winter\b/gi,
+    bareRegex: /\bwinter\s+(?:intern|co-?op|term|semester|session|20\d{2})/i,
+    titleRegex: /\bwinter\b/i,
+  },
+];
+
 function extractTerms(title: string, body: string): ExtractedTerm[] {
   const combined = `${title}\n${body.slice(0, 3000)}`;
   const found = new Map<string, ExtractedTerm>();
 
-  const seasons: TermSeason[] = ["summer", "fall", "spring", "winter"];
-  for (const season of seasons) {
-    // e.g. "Summer 2027" or "2027 Summer"
-    const yearRegex = new RegExp(
-      `\\b${season}\\s+(20[2-3]\\d)\\b|\\b(20[2-3]\\d)\\s+${season}\\b`,
-      "gi"
-    );
+  const shortBody = body.slice(0, 2000);
+  for (const { season, yearRegex, bareRegex } of SEASON_PATTERNS) {
     let matchedWithYear = false;
+    yearRegex.lastIndex = 0;
     for (const m of combined.matchAll(yearRegex)) {
       const year = Number.parseInt(m[1] ?? m[2] ?? "0", 10);
       if (year >= 2024 && year <= 2032) {
@@ -230,18 +260,8 @@ function extractTerms(title: string, body: string): ExtractedTerm[] {
         matchedWithYear = true;
       }
     }
-    if (!matchedWithYear) {
-      const bareRegex =
-        season === "spring"
-          ? /\bspring\s+(?:intern|co-?op|term|semester|session|20\d{2})/i
-          : season === "fall"
-            ? /\b(?:fall|autumn)\s+(?:intern|co-?op|term|semester|session|20\d{2})/i
-            : season === "winter"
-              ? /\bwinter\s+(?:intern|co-?op|term|semester|session|20\d{2})/i
-              : /\bsummer\s+(?:intern|co-?op|term|semester|session|program|20\d{2})/i;
-      if (bareRegex.test(title) || bareRegex.test(body.slice(0, 2000))) {
-        found.set(`${season}:0`, { term: season, year: 0 });
-      }
+    if (!matchedWithYear && (bareRegex.test(title) || bareRegex.test(shortBody))) {
+      found.set(`${season}:0`, { term: season, year: 0 });
     }
   }
 
@@ -251,8 +271,8 @@ function extractTerms(title: string, body: string): ExtractedTerm[] {
 
   // Fallback: check title season bare word (e.g. "Intern - Summer")
   if (found.size === 0) {
-    for (const season of seasons) {
-      if (new RegExp(`\\b${season}\\b`, "i").test(title)) {
+    for (const { season, titleRegex } of SEASON_PATTERNS) {
+      if (titleRegex.test(title)) {
         found.set(`${season}:0`, { term: season, year: 0 });
       }
     }

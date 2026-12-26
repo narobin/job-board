@@ -2,6 +2,7 @@ import type { CompanyConfig } from "../config/companies/schema.ts";
 import { upsertExtractedJob } from "../db/jobs.ts";
 import { createScrapeRun, finishScrapeRun } from "../db/runs.ts";
 import { extractJobDeterministically } from "../extract/deterministic.ts";
+import { forEachWithConcurrency } from "../scrapers/http.ts";
 import { getRawPayload } from "../storage/r2.ts";
 import type { PayPeriod, RawJobDetail } from "../types/domain.ts";
 import type { AppEnv } from "../types/env.ts";
@@ -120,20 +121,21 @@ export async function reparseCompanyFromR2(
   let skipped = 0;
   let failed = 0;
   const now = new Date().toISOString();
+  const locationIdCache = new Map<string, number>();
 
-  for (const row of rows.results) {
+  await forEachWithConcurrency(rows.results, 6, async (row) => {
     try {
       const payload = await getRawPayload(env.RAW_BUCKET, row.r2_key);
       if (!payload) {
         skipped++;
-        continue;
+        return;
       }
 
       const rawSummary = asRecord(payload.summary);
       const rawDetail = asRecord(payload.detail);
       if (rawSummary["truncated"] === true || rawDetail["truncated"] === true) {
         skipped++;
-        continue;
+        return;
       }
 
       const detailInfo = isRecord(rawDetail["jobPostingInfo"])
@@ -345,15 +347,24 @@ export async function reparseCompanyFromR2(
       const extracted = await extractJobDeterministically(detail);
       const outMeta = extracted.provenance as Record<string, unknown>;
       if (wasPending) outMeta["detailPending"] = true;
-      for (const key of ["detailGone", "detailAttempts", "detailFetchedAt", "sourceUpdatedAt"]) {
+      for (const key of [
+        "detailGone",
+        "detailAttempts",
+        "detailFetchedAt",
+        "sourceUpdatedAt",
+        "rawFp",
+      ]) {
         if (meta[key] !== undefined) outMeta[key] = meta[key];
       }
-      await upsertExtractedJob(env.DB, company.slug, company.name, extracted, row.r2_key, now);
+      await upsertExtractedJob(env.DB, company.slug, company.name, extracted, row.r2_key, now, {
+        existingId: row.id,
+        locationIdCache,
+      });
       reparsed++;
     } catch {
       failed++;
     }
-  }
+  });
 
   await finishScrapeRun(env.DB, runId, {
     status: failed > 0 && reparsed === 0 ? "failed" : "complete",

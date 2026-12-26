@@ -23,6 +23,8 @@ export async function triggerAllScrapes(
   const reapedStaleRuns = await reapStaleScrapeRuns(env.DB, APP_CONFIG.ingest.staleRunMinutes);
   const enabled = getEnabledCompanies();
 
+  const MAX_QUEUE_BATCH = 100;
+
   if (!options?.inline && env.SCRAPE_QUEUE) {
     const now = new Date().toISOString();
     const messages = enabled.map((company) => ({
@@ -33,9 +35,8 @@ export async function triggerAllScrapes(
         enqueuedAt: now,
       },
     }));
-    // Cloudflare Queues sendBatch accepts at most 100 messages per call.
-    for (let i = 0; i < messages.length; i += 100) {
-      await env.SCRAPE_QUEUE.sendBatch(messages.slice(i, i + 100));
+    for (let i = 0; i < messages.length; i += MAX_QUEUE_BATCH) {
+      await env.SCRAPE_QUEUE.sendBatch(messages.slice(i, i + MAX_QUEUE_BATCH));
     }
     return { mode: "queue", companiesQueued: enabled.length, reapedStaleRuns };
   }

@@ -1,6 +1,8 @@
 import type { FC, PropsWithChildren } from "hono/jsx";
 import { APP_CONFIG } from "../config/app.config.ts";
-import { STYLES_VERSION } from "../public/styles.ts";
+
+// Verified against public/styles.css by scripts/check-repo-invariants.mjs
+const STYLES_VERSION = "7zluno";
 
 interface LayoutProps {
   title: string;

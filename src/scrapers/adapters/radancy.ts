@@ -33,6 +33,16 @@ function extractLocationSpans(fragment: string): string[] {
  * Pure HTML parser for Radancy / TalentBrew search-jobs listing pages.
  * Exported for fixture unit testing.
  */
+const LINK_PATTERN_CACHE = new Map<string, RegExp>();
+
+function getLinkRegex(pattern: string): RegExp {
+  const cached = LINK_PATTERN_CACHE.get(pattern);
+  if (cached) return cached;
+  const compiled = new RegExp(pattern, "i");
+  LINK_PATTERN_CACHE.set(pattern, compiled);
+  return compiled;
+}
+
 export function parseRadancyListHtml(
   html: string,
   origin: string,
@@ -40,7 +50,7 @@ export function parseRadancyListHtml(
 ): { jobs: RawJobSummary[]; totalPages: number | null } {
   const jobs: RawJobSummary[] = [];
   const seen = new Set<string>();
-  const linkRe = new RegExp(jobLinkPattern, "i");
+  const linkRe = getLinkRegex(jobLinkPattern);
 
   const cardRegex = /<(?:li|article)\b[^>]*>([\s\S]*?)<\/(?:li|article)>/gi;
   const anchorRegex = /<a[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;

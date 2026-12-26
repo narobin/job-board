@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { COMPANIES } from "../src/config/companies/index.ts";
-import type { CompanyConfig } from "../src/config/companies/schema.ts";
+import { CompanyConfigSchema, type CompanyConfig } from "../src/config/companies/schema.ts";
 import { ashbyAdapter } from "../src/scrapers/adapters/ashby.ts";
 import { eightfoldAdapter } from "../src/scrapers/adapters/eightfold.ts";
 import { greenhouseAdapter } from "../src/scrapers/adapters/greenhouse.ts";
@@ -74,6 +74,9 @@ describe("company catalog integrity", () => {
     const slugs = COMPANIES.map((c) => c.slug);
     expect(new Set(slugs).size).toBe(slugs.length);
     expect(COMPANIES.length).toBeGreaterThanOrEqual(30);
+    for (const company of COMPANIES) {
+      expect(() => CompanyConfigSchema.parse(company)).not.toThrow();
+    }
   });
 });
 

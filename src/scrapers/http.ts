@@ -54,10 +54,20 @@ function computeBackoffMs(attempt: number, status?: number, retryAfterMs?: numbe
 }
 
 async function readBoundedText(response: Response, maxBytes: number): Promise<string> {
+  const contentLengthHeader = response.headers.get("Content-Length");
+  if (contentLengthHeader) {
+    const declared = Number.parseInt(contentLengthHeader, 10);
+    if (Number.isFinite(declared) && declared > maxBytes) {
+      await response.body?.cancel();
+      throw new Error(`Response exceeded max size of ${maxBytes} bytes`);
+    }
+  }
+
   const reader = response.body?.getReader() as ReadableStreamDefaultReader<Uint8Array> | undefined;
   if (!reader) return "";
-  const chunks: Uint8Array[] = [];
+  const decoder = new TextDecoder();
   let total = 0;
+  let text = "";
   try {
     for (let readResult = await reader.read(); !readResult.done; readResult = await reader.read()) {
       const chunk = readResult.value;
@@ -67,18 +77,13 @@ async function readBoundedText(response: Response, maxBytes: number): Promise<st
         await reader.cancel();
         throw new Error(`Response exceeded max size of ${maxBytes} bytes`);
       }
-      chunks.push(chunk);
+      text += decoder.decode(chunk, { stream: true });
     }
+    text += decoder.decode();
   } finally {
     reader.releaseLock();
   }
-  const merged = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    merged.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return new TextDecoder().decode(merged);
+  return text;
 }
 
 async function fetchWithRetry(
@@ -183,14 +188,13 @@ export function createScrapeContext(
 }
 
 /**
- * Runs async tasks with a fixed concurrency cap.
+ * Runs async side-effect tasks with a fixed concurrency cap without retaining results.
  */
-export async function mapWithConcurrency<T, R>(
+export async function forEachWithConcurrency<T>(
   items: T[],
   concurrency: number,
-  fn: (item: T, index: number) => Promise<R>
-): Promise<R[]> {
-  const results: R[] = [];
+  fn: (item: T, index: number) => Promise<void>
+): Promise<void> {
   let nextIndex = 0;
 
   async function worker() {
@@ -198,7 +202,7 @@ export async function mapWithConcurrency<T, R>(
       const i = nextIndex++;
       const item = items[i];
       if (item === undefined) return;
-      results[i] = await fn(item, i);
+      await fn(item, i);
     }
   }
 
@@ -206,5 +210,4 @@ export async function mapWithConcurrency<T, R>(
     worker()
   );
   await Promise.all(workers);
-  return results;
 }
