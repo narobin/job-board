@@ -93,7 +93,7 @@ export default defineConfig(({ mode }) => ({
       INGEST_DEFAULT_UI_ROLE_FILTER: bindings.json(["internship", "coop", "fellowship"]),
       INGEST_MAX_JOBS_PER_COMPANY: bindings.json(5000),
       INGEST_MAX_DETAIL_FETCHES_PER_COMPANY: bindings.json(200),
-      INGEST_DETAIL_REFRESH_DAYS: bindings.json(14),
+      INGEST_DETAIL_REFRESH_DAYS: bindings.json(30),
       INGEST_DETAIL_REFRESH_QUOTA_FRACTION: bindings.json(0.15),
       INGEST_MAX_DETAIL_RETRY_ATTEMPTS: bindings.json(3),
       INGEST_REPARSE_CONCURRENCY: bindings.json(6),

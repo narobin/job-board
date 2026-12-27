@@ -48,7 +48,11 @@ export interface HydrationState {
   locationIdCache: Map<string, number>;
   pendingUpserts: PendingBatchUpsert[];
   subrequestLimitHit: boolean;
+  consecutiveRateLimitErrors: number;
+  rateLimitHit: boolean;
 }
+
+const MAX_CONSECUTIVE_RATE_LIMIT_ERRORS = 5;
 
 export function createHydrationState(
   budget: DetailBudget,
@@ -69,6 +73,8 @@ export function createHydrationState(
     locationIdCache: new Map<string, number>(),
     pendingUpserts: [],
     subrequestLimitHit: false,
+    consecutiveRateLimitErrors: 0,
+    rateLimitHit: false,
   };
 }
 
@@ -93,11 +99,28 @@ function skipActiveCandidate(
   counters.unchangedCount++;
 }
 
-function getGoneHttpStatus(err: unknown): number | null {
+function recordRateLimitDetailError(state: HydrationState, log: Logger): void {
+  state.consecutiveRateLimitErrors++;
+  if (
+    !state.rateLimitHit &&
+    state.consecutiveRateLimitErrors >= MAX_CONSECUTIVE_RATE_LIMIT_ERRORS
+  ) {
+    state.rateLimitHit = true;
+    log.warn("rate limit circuit breaker tripped; skipping remaining detail fetches", {
+      consecutiveRateLimitErrors: state.consecutiveRateLimitErrors,
+    });
+  }
+}
+
+function getHttpStatus(err: unknown): number | null {
   if (!(err instanceof Error) || err.name !== "HttpError" || !("status" in err)) {
     return null;
   }
-  const status = err.status;
+  return typeof err.status === "number" ? err.status : null;
+}
+
+function getGoneHttpStatus(err: unknown): number | null {
+  const status = getHttpStatus(err);
   return status === 404 || status === 410 ? status : null;
 }
 
@@ -162,10 +185,15 @@ export async function processCandidate(
 
   if (state.hasDetailFetcher) {
     if (state.needsExternalDetail) {
-      if (!state.subrequestLimitHit && consumeDetailBudget(state.budget, need)) {
+      if (
+        !state.subrequestLimitHit &&
+        !state.rateLimitHit &&
+        consumeDetailBudget(state.budget, need)
+      ) {
         usedDetailFetch = true;
         try {
           detail = await deps.ats.fetchJobDetail(company, summary);
+          state.consecutiveRateLimitErrors = 0;
           detailAttempts = 0;
           detailGone = false;
           detailFetchedAt = state.nowIso;
@@ -185,7 +213,23 @@ export async function processCandidate(
             }
             detailPending = true;
             detail = summary;
+          } else if (getHttpStatus(err) === 429) {
+            counters.detailErrorsCount++;
+            recordRateLimitDetailError(state, deps.log);
+            if (existing && existing.status === "active") {
+              skipActiveCandidate(
+                state,
+                counters,
+                summary.externalId,
+                existing,
+                existingMeta.detailPending
+              );
+              return;
+            }
+            detailPending = true;
+            detail = summary;
           } else {
+            state.consecutiveRateLimitErrors = 0;
             counters.detailErrorsCount++;
             const goneStatus = getGoneHttpStatus(err);
             const isGone = goneStatus !== null;
@@ -240,9 +284,10 @@ export async function processCandidate(
         }
         return;
       }
-    } else if (!state.subrequestLimitHit) {
+    } else if (!state.subrequestLimitHit && !state.rateLimitHit) {
       try {
         detail = await deps.ats.fetchJobDetail(company, summary);
+        state.consecutiveRateLimitErrors = 0;
         detailFetchedAt = state.nowIso;
       } catch (err) {
         if (isSubrequestLimitError(err)) {
@@ -258,7 +303,22 @@ export async function processCandidate(
             return;
           }
           detailPending = true;
+        } else if (getHttpStatus(err) === 429) {
+          counters.detailErrorsCount++;
+          recordRateLimitDetailError(state, deps.log);
+          if (existing && existing.status === "active") {
+            skipActiveCandidate(
+              state,
+              counters,
+              summary.externalId,
+              existing,
+              existingMeta.detailPending
+            );
+            return;
+          }
+          detailPending = true;
         } else {
+          state.consecutiveRateLimitErrors = 0;
           counters.detailErrorsCount++;
           deps.log.warn("detail fetch failed, using summary", {
             externalId: summary.externalId,

@@ -31,6 +31,15 @@ export function isSubrequestLimitError(error: unknown): boolean {
   return lower.includes("too many subrequests") || lower.includes("too many api requests");
 }
 
+export function isRateLimitError(error: unknown): boolean {
+  if (error instanceof Error && error.name === "HttpError" && "status" in error) {
+    return error.status === 429;
+  }
+  const message = error instanceof Error ? error.message : typeof error === "string" ? error : "";
+  if (!message) return false;
+  return /\bHTTP 429\b|\bToo Many Requests\b/i.test(message);
+}
+
 export function secondsUntilNextUtcMidnight(nowMs = Date.now()): number {
   const now = new Date(nowMs);
   const nextMidnightMs = Date.UTC(

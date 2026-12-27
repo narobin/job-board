@@ -1,6 +1,6 @@
 import { createLogger } from "../adapters/runtime.ts";
 import { resolveAppConfig } from "../shared/config.ts";
-import { isD1QuotaError } from "../shared/errors.ts";
+import { isD1QuotaError, isRateLimitError } from "../shared/errors.ts";
 import type { WorkerQueueMessage } from "../shared/types/queues.ts";
 import { enrichJobById } from "../workflows/enrich-job.ts";
 import { scrapeCompany } from "../workflows/scrape-company.ts";
@@ -46,6 +46,18 @@ export async function queue(
               quotaKind,
               error: result.errorMessage,
             });
+            message.ack();
+            continue;
+          }
+          if (isRateLimitError(result.errorMessage) && message.attempts <= 2) {
+            const delaySeconds = Math.min(900, 60 * 2 ** Math.max(0, message.attempts - 1));
+            log.warn("rate-limited scrape failed; scheduling delayed queue retry", {
+              companySlug: company.slug,
+              attempts: message.attempts,
+              delaySeconds,
+            });
+            message.retry({ delaySeconds });
+            continue;
           }
         }
         message.ack();
@@ -62,6 +74,16 @@ export async function queue(
           error: err instanceof Error ? err.message : String(err),
         });
         message.ack();
+        continue;
+      }
+      if (isRateLimitError(err)) {
+        const delaySeconds = Math.min(900, 60 * 2 ** Math.max(0, message.attempts - 1));
+        log.warn("rate-limited queue message failed; scheduling delayed retry", {
+          attempts: message.attempts,
+          delaySeconds,
+          error: err instanceof Error ? err.message : String(err),
+        });
+        message.retry({ delaySeconds });
         continue;
       }
       log.error("queue message failed", {

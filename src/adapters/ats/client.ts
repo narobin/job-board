@@ -2,7 +2,7 @@ import type { AppConfig } from "../../shared/config.ts";
 import type { CompanyConfig } from "../../shared/types/company.ts";
 import type { AtsClient, Clock, Logger } from "../../shared/types/deps.ts";
 import type { ListJobsResult, RawJobDetail, RawJobSummary } from "../../shared/types/domain.ts";
-import { createScrapeContext } from "../http/client.ts";
+import { createHostThrottle, createScrapeContext, type HostThrottle } from "../http/client.ts";
 import { getAdapter } from "./registry.ts";
 import type { ScrapeCredentials } from "./types.ts";
 
@@ -15,12 +15,22 @@ export function createAtsClient(
   credentials: ScrapeCredentials,
   options: { http: AppConfig["http"]; logger?: Logger | undefined; clock?: Clock | undefined }
 ): AtsClient {
+  const throttles = new Map<string, HostThrottle>();
+  const throttleFor = (slug: string): HostThrottle => {
+    let throttle = throttles.get(slug);
+    if (!throttle) {
+      throttle = createHostThrottle();
+      throttles.set(slug, throttle);
+    }
+    return throttle;
+  };
   const ctxFor = (company: CompanyConfig) =>
     createScrapeContext(credentials, company.slug, {
       http: options.http,
       timeoutMs: company.timeoutMs,
       logger: options.logger,
       clock: options.clock,
+      throttle: throttleFor(company.slug),
     });
 
   return {

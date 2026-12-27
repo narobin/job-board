@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { getDataVersion } from "../src/adapters/d1/cache-meta.ts";
 import { refreshCompanyRollups } from "../src/adapters/d1/rollups.ts";
+import { createHostThrottle, createScrapeContext, HttpError } from "../src/adapters/http/client.ts";
 import {
   isD1QuotaError,
+  isRateLimitError,
   isSubrequestLimitError,
   secondsUntilNextUtcMidnight,
 } from "../src/shared/errors.ts";
@@ -463,5 +465,120 @@ describe("D1 quota error handling", () => {
       ["ef2", 30],
       ["gh1", 0],
     ]);
+  });
+
+  it("classifies HTTP 429 rate-limit errors accurately", () => {
+    expect(isRateLimitError(new HttpError(429, "Too Many Requests", "https://x", ""))).toBe(true);
+    expect(isRateLimitError(new HttpError(500, "Server Error", "https://x", ""))).toBe(false);
+    expect(isRateLimitError("HTTP 429 Too Many Requests for https://x")).toBe(true);
+    expect(isRateLimitError(new Error("network timeout"))).toBe(false);
+  });
+
+  it("trips the 429 circuit breaker after 5 consecutive failures without incrementing detailAttempts", async () => {
+    const company = makeTestCompany("wd-co", "workday");
+    const fetchJobDetail = vi.fn<() => Promise<never>>(() =>
+      Promise.reject(new HttpError(429, "Too Many Requests", "https://example.com/job", ""))
+    );
+    const markDetailFetchFailure = vi.fn<() => Promise<void>>(() => Promise.resolve());
+    const warn = vi.fn<(msg: string, meta?: Record<string, unknown>) => void>();
+    const state = createHydrationState(
+      { refreshBudget: 0, primaryBudget: 10, aiEnrichBudget: 0 },
+      true,
+      true,
+      "2026-12-27T18:00:00.000Z",
+      TEST_APP_CONFIG
+    );
+    const counters = createScrapeCounters();
+    const deps = {
+      jobsWrite: {
+        touchDetailMetadata: vi.fn<() => Promise<void>>(() => Promise.resolve()),
+        markDetailFetchFailure,
+      },
+      rawStore: { put: vi.fn<() => Promise<string | null>>(() => Promise.resolve(null)) },
+      queues: {
+        hasEnrichQueue: false,
+        sendEnrich: vi.fn<() => Promise<void>>(() => Promise.resolve()),
+      },
+      ats: {
+        listJobs: () => Promise.resolve({ jobs: [] }),
+        needsExternalDetail: () => true,
+        hasDetailFetcher: () => true,
+        fetchJobDetail,
+        parseRawPayload: (_c: CompanyConfig, s: never) => s,
+      },
+      log: { info: () => undefined, warn, error: () => undefined },
+    };
+
+    for (let i = 1; i <= 7; i++) {
+      const existing: ExistingJobState = {
+        id: i,
+        external_id: `j${i}`,
+        content_hash: "h",
+        status: "active",
+        r2_key: null,
+        missed_runs: 0,
+        extraction_meta_json: '{"detailPending":true}',
+      };
+      await processCandidate(
+        deps,
+        company,
+        {
+          summary: {
+            externalId: `j${i}`,
+            title: `Job ${i}`,
+            sourceUrl: `https://example.com/j${i}`,
+            locationHints: ["Dayton, OH"],
+            raw: {},
+          },
+          score: 100,
+          need: "pending",
+          existing,
+          existingMeta: {
+            detailPending: true,
+            detailGone: false,
+            detailAttempts: 0,
+            detailFetchedAt: null,
+            sourceUpdatedAt: null,
+            rawFp: undefined,
+          },
+        },
+        state,
+        counters
+      );
+    }
+
+    expect(state.rateLimitHit).toBe(true);
+    expect(fetchJobDetail).toHaveBeenCalledTimes(5);
+    expect(markDetailFetchFailure).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledOnce();
+  });
+
+  it("shares 429 cooldown and AIMD spacing across requests sharing a HostThrottle", async () => {
+    vi.useFakeTimers();
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(new Response("", { status: 429, headers: { "Retry-After": "2" } }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ ok: true }), { status: 200 }));
+
+    try {
+      const throttle = createHostThrottle();
+      const ctx = createScrapeContext({}, "wd-co", {
+        http: { ...TEST_APP_CONFIG.http, retryAttempts: 1 },
+        throttle,
+        clock: { nowMs: () => Date.now(), nowIso: () => new Date(Date.now()).toISOString() },
+      });
+
+      const pending = ctx.fetchJson<{ ok: boolean }>("https://example.com/jobs");
+      await vi.runAllTimersAsync();
+      const result = await pending;
+
+      expect(result).toEqual({ ok: true });
+      expect(fetchSpy).toHaveBeenCalledTimes(2);
+      expect(throttle.consecutive429s).toBe(0);
+      expect(throttle.minSpacingMs).toBe(250);
+    } finally {
+      fetchSpy.mockRestore();
+      vi.useRealTimers();
+    }
   });
 });
