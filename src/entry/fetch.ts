@@ -6,6 +6,7 @@ import { devRoutes } from "../routes/dev.ts";
 import { feedRoutes } from "../routes/feeds.ts";
 import { pageRoutes } from "../routes/pages.tsx";
 import { resolveAppConfig } from "../shared/config.ts";
+import { isD1QuotaError, secondsUntilNextUtcMidnight } from "../shared/errors.ts";
 import type { WorkerEnv } from "./deps.ts";
 
 const app = new Hono<{ Bindings: WorkerEnv }>();
@@ -62,6 +63,32 @@ app.route("/", feedRoutes);
 app.route("/", pageRoutes);
 
 app.onError((err, c) => {
+  const quotaKind = isD1QuotaError(err);
+  if (quotaKind) {
+    const retryAfterSeconds = secondsUntilNextUtcMidnight();
+    createLogger({ path: c.req.path, component: "d1-quota" }).error("D1 daily quota exceeded", {
+      quotaKind,
+      retryAfterSeconds,
+      error: err.message,
+    });
+    c.header("Retry-After", String(retryAfterSeconds));
+    c.header("Cache-Control", "public, max-age=60, s-maxage=60");
+    if (c.req.path.startsWith("/api/")) {
+      return c.json(
+        {
+          error: "Database daily quota reached. Resets at 00:00 UTC.",
+          quotaKind,
+          retryAfterSeconds,
+        },
+        503
+      );
+    }
+    return c.text(
+      "Service temporarily unavailable: daily database quota reached. Resets at 00:00 UTC.",
+      503
+    );
+  }
+
   createLogger({ path: c.req.path }).error(err.message);
   if (c.req.path.startsWith("/api/")) {
     return c.json({ error: "Internal server error" }, 500);

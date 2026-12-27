@@ -8,12 +8,23 @@ export async function getDataVersion(
   if (cachedVersion && nowMs < cachedVersion.expiresAtMs) {
     return cachedVersion.value;
   }
-  const row = await db
-    .prepare(`SELECT data_version FROM cache_meta WHERE id = 1`)
-    .first<{ data_version: number }>();
-  const value = row?.data_version ?? 1;
-  cachedVersion = { value, expiresAtMs: nowMs + versionTtlMs };
-  return value;
+  try {
+    const row = await db
+      .prepare(`SELECT data_version FROM cache_meta WHERE id = 1`)
+      .first<{ data_version: number }>();
+    const value = row?.data_version ?? 1;
+    cachedVersion = { value, expiresAtMs: nowMs + versionTtlMs };
+    return value;
+  } catch (error) {
+    if (cachedVersion) {
+      cachedVersion = {
+        value: cachedVersion.value,
+        expiresAtMs: nowMs + versionTtlMs,
+      };
+      return cachedVersion.value;
+    }
+    throw error;
+  }
 }
 
 export function prepareBumpDataVersion(db: D1Database, nowIso: string): D1PreparedStatement {

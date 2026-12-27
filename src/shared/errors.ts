@@ -7,3 +7,33 @@ export function ok<T>(value: T): Result<T, never> {
 export function err<E>(error: E): Result<never, E> {
   return { ok: false, error };
 }
+
+export type D1QuotaKind = "read" | "write" | "unknown";
+
+export function isD1QuotaError(error: unknown): D1QuotaKind | null {
+  const message = error instanceof Error ? error.message : typeof error === "string" ? error : "";
+  if (!message) return null;
+  const lower = message.toLowerCase();
+  const isDailyLimit =
+    lower.includes("exceeded d1's free tier daily") ||
+    lower.includes("exceeded daily row") ||
+    (lower.includes("d1") && lower.includes("daily") && lower.includes("limit"));
+  if (!isDailyLimit) return null;
+  if (lower.includes("row read") || lower.includes("rows read")) return "read";
+  if (lower.includes("row write") || lower.includes("rows write")) return "write";
+  return "unknown";
+}
+
+export function secondsUntilNextUtcMidnight(nowMs = Date.now()): number {
+  const now = new Date(nowMs);
+  const nextMidnightMs = Date.UTC(
+    now.getUTCFullYear(),
+    now.getUTCMonth(),
+    now.getUTCDate() + 1,
+    0,
+    0,
+    0,
+    0
+  );
+  return Math.max(60, Math.ceil((nextMidnightMs - nowMs) / 1000));
+}

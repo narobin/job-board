@@ -219,19 +219,26 @@ export async function recordFailedRun(
   const errorMessage = err instanceof Error ? err.message : String(err);
   const nowIso = deps.clock.nowIso();
   deps.log.error("scrape failed", { errorMessage, durationMs });
-  await deps.runs.finish(
-    runId,
-    {
-      status: "failed",
-      ...counters,
-      truncated: listing.truncated,
-      truncationReason: listing.truncationReason ?? null,
-      durationMs,
-      errorMessage,
-    },
-    nowIso
-  );
-  await deps.companies.updateScrapeStatus(company.slug, "failed", null, errorMessage, nowIso);
+  try {
+    await deps.runs.finish(
+      runId,
+      {
+        status: "failed",
+        ...counters,
+        truncated: listing.truncated,
+        truncationReason: listing.truncationReason ?? null,
+        durationMs,
+        errorMessage,
+      },
+      nowIso
+    );
+    await deps.companies.updateScrapeStatus(company.slug, "failed", null, errorMessage, nowIso);
+  } catch (recordErr) {
+    deps.log.warn("failed to persist scrape failure state", {
+      originalError: errorMessage,
+      recordError: recordErr instanceof Error ? recordErr.message : String(recordErr),
+    });
+  }
   return {
     ...baseResult(company.slug, runId, "failed", counters, durationMs),
     errorMessage,
