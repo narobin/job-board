@@ -22,3 +22,5 @@ devenv.local.nix
 .idea/
 __pycache__/
 *.pyc
+
+artifacts/
