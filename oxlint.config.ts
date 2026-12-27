@@ -1,5 +1,25 @@
 import { defineConfig } from "oxlint";
 
+const LAYER_PATTERNS = {
+  honoAll: ["hono", "hono/*"],
+  honoRouterOnly: ["hono", "hono/html"],
+  routes: ["**/routes", "**/routes/*", "**/routes/**"],
+  workflows: ["**/workflows", "**/workflows/*", "**/workflows/**"],
+  steps: ["**/steps", "**/steps/*", "**/steps/**"],
+  adapters: ["**/adapters", "**/adapters/*", "**/adapters/**"],
+  ui: ["**/ui", "**/ui/*", "**/ui/**"],
+  entry: ["**/entry", "**/entry/*", "**/entry/**"],
+  entryHandlers: [
+    "**/entry/fetch",
+    "**/entry/fetch.*",
+    "**/entry/queue",
+    "**/entry/queue.*",
+    "**/entry/scheduled",
+    "**/entry/scheduled.*",
+  ],
+  index: ["**/src/index", "**/src/index.ts", "../index.ts", "../../index.ts"],
+};
+
 export default defineConfig({
   plugins: ["typescript", "oxc", "unicorn", "import", "promise", "react", "jsx-a11y", "vitest"],
   categories: {
@@ -51,7 +71,7 @@ export default defineConfig({
       {
         name: "fetch",
         message:
-          "Use ctx.fetchJson/ctx.fetchText from src/scrapers/http.ts (12 MB cap, timeout, retries).",
+          "Use ctx.fetchJson/ctx.fetchText from src/adapters/http/client.ts (12 MB cap, timeout, retries).",
       },
     ],
     "no-restricted-imports": [
@@ -80,29 +100,227 @@ export default defineConfig({
   },
   overrides: [
     {
-      files: ["src/scrapers/http.ts"],
+      files: ["src/adapters/runtime.ts"],
+      rules: {
+        "no-console": "off",
+      },
+    },
+    {
+      files: ["src/adapters/http/client.ts"],
       rules: {
         "no-restricted-globals": "off",
-        "no-console": "off",
         "typescript/no-unsafe-type-assertion": "off",
       },
     },
     {
-      files: ["src/scrapers/adapters/*.ts"],
+      files: ["src/adapters/ats/*.ts"],
       rules: {
         "typescript/no-unsafe-type-assertion": "off",
       },
     },
     {
-      files: ["src/extract/clef.ts"],
+      files: ["src/adapters/ai/clef.ts"],
       rules: {
         "typescript/no-unsafe-type-assertion": "off",
       },
     },
     {
-      files: ["src/index.ts"],
+      files: ["src/workflows/**"],
       rules: {
-        "no-console": "off",
+        "no-restricted-imports": [
+          "error",
+          {
+            patterns: [
+              {
+                group: [
+                  ...LAYER_PATTERNS.honoAll,
+                  ...LAYER_PATTERNS.routes,
+                  ...LAYER_PATTERNS.ui,
+                  ...LAYER_PATTERNS.adapters,
+                  ...LAYER_PATTERNS.entry,
+                  ...LAYER_PATTERNS.index,
+                ],
+                message: "workflows/ may only import steps/, shared/, and config/.",
+              },
+            ],
+          },
+        ],
+      },
+    },
+    {
+      files: ["src/steps/**"],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          {
+            patterns: [
+              {
+                group: [
+                  ...LAYER_PATTERNS.honoAll,
+                  ...LAYER_PATTERNS.routes,
+                  ...LAYER_PATTERNS.ui,
+                  ...LAYER_PATTERNS.workflows,
+                  ...LAYER_PATTERNS.adapters,
+                  ...LAYER_PATTERNS.entry,
+                  ...LAYER_PATTERNS.index,
+                ],
+                message: "steps/ may only import shared/ and config/.",
+              },
+            ],
+          },
+        ],
+      },
+    },
+    {
+      files: ["src/ui/**"],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          {
+            patterns: [
+              {
+                group: [
+                  ...LAYER_PATTERNS.honoRouterOnly,
+                  ...LAYER_PATTERNS.routes,
+                  ...LAYER_PATTERNS.workflows,
+                  ...LAYER_PATTERNS.steps,
+                  ...LAYER_PATTERNS.adapters,
+                  ...LAYER_PATTERNS.entry,
+                  ...LAYER_PATTERNS.index,
+                ],
+                message:
+                  "ui/ may only import shared/, config/, and hono/jsx (hono/html is allowed only in src/ui/safe-html.ts).",
+              },
+            ],
+          },
+        ],
+      },
+    },
+    {
+      files: ["src/ui/safe-html.ts"],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          {
+            patterns: [
+              {
+                group: [
+                  "hono",
+                  ...LAYER_PATTERNS.routes,
+                  ...LAYER_PATTERNS.workflows,
+                  ...LAYER_PATTERNS.steps,
+                  ...LAYER_PATTERNS.adapters,
+                  ...LAYER_PATTERNS.entry,
+                  ...LAYER_PATTERNS.index,
+                ],
+                message: "safe-html.ts may only import hono/html, shared/, and ui/ helpers.",
+              },
+            ],
+          },
+        ],
+      },
+    },
+    {
+      files: ["src/adapters/**"],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          {
+            patterns: [
+              {
+                group: [
+                  ...LAYER_PATTERNS.honoAll,
+                  ...LAYER_PATTERNS.routes,
+                  ...LAYER_PATTERNS.ui,
+                  ...LAYER_PATTERNS.steps,
+                  ...LAYER_PATTERNS.workflows,
+                  ...LAYER_PATTERNS.entry,
+                  ...LAYER_PATTERNS.index,
+                ],
+                message: "adapters/ may only import shared/ and config/.",
+              },
+            ],
+          },
+        ],
+      },
+    },
+    {
+      files: ["src/shared/**"],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          {
+            patterns: [
+              {
+                group: [
+                  ...LAYER_PATTERNS.honoAll,
+                  ...LAYER_PATTERNS.routes,
+                  ...LAYER_PATTERNS.ui,
+                  ...LAYER_PATTERNS.steps,
+                  ...LAYER_PATTERNS.workflows,
+                  ...LAYER_PATTERNS.adapters,
+                  ...LAYER_PATTERNS.entry,
+                  ...LAYER_PATTERNS.index,
+                ],
+                message: "shared/ may only import shared/ and config/.",
+              },
+            ],
+          },
+        ],
+      },
+    },
+    {
+      files: ["src/routes/**"],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          {
+            patterns: [
+              {
+                group: [
+                  ...LAYER_PATTERNS.steps,
+                  ...LAYER_PATTERNS.adapters,
+                  ...LAYER_PATTERNS.entryHandlers,
+                  ...LAYER_PATTERNS.index,
+                ],
+                message:
+                  "routes/ may only import workflows/, ui/, shared/, config/, and entry/deps.ts.",
+              },
+            ],
+          },
+        ],
+      },
+    },
+    {
+      files: ["src/entry/**"],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          {
+            patterns: [
+              {
+                group: [...LAYER_PATTERNS.steps, ...LAYER_PATTERNS.ui, ...LAYER_PATTERNS.index],
+                message: "entry/ may not import steps/, ui/, or src/index.ts.",
+              },
+            ],
+          },
+        ],
+      },
+    },
+    {
+      files: ["src/config/**"],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          {
+            patterns: [
+              {
+                group: ["../*", "./*"],
+                message: "config/ is a pure leaf module and must not import other src/ files.",
+              },
+            ],
+          },
+        ],
       },
     },
     {

@@ -1,31 +1,30 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { CompanyConfigSchema, ResearchBacklogSchema } from "../src/config/company-schema.ts";
-import type { CompanyConfig } from "../src/types/company.ts";
-import { ashbyAdapter } from "../src/scrapers/adapters/ashby.ts";
-import { eightfoldAdapter } from "../src/scrapers/adapters/eightfold.ts";
-import { greenhouseAdapter } from "../src/scrapers/adapters/greenhouse.ts";
-import { icimsAdapter, parseIcimsListHtml } from "../src/scrapers/adapters/icims.ts";
-import { jsonLdHtmlAdapter } from "../src/scrapers/adapters/json-ld-html.ts";
-import { leverAdapter } from "../src/scrapers/adapters/lever.ts";
-import { oracleHcmAdapter } from "../src/scrapers/adapters/oracle-hcm.ts";
-import { phenomAdapter } from "../src/scrapers/adapters/phenom.ts";
-import { parseRadancyListHtml, radancyAdapter } from "../src/scrapers/adapters/radancy.ts";
+import { CompanyConfigSchema, ResearchBacklogSchema } from "../src/shared/schemas.ts";
+import type { CompanyConfig } from "../src/shared/types/company.ts";
+import { ashbyAdapter } from "../src/adapters/ats/ashby.ts";
+import { eightfoldAdapter } from "../src/adapters/ats/eightfold.ts";
+import { greenhouseAdapter } from "../src/adapters/ats/greenhouse.ts";
+import { icimsAdapter, parseIcimsListHtml } from "../src/adapters/ats/icims.ts";
+import { jsonLdHtmlAdapter } from "../src/adapters/ats/json-ld-html.ts";
+import { leverAdapter } from "../src/adapters/ats/lever.ts";
+import { oracleHcmAdapter } from "../src/adapters/ats/oracle-hcm.ts";
+import { phenomAdapter } from "../src/adapters/ats/phenom.ts";
+import { parseRadancyListHtml, radancyAdapter } from "../src/adapters/ats/radancy.ts";
 import {
   parseSuccessFactorsListHtml,
   successFactorsAdapter,
-} from "../src/scrapers/adapters/successfactors.ts";
-import { usajobsAdapter } from "../src/scrapers/adapters/usajobs.ts";
-import { workdayAdapter } from "../src/scrapers/adapters/workday.ts";
-import { HttpError } from "../src/scrapers/http.ts";
-import type { JobBoardAdapter, ListJobsResult, ScrapeContext } from "../src/scrapers/types.ts";
-import type { RawJobDetail, RawJobSummary } from "../src/types/domain.ts";
-import type { AppEnv } from "../src/types/env.ts";
+} from "../src/adapters/ats/successfactors.ts";
+import { usajobsAdapter } from "../src/adapters/ats/usajobs.ts";
+import { workdayAdapter } from "../src/adapters/ats/workday.ts";
+import { HttpError } from "../src/adapters/http/client.ts";
+import type { JobBoardAdapter, ListJobsResult, ScrapeContext } from "../src/adapters/ats/types.ts";
+import type { RawJobDetail, RawJobSummary } from "../src/shared/types/domain.ts";
 
 function makeCtx(overrides: Partial<ScrapeContext> = {}): ScrapeContext {
   return {
-    env: { ENVIRONMENT: "development" } as AppEnv,
+    credentials: {},
     fetchJson: () => Promise.reject(new Error("Unexpected fetchJson")),
     fetchText: () => Promise.reject(new Error("Unexpected fetchText")),
     sleep: () => Promise.resolve(),
@@ -842,7 +841,7 @@ describe("USAJobs & JSON-LD adapters", () => {
     const list = asListResult(
       await usajobsAdapter.listJobs(
         makeCtx({
-          env: { ENVIRONMENT: "development", USAJOBS_API_KEY: "test-key" } as AppEnv,
+          credentials: { usajobsApiKey: "test-key" },
           fetchJson: <T>(url: string) => {
             seenUrl = url;
             return Promise.resolve({

@@ -2,9 +2,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { CompanyConfigSchema, ResearchBacklogSchema } from "../src/config/company-schema.ts";
-import { normalizeLocations } from "../src/extract/locations.ts";
-import { getAdapter } from "../src/scrapers/registry.ts";
+import { CompanyConfigSchema, ResearchBacklogSchema } from "../src/shared/schemas.ts";
+import { normalizeLocations } from "../src/shared/locations.ts";
+import { getAdapter } from "../src/adapters/ats/registry.ts";
 
 const DEFAULT_D1_DIR = ".cloudflare/state/v3/d1/miniflare-D1DatabaseObject";
 const COMPANIES_PATH = path.resolve("data/companies.json");

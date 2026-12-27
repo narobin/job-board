@@ -1,20 +1,19 @@
 import { describe, expect, it, vi } from "vitest";
+import type { WorkerEnv } from "../src/entry/deps.ts";
 import { feedRoutes } from "../src/routes/feeds.ts";
-import type { AppEnv } from "../src/types/env.ts";
 import {
   buildFeedQueryString,
   buildFeedTitle,
   escapeXml,
   hasActiveSearchFilters,
-  renderAtomFeed,
-  renderRssFeed,
   resolveItemPublishedIso,
   stripInvalidXmlChars,
   toRfc2822,
   toRfc3339,
   type FeedJobItem,
-} from "../src/utils/feeds.ts";
-import { parseSearchFiltersFromParams } from "../src/utils/format.ts";
+} from "../src/shared/feeds.ts";
+import { parseSearchFiltersFromParams } from "../src/steps/queries/filters.ts";
+import { renderAtomFeed, renderRssFeed } from "../src/ui/feeds/render.ts";
 
 const SAMPLE_JOB: FeedJobItem = {
   id: 42,
@@ -89,11 +88,11 @@ function createMockDb(options?: {
   return { db, recordedSql };
 }
 
-function makeEnv(db: D1Database, environment: AppEnv["ENVIRONMENT"] = "production"): AppEnv {
+function makeEnv(db: D1Database, environment: WorkerEnv["ENVIRONMENT"] = "production"): WorkerEnv {
   return {
     DB: db,
     ENVIRONMENT: environment,
-  } as AppEnv;
+  } as WorkerEnv;
 }
 
 describe("feed utilities", () => {
@@ -132,9 +131,7 @@ describe("feed utilities", () => {
     const filters = parseSearchFiltersFromParams(
       new URL("https://aero.test/?state=OH&q=turbine&has_pay=1")
     );
-    expect(buildFeedTitle(filters)).toBe(
-      "AeroSearch OH — Ohio · Internships · With pay · “turbine”"
-    );
+    expect(buildFeedTitle(filters)).toBe("AeroSearch OH — Ohio · All roles · With pay · “turbine”");
     expect(buildFeedTitle({}, { companyName: "GE Aerospace", tab: "intern" })).toBe(
       "AeroSearch OH — GE Aerospace (Internships)"
     );

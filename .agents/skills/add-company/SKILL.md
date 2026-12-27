@@ -8,7 +8,7 @@ description: Use when adding, pausing, removing, or updating companies in data/c
 ## Steps
 
 1. **Probe the live ATS endpoint first** using read-only requests in [the probe checklist](./references/probe-checklist.md). Never guess board tokens, Workday sites/tenants, or Ashby slugs.
-2. **Add or update the entry in `data/companies.json`** conforming to `CompanyConfigSchema` (`src/config/company-schema.ts`):
+2. **Add or update the entry in `data/companies.json`** conforming to `CompanyConfigSchema` (`src/shared/schemas.ts`):
    - `slug`: unique lowercase kebab-case matching `/^[a-z0-9-]+$/`.
    - `enabled`: set `true` only after live endpoint verification succeeds; otherwise set `enabled: false` and set `pausedReason` (required by both Zod and D1 `CHECK` constraint).
    - `maxDetailFetches`: set `60`–`100` on large boards that require per-job detail requests (`workday`, `json_ld_html`, `successfactors`, `radancy`, `icims`, `greenhouse` with `includeContent: false`, or `fetchDetails: true`).

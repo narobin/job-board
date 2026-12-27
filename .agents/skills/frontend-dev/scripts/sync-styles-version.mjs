@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const STYLES_PATH = path.resolve("public/styles.css");
-const LAYOUT_PATH = path.resolve("src/views/layout.tsx");
+const LAYOUT_PATH = path.resolve("src/ui/layout.tsx");
 const VERSION_RE = /(const\s+STYLES_VERSION\s*=\s*["'])([^"']+)(["'])/;
 
 function computeStylesVersion(css) {
@@ -29,7 +29,7 @@ if (mode === "print") {
 const layout = fs.readFileSync(LAYOUT_PATH, "utf8");
 const match = layout.match(VERSION_RE);
 if (!match?.[2]) {
-  console.error("ERROR: Could not locate STYLES_VERSION in src/views/layout.tsx");
+  console.error("ERROR: Could not locate STYLES_VERSION in src/ui/layout.tsx");
   process.exit(1);
 }
 

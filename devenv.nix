@@ -43,13 +43,6 @@
       files = "\\.(ts|tsx|mjs|cjs)$";
     };
 
-    repo-invariants = {
-      enable = true;
-      name = "repo-invariants";
-      entry = "node scripts/check-repo-invariants.mjs";
-      pass_filenames = false;
-    };
-
     actionlint = {
       enable = true;
       name = "actionlint";

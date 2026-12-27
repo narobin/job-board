@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { buildFtsQuery } from "../src/db/jobs.ts";
-import { buildRawObjectKey } from "../src/storage/r2.ts";
+import { buildFtsQuery } from "../src/adapters/d1/jobs-read.ts";
+import { buildRawObjectKey } from "../src/adapters/r2/raw-payloads.ts";
+import { parseSearchFiltersFromParams } from "../src/steps/queries/filters.ts";
 import {
   formatPay,
   formatRelativeDate,
   formatShortAge,
   isQualificationsDuplicate,
-  parseSearchFiltersFromParams,
   sanitizeFtsSnippet,
   truncatePostingText,
-} from "../src/utils/format.ts";
+} from "../src/ui/format.ts";
 
 describe("search & formatting helpers", () => {
   it("builds safe FTS5 queries supporting phrases and prefix terms", () => {
@@ -34,15 +34,18 @@ describe("search & formatting helpers", () => {
     expect(formatPay(null, null, null, null)).toBeNull();
   });
 
-  it("defaults UI role filter to internships/co-ops/fellowships and state to all US", () => {
+  it("defaults role filter to all US roles and supports explicit internship filtering", () => {
     const f = parseSearchFiltersFromParams(new URL("http://localhost/?q=turbine"));
     expect(f.state).toBeUndefined();
-    expect(f.allRoles).toBe(false);
-    expect(f.roleTypes).toEqual(["internship", "coop", "fellowship"]);
+    expect(f.allRoles).toBe(true);
+    expect(f.roleTypes).toBeUndefined();
 
-    const all = parseSearchFiltersFromParams(new URL("http://localhost/?role=all&state=oh"));
-    expect(all.allRoles).toBe(true);
-    expect(all.state).toBe("OH");
+    const intern = parseSearchFiltersFromParams(
+      new URL("http://localhost/?role=internship,coop,fellowship&state=oh")
+    );
+    expect(intern.allRoles).toBe(false);
+    expect(intern.roleTypes).toEqual(["internship", "coop", "fellowship"]);
+    expect(intern.state).toBe("OH");
   });
 
   it("formats compact ages, missing dates, and deduplicates qualifications cleanly", () => {

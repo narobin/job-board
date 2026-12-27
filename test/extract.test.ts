@@ -1,14 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { extractJobDeterministically, normalizePostedDate } from "../src/extract/deterministic.ts";
-import { extractJsonLdJobPostings, htmlToText } from "../src/extract/html.ts";
+import { extractJobDeterministically, normalizePostedDate } from "../src/steps/extract/job.ts";
+import { extractJsonLdJobPostings, htmlToText } from "../src/shared/extract/html.ts";
+import { normalizeLocation, normalizeLocations } from "../src/shared/locations.ts";
 import {
   groupLocationsByState,
-  normalizeLocation,
-  normalizeLocations,
   parseLocationDisplay,
   summarizeLocationsText,
-} from "../src/extract/locations.ts";
-import { pickNewestDate } from "../src/scrapers/adapters/phenom.ts";
+} from "../src/ui/location-display.ts";
+import { pickNewestDate } from "../src/adapters/ats/phenom.ts";
 
 describe("location normalization", () => {
   it("normalizes Ohio cities and resolves Ohio metro areas", () => {

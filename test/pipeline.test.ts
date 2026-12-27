@@ -1,22 +1,17 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { extractBalancedElementInnerHtml, extractMainContentText } from "../src/extract/html.ts";
-import { isPlaceholderLocation, normalizeLocations } from "../src/extract/locations.ts";
-import { reparseCompanyFromR2 } from "../src/jobs/reparse-company.ts";
-import { createScrapeContext } from "../src/scrapers/http.ts";
 import {
   buildDetailFromJsonLd,
   mapPayPeriod,
   mergeLocationHints,
-} from "../src/scrapers/normalize.ts";
-import type { AppEnv } from "../src/types/env.ts";
-import { formatCronUtcSummary } from "../src/utils/format.ts";
-
-async function gzipPayload(obj: unknown): Promise<ArrayBuffer> {
-  const stream = new Blob([JSON.stringify(obj)])
-    .stream()
-    .pipeThrough(new CompressionStream("gzip"));
-  return new Response(stream).arrayBuffer();
-}
+} from "../src/adapters/ats/normalize.ts";
+import { createScrapeContext, forEachWithConcurrency } from "../src/adapters/http/client.ts";
+import {
+  extractBalancedElementInnerHtml,
+  extractMainContentText,
+} from "../src/shared/extract/html.ts";
+import { isPlaceholderLocation, normalizeLocations } from "../src/shared/locations.ts";
+import { formatCronUtcSummary } from "../src/ui/format.ts";
+import { reparseCompanyFromR2, type ReparseCompanyDeps } from "../src/workflows/reparse-company.ts";
 
 describe("HTML helpers", () => {
   it("extracts balanced nested elements without truncating early", () => {
@@ -64,7 +59,7 @@ describe("HTTP client guards", () => {
         { status: 200, headers: { "Content-Type": "text/html" } }
       )
     );
-    const ctx = createScrapeContext({ ENVIRONMENT: "development" } as AppEnv, "bah");
+    const ctx = createScrapeContext({}, "bah");
     await expect(ctx.fetchJson("https://bah.wd1.myworkdayjobs.com/test")).rejects.toThrow(
       /Workday is currently unavailable/
     );
@@ -73,60 +68,59 @@ describe("HTTP client guards", () => {
 
 describe("reparseCompanyFromR2 safety", () => {
   it("skips truncated R2 payloads instead of wiping active D1 jobs", async () => {
-    const gz = await gzipPayload({
-      companySlug: "test-co",
-      externalId: "1",
-      fetchedAt: "2026-12-20T00:00:00Z",
-      sourceUrl: "https://example.com/1",
-      summary: { truncated: true },
-      detail: { truncated: true, originalLength: 3_000_000 },
-    });
+    const upsertExtracted = vi.fn<ReparseCompanyDeps["jobsWrite"]["upsertExtracted"]>();
+    const finish = vi.fn<ReparseCompanyDeps["runs"]["finish"]>(() => Promise.resolve());
 
-    const run = vi.fn<() => Promise<{ meta: { last_row_id: number; changes: number } }>>(() =>
-      Promise.resolve({ meta: { last_row_id: 1, changes: 1 } })
-    );
-    const prepare = vi.fn<(sql: string) => unknown>((sql: string) => ({
-      bind: () => ({
-        run,
-        all: () =>
-          sql.includes("FROM jobs")
-            ? Promise.resolve({
-                results: [
-                  {
-                    id: 1,
-                    external_id: "1",
-                    title: "Big Job",
-                    department: null,
-                    source_url: "https://example.com/1",
-                    apply_url: "https://example.com/1",
-                    locations_text: "Dayton, OH",
-                    r2_key: "raw/test-co/1.json.gz",
-                    posted_at: null,
-                    expires_at: null,
-                    extraction_meta_json: "{}",
-                  },
-                ],
-              })
-            : Promise.resolve({ results: [] }),
-        first: () => Promise.resolve(null),
-      }),
-    }));
-
-    const env = {
-      ENVIRONMENT: "development",
-      DB: {
-        prepare,
-        batch: vi.fn<() => Promise<unknown[]>>(() => Promise.resolve([])),
-      } as unknown as D1Database,
-      RAW_BUCKET: {
+    const deps: ReparseCompanyDeps = {
+      jobsRead: {
+        listReparseCandidates: () =>
+          Promise.resolve([
+            {
+              id: 1,
+              external_id: "1",
+              title: "Big Job",
+              department: null,
+              source_url: "https://example.com/1",
+              apply_url: "https://example.com/1",
+              locations_text: "Dayton, OH",
+              r2_key: "raw/test-co/1.json.gz",
+              posted_at: null,
+              expires_at: null,
+              extraction_meta_json: "{}",
+            },
+          ]),
+      },
+      jobsWrite: { upsertExtracted },
+      runs: {
+        create: () => Promise.resolve(1),
+        finish,
+      },
+      rawStore: {
         get: () =>
           Promise.resolve({
-            body: new Blob([gz]).stream(),
+            companySlug: "test-co",
+            externalId: "1",
+            fetchedAt: "2026-12-20T00:00:00Z",
+            sourceUrl: "https://example.com/1",
+            summary: { truncated: true },
+            detail: { truncated: true, originalLength: 3_000_000 },
           }),
-      } as unknown as R2Bucket,
-    } as AppEnv;
+      },
+      ats: {
+        listJobs: () => Promise.resolve({ jobs: [] }),
+        needsExternalDetail: () => false,
+        hasDetailFetcher: () => false,
+        fetchJobDetail: (_company, summary) => Promise.resolve(summary),
+        parseRawPayload: (_company, summary) => summary,
+      },
+      clock: {
+        nowMs: () => Date.parse("2026-12-20T00:00:00Z"),
+        nowIso: () => "2026-12-20T00:00:00.000Z",
+      },
+      runWithConcurrency: forEachWithConcurrency,
+    };
 
-    const result = await reparseCompanyFromR2(env, {
+    const result = await reparseCompanyFromR2(deps, {
       slug: "test-co",
       name: "Test Co",
       enabled: true,
@@ -139,6 +133,8 @@ describe("reparseCompanyFromR2 safety", () => {
     });
 
     expect(result).toEqual({ reparsed: 0, skipped: 1, failed: 0 });
+    expect(upsertExtracted).not.toHaveBeenCalled();
+    expect(finish).toHaveBeenCalledOnce();
   });
 });
 

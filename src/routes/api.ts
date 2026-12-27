@@ -1,72 +1,63 @@
 import { Hono } from "hono";
-import { APP_CONFIG } from "../config/app.config.ts";
-import { listCompaniesDirectory, listCompanyLocations } from "../db/companies.ts";
-import { getJobDetailById, getSearchFacets, searchJobs } from "../db/jobs.ts";
-import { getRecentScrapeRuns } from "../db/runs.ts";
-import type { AppEnv } from "../types/env.ts";
-import { parseSearchFiltersFromParams } from "../utils/format.ts";
+import { createQueryDeps, type WorkerEnv } from "../entry/deps.ts";
+import { getCompanyLocations } from "../workflows/get-company-locations.ts";
+import { getJobDetail } from "../workflows/get-job-detail.ts";
+import { getSystemStatus } from "../workflows/get-system-status.ts";
+import { listCompanies } from "../workflows/list-companies.ts";
+import { getFacetsForUrl, searchJobsWithFilters } from "../workflows/search-jobs.ts";
 import {
   CACHE_CONTROL_DETAIL,
   CACHE_CONTROL_FEED,
   CACHE_CONTROL_STATUS,
   setCacheControl,
-} from "./shared.ts";
+} from "./cache.ts";
 
-export const apiRoutes = new Hono<{ Bindings: AppEnv }>();
+export const apiRoutes = new Hono<{ Bindings: WorkerEnv }>();
 
 apiRoutes.get("/jobs", async (c) => {
-  const filters = parseSearchFiltersFromParams(new URL(c.req.url));
-  const result = await searchJobs(c.env.DB, filters);
+  const { result, filters } = await searchJobsWithFilters(
+    createQueryDeps(c.env),
+    new URL(c.req.url)
+  );
   setCacheControl(c, CACHE_CONTROL_FEED);
-  return c.json({
-    ...result,
-    filters,
-  });
+  return c.json({ ...result, filters });
 });
 
 apiRoutes.get("/jobs/:id", async (c) => {
-  const id = Number.parseInt(c.req.param("id"), 10);
-  if (!Number.isFinite(id) || id <= 0) {
-    return c.json({ error: "Invalid job ID" }, 400);
+  const outcome = await getJobDetail(createQueryDeps(c.env), c.req.param("id"));
+  if (!outcome.ok) {
+    return outcome.error === "invalid_id"
+      ? c.json({ error: "Invalid job ID" }, 400)
+      : c.json({ error: "Job not found" }, 404);
   }
-  const job = await getJobDetailById(c.env.DB, id);
-  if (!job) return c.json({ error: "Job not found" }, 404);
   setCacheControl(c, CACHE_CONTROL_DETAIL);
-  return c.json(job);
+  return c.json(outcome.value);
 });
 
 apiRoutes.get("/facets", async (c) => {
-  const url = new URL(c.req.url);
-  const hasScope = url.searchParams.has("role") || url.searchParams.has("archived");
-  const facets = hasScope
-    ? await getSearchFacets(c.env.DB, parseSearchFiltersFromParams(url))
-    : await getSearchFacets(c.env.DB);
+  const facets = await getFacetsForUrl(createQueryDeps(c.env), new URL(c.req.url));
   setCacheControl(c, CACHE_CONTROL_FEED);
   return c.json(facets);
 });
 
 apiRoutes.get("/companies", async (c) => {
-  const q = c.req.query("q");
-  const sector = c.req.query("sector");
-  const companies = await listCompaniesDirectory(c.env.DB, { q, sector });
+  const companies = await listCompanies(createQueryDeps(c.env), {
+    q: c.req.query("q"),
+    sector: c.req.query("sector"),
+  });
   setCacheControl(c, CACHE_CONTROL_FEED);
   return c.json({ companies });
 });
 
 apiRoutes.get("/companies/:slug/locations", async (c) => {
   const slug = c.req.param("slug");
-  const ohioOnly = c.req.query("state")?.toUpperCase() === "OH";
-  const all = await listCompanyLocations(c.env.DB, slug);
-  const locations = ohioOnly ? all.filter((l) => l.state === "OH") : all;
+  const locations = await getCompanyLocations(createQueryDeps(c.env), slug, c.req.query("state"));
   setCacheControl(c, CACHE_CONTROL_FEED);
   return c.json({ slug, locations });
 });
 
 apiRoutes.get("/status", async (c) => {
-  const [companies, runs] = await Promise.all([
-    listCompaniesDirectory(c.env.DB),
-    getRecentScrapeRuns(c.env.DB, APP_CONFIG.db.recentRunsLimit),
-  ]);
+  const status = await getSystemStatus(createQueryDeps(c.env));
   setCacheControl(c, CACHE_CONTROL_STATUS);
-  return c.json({ companies, runs });
+  return c.json(status);
 });

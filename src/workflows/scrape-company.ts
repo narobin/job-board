@@ -1,0 +1,135 @@
+import { APP_CONFIG } from "../config/app.config.ts";
+import type { CompanyConfig } from "../shared/types/company.ts";
+import type {
+  AtsClient,
+  Clock,
+  CompanyRepo,
+  ConcurrencyRunner,
+  JobReadRepo,
+  JobWriteRepo,
+  Logger,
+  QueueProducers,
+  RawPayloadStore,
+  RunRepo,
+} from "../shared/types/deps.ts";
+import type { ScrapeTrigger } from "../shared/types/runs.ts";
+import {
+  allocateDetailBudget,
+  assertSupportedFetchMode,
+  createScrapeCounters,
+  fetchCappedListing,
+  prioritizeCandidates,
+} from "../steps/scrape/candidates.ts";
+import { createHydrationState, processCandidate } from "../steps/scrape/hydrate.ts";
+import {
+  archiveMissedPostings,
+  evaluateSanityGuard,
+  recordCompletedRun,
+  recordFailedRun,
+  recordSkippedSanity,
+  type ScrapeCompanyResult,
+} from "../steps/scrape/outcome.ts";
+
+export type { ScrapeCompanyResult };
+
+export interface ScrapeCompanyDeps {
+  companies: Pick<CompanyRepo, "updateScrapeStatus">;
+  jobsRead: Pick<JobReadRepo, "getCompanyJobsMap">;
+  jobsWrite: Pick<
+    JobWriteRepo,
+    "upsertExtracted" | "touchUnchanged" | "markDetailFetchFailure" | "applyMissedRuns"
+  >;
+  runs: Pick<RunRepo, "create" | "finish">;
+  rawStore: Pick<RawPayloadStore, "put" | "deleteMany">;
+  queues: Pick<QueueProducers, "hasEnrichQueue" | "sendEnrich">;
+  ats: AtsClient;
+  clock: Clock;
+  log: Logger;
+  runWithConcurrency: ConcurrencyRunner;
+}
+
+export async function scrapeCompany(
+  deps: ScrapeCompanyDeps,
+  company: CompanyConfig,
+  trigger: ScrapeTrigger,
+  options?: { maxDetails?: number | undefined }
+): Promise<ScrapeCompanyResult> {
+  const startedMs = deps.clock.nowMs();
+  const nowIso = deps.clock.nowIso();
+  const runId = await deps.runs.create(company.slug, trigger, nowIso);
+  const counters = createScrapeCounters();
+  let listing = { truncated: false, truncationReason: undefined as string | undefined };
+
+  try {
+    assertSupportedFetchMode(company);
+
+    const fetched = await fetchCappedListing(deps.ats, company);
+    listing = { truncated: fetched.truncated, truncationReason: fetched.truncationReason };
+    counters.seenCount = fetched.jobs.length;
+
+    const existingMap = await deps.jobsRead.getCompanyJobsMap(company.slug);
+    const needsExternalDetail = deps.ats.needsExternalDetail(company);
+    const hasDetailFetcher = deps.ats.hasDetailFetcher(company);
+
+    const plan = prioritizeCandidates(
+      fetched.jobs,
+      existingMap,
+      needsExternalDetail,
+      startedMs,
+      counters
+    );
+    const budget = allocateDetailBudget(plan, company, options?.maxDetails);
+    const state = createHydrationState(budget, needsExternalDetail, hasDetailFetcher, nowIso);
+
+    await deps.runWithConcurrency(
+      plan.candidates,
+      APP_CONFIG.http.maxConcurrencyPerCompany,
+      (candidate) => processCandidate(deps, company, candidate, state, counters)
+    );
+
+    const touchBatches = await deps.jobsWrite.touchUnchanged(state.unchangedIds, nowIso);
+    const existingRows = [...existingMap.values()];
+    const durationMs = deps.clock.nowMs() - startedMs;
+
+    const sanity = evaluateSanityGuard(
+      listing.truncated,
+      listing.truncationReason,
+      existingRows,
+      state.seenExternalIds.size
+    );
+    if (sanity.skipArchive) {
+      return await recordSkippedSanity(
+        deps,
+        company,
+        runId,
+        counters,
+        sanity,
+        state.seenExternalIds.size,
+        durationMs
+      );
+    }
+
+    counters.archivedCount = await archiveMissedPostings(
+      deps,
+      company,
+      state.seenExternalIds,
+      existingRows
+    );
+
+    return await recordCompletedRun(deps, company, runId, counters, {
+      touchBatches,
+      locationCacheSize: state.locationIdCache.size,
+      durationMs,
+    });
+  } catch (err) {
+    return recordFailedRun(
+      deps,
+      company,
+      runId,
+      counters,
+      listing,
+      err,
+      deps.clock.nowMs() - startedMs
+    );
+  }
+}

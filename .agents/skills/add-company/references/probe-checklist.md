@@ -2,7 +2,7 @@
 
 Use compact, read-only requests (`xh` or `curl -sS`) to verify an ATS token, tenant, site, or search path before enabling a company in `data/companies.json`.
 
-> **Warning:** Never fetch `?content=true` on large Greenhouse boards (e.g. Anduril exceeds 47 MB and trips the 12 MB streaming cap in `src/scrapers/http.ts`). Probe without `?content=true` first.
+> **Warning:** Never fetch `?content=true` on large Greenhouse boards (e.g. Anduril exceeds 47 MB and trips the 12 MB streaming cap in `src/adapters/http/client.ts`). Probe without `?content=true` first.
 
 ## Greenhouse
 

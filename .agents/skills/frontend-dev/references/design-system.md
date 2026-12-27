@@ -62,7 +62,7 @@ Pass `width="feed" | "read" | "wide"` to `<Layout>`.
 | `public/styles.css`                             | ~29 KB | `max-age=31536000, immutable`     | Versioned via `/styles.css?v=${STYLES_VERSION}`    |
 | `public/favicon.svg`                            | <1 KB  | `max-age=86400`                   | Inline `prefers-color-scheme: dark` SVG stylesheet |
 
-The header brand mark SVG in `src/views/layout.tsx` mirrors `public/favicon.svg` using `stroke="currentColor"` and `fill="var(--accent)"`.
+The header brand mark SVG in `src/ui/layout.tsx` mirrors `public/favicon.svg` using `stroke="currentColor"` and `fill="var(--accent)"`.
 
 ## Reusable Class Inventory
 

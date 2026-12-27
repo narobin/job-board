@@ -7,6 +7,7 @@
     "dev": "cf dev",
     "build": "cf build",
     "deploy": "cf deploy",
+    "typegen": "cf workers types",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint --type-aware --type-check",
     "lint:fix": "oxlint --type-aware --fix",
@@ -14,13 +15,12 @@
     "fmt:check": "oxfmt --check .",
     "arch": "depcruise --config .dependency-cruiser.cjs src cloudflare.config.ts",
     "knip": "knip",
-    "invariants": "node scripts/check-repo-invariants.mjs",
     "db:seed": "node scripts/seed-companies.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "test:migrations": "node scripts/test-migrations.mjs",
-    "check": "npm run fmt:check && npm run typecheck && npm run lint && npm run arch && npm run knip && npm run invariants && npm run test:migrations && npm test && npm run build"
+    "check": "npm run typegen && npm run fmt:check && npm run typecheck && npm run lint && npm run arch && npm run knip && npm run test:migrations && npm test && npm run build"
   },
   "dependencies": {
     "hono": "^4.12.0",
@@ -28,7 +28,6 @@
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^2.2.0",
-    "@cloudflare/workers-types": "^4.20260101.0",
     "@vitest/coverage-v8": "^5.1.2",
     "cf": "latest",
     "dependency-cruiser": "^18.9.1",

@@ -6,17 +6,18 @@ Aerospace-industry internship & early-career search engine (codename: **`job-boa
 
 ```mermaid
 flowchart LR
-    Seed["data/companies.json (offline seed)"] -->|"npm run db:seed"| D1Co["D1: companies + company_sectors + company_locations"]
-    Cron["Cron (0 6 * * * UTC)"] --> Orch["orchestrator.ts"]
-    D1Co --> Orch
-    Orch --> SQ["SCRAPE_QUEUE (batch=1, DLQ)"] --> Runner["scrape-company.ts"]
-    Runner --> Adapters["12 ATS adapters"] --> R2["R2: raw/<company>/<external_id>.json.gz"]
-    Adapters --> Extract["deterministic extraction"] --> D1Jobs["D1: jobs + FTS5 + locations"]
-    D1Jobs --> Hono["Hono SSR + /api/*"]
+    Seed["data/companies.json (offline seed)"] -->|"npm run db:seed"| D1Co["D1: companies + sectors + locations"]
+    Entry["src/index.ts -> entry/{fetch,queue,scheduled,deps}"] --> Routes["routes/ (pages, api, feeds, dev)"]
+    Entry --> WF["workflows/ (1 file per operation)"]
+    Routes --> WF
+    Routes --> UI["ui/ (pure hono/jsx + RSS/Atom XML)"]
+    WF --> Steps["steps/ (domain ops + extract/job)"]
+    WF --> Adapters["adapters/ (d1, r2, queues, ai, http, ats, runtime)"]
 ```
 
+- **Composed Method + layered architecture:** Business operations live in single-file plain-English narratives under `src/workflows/`, delegating to `src/steps/` and injected capability interfaces (`deps`). Boundary I/O (D1, R2, Queues, Workers AI, bounded HTTP, unified logger, and 12 ATS adapters) lives under `src/adapters/`. Pure helpers/types/schemas live in `src/shared/`.
 - **D1 is the runtime source of truth for companies:** Shipped employer configs live in `data/companies.json` (outside `src/`, never bundled into the Worker) and are seeded into D1 via `npm run db:seed`. Unshipped leads and research notes live in [`data/research-backlog.json`](data/research-backlog.json).
-- **Search engine, not a walled garden:** Ingests all US roles across **68 curated companies** (`67` enabled, `1` paused), extracts structured metadata (term, canonical location + Ohio metro, degree, majors, work mode, pay, citizenship/ITAR/clearance, skills), and links directly to original employer postings. UI defaults to All US location with an Ohio toggle and `internship,coop,fellowship` filter.
+- **Search engine, not a walled garden:** Ingests all US roles across **68 curated companies** (`67` enabled, `1` paused), extracts structured metadata (term, canonical location + Ohio metro, degree, majors, work mode, pay, citizenship/ITAR/clearance, skills), and links directly to original employer postings. Search and company pages/feeds default to **All US / All roles**, with explicit toggles for Ohio and internships/co-ops/fellowships.
 - **Canonical locations & company office directory:** Dedicated `locations` table joined via both `job_locations` (per posting) and `company_locations` (every office where a company is seeded or has ever posted a job, filterable to Ohio).
 - **12 ATS adapters:** `greenhouse`, `ashby`, `lever`, `workday`, `oracle_hcm`, `phenom`, `eightfold`, `successfactors`, `radancy`, `icims`, `usajobs`, and `json_ld_html`.
 - **R2 storage hygiene:** One deterministic gzipped object per active job (`raw/<company>/<external_id>.json.gz`), overwritten in place and deleted on archive after `3` missed complete runs (configurable per company or in [`src/config/app.config.ts`](src/config/app.config.ts)).
@@ -53,13 +54,14 @@ xh POST localhost:5173/__dev/enrich/123                    # single-job Clef tes
 ## Verification & Operations
 
 ```bash
-npm run check                        # fmt:check, typecheck, lint, arch, knip, invariants, test:migrations, test, build
+npm run check                        # typegen, fmt:check, typecheck, lint, arch, knip, test:migrations, test, build
+npm run typegen                      # regenerate .cloudflare/types/index.d.ts via cf workers types
 npm run db:seed -- --dry-run         # validate companies.json + research-backlog.json & print diff
 npm run fmt                          # format with oxfmt
 npm run lint:fix                     # auto-fix oxlint issues
 npm run test:coverage                # vitest coverage
 ```
 
-- **[AGENTS.md](AGENTS.md)** — coding conventions, invariants, and maintenance rules
+- **[AGENTS.md](AGENTS.md)** — architecture, coding conventions, invariants, and maintenance rules
 - **[`.agents/skills/local-d1-dev/SKILL.md`](.agents/skills/local-d1-dev/SKILL.md)** — local D1 migrations, seeding, R2 lifecycle rules, USAJobs secrets, and troubleshooting
 - **[`data/companies.json`](data/companies.json)** / **[`data/research-backlog.json`](data/research-backlog.json)** — shipped seed catalog vs. unshipped research backlog
