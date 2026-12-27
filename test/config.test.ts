@@ -14,7 +14,8 @@ describe("config & asset parity", () => {
     expect(cfConfig).toMatch(/const SCRAPE_DLQ_NAME\s*=\s*["'][^"']+["']/);
     expect(cfConfig).toContain("deadLetterQueue: SCRAPE_DLQ_NAME");
     expect(cfConfig).toContain("name: SCRAPE_DLQ_NAME");
-    expect(cfConfig).toContain("SCRAPE_DLQ_NAME: bindings.text(SCRAPE_DLQ_NAME)");
+    expect(cfConfig).toContain("scrapeDlqName: SCRAPE_DLQ_NAME");
+    expect(cfConfig).toContain("SCRAPE_DLQ_NAME: bindings.text(profile.scrapeDlqName)");
   });
 
   it("validates env bindings in resolveAppConfig and rejects invalid overrides", () => {
