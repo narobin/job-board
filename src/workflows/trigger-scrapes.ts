@@ -1,6 +1,11 @@
 import type { AppConfig } from "../shared/config.ts";
-import type { Clock, CompanyRepo, QueueProducers, RunRepo } from "../shared/types/deps.ts";
-import type { ScrapeQueueMessage } from "../shared/types/queues.ts";
+import type {
+  Clock,
+  CompanyRepo,
+  QueueProducers,
+  RunRepo,
+  ScrapeQueueDispatch,
+} from "../shared/types/deps.ts";
 import type { ScrapeTrigger } from "../shared/types/runs.ts";
 import {
   scrapeCompany,
@@ -40,12 +45,31 @@ export async function triggerAllScrapes(
 
   if (!options?.inline && deps.queues.hasScrapeQueue) {
     const enqueuedAt = deps.clock.nowIso();
-    const messages: ScrapeQueueMessage[] = enabled.map((company) => ({
-      kind: "scrape_company",
-      companySlug: company.slug,
-      trigger: trigger === "reparse" ? "dev" : trigger,
-      enqueuedAt,
-    }));
+    let workdayIndex = 0;
+    let eightfoldIndex = 0;
+    let otherIndex = 0;
+    const messages: ScrapeQueueDispatch[] = enabled.map((company) => {
+      let delaySeconds = 0;
+      if (company.adapter.type === "workday") {
+        delaySeconds = workdayIndex * 20;
+        workdayIndex++;
+      } else if (company.adapter.type === "eightfold") {
+        delaySeconds = eightfoldIndex * 30;
+        eightfoldIndex++;
+      } else {
+        delaySeconds = (otherIndex % 10) * 5;
+        otherIndex++;
+      }
+      return {
+        body: {
+          kind: "scrape_company",
+          companySlug: company.slug,
+          trigger: trigger === "reparse" ? "dev" : trigger,
+          enqueuedAt,
+        },
+        delaySeconds,
+      };
+    });
     await deps.queues.sendScrapeBatch(messages);
     return { mode: "queue", companiesQueued: enabled.length, reapedStaleRuns };
   }

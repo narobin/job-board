@@ -1,5 +1,6 @@
 import type { ScrapeConfig } from "../../shared/config.ts";
 import { normalizePostedDate } from "../../shared/dates.ts";
+import { isSubrequestLimitError } from "../../shared/errors.ts";
 import { isRecord, parseJsonRecord } from "../../shared/json.ts";
 import type { CompanyConfig } from "../../shared/types/company.ts";
 import type {
@@ -8,9 +9,9 @@ import type {
   Logger,
   QueueProducers,
   RawPayloadStore,
+  UpsertJobInput,
 } from "../../shared/types/deps.ts";
-import type { RawJobDetail } from "../../shared/types/domain.ts";
-import { needsClefEnrichment } from "../enrich/job.ts";
+import type { ExtractedJob, RawJobDetail } from "../../shared/types/domain.ts";
 import { extractJobDeterministically } from "../extract/job.ts";
 import {
   computeRawFingerprint,
@@ -20,11 +21,15 @@ import {
   type ScrapeCounters,
 } from "./candidates.ts";
 
+interface PendingBatchUpsert {
+  input: UpsertJobInput;
+  extracted: ExtractedJob;
+  detailPending: boolean;
+  prevContentHash: string | undefined;
+}
+
 export interface HydrateCandidateDeps {
-  jobsWrite: Pick<
-    JobWriteRepo,
-    "upsertExtracted" | "touchDetailMetadata" | "markDetailFetchFailure"
-  >;
+  jobsWrite: Pick<JobWriteRepo, "touchDetailMetadata" | "markDetailFetchFailure">;
   rawStore: Pick<RawPayloadStore, "put">;
   queues: Pick<QueueProducers, "hasEnrichQueue" | "sendEnrich">;
   ats: AtsClient;
@@ -41,6 +46,8 @@ export interface HydrationState {
   recoveryIds: number[];
   seenLocationIds: Set<number>;
   locationIdCache: Map<string, number>;
+  pendingUpserts: PendingBatchUpsert[];
+  subrequestLimitHit: boolean;
 }
 
 export function createHydrationState(
@@ -60,7 +67,30 @@ export function createHydrationState(
     recoveryIds: [],
     seenLocationIds: new Set<number>(),
     locationIdCache: new Map<string, number>(),
+    pendingUpserts: [],
+    subrequestLimitHit: false,
   };
+}
+
+function tripSubrequestLimit(state: HydrationState, log: Logger, context: string): void {
+  if (state.subrequestLimitHit) return;
+  state.subrequestLimitHit = true;
+  log.warn("subrequest limit hit; skipping remaining detail fetches and R2 writes", { context });
+}
+
+function skipActiveCandidate(
+  state: HydrationState,
+  counters: ScrapeCounters,
+  externalId: string,
+  existing: NonNullable<ScrapeCandidate["existing"]>,
+  isPending: boolean
+): void {
+  state.seenExternalIds.add(externalId);
+  if (existing.missed_runs > 0 || existing.status !== "active") {
+    state.recoveryIds.push(existing.id);
+  }
+  if (isPending) counters.pendingDetailsCount++;
+  counters.unchangedCount++;
 }
 
 function getGoneHttpStatus(err: unknown): number | null {
@@ -104,9 +134,7 @@ export async function processCandidate(
   const { summary, need, existing, existingMeta } = candidate;
 
   if (existing && existing.status === "active" && state.needsExternalDetail && need === "skip") {
-    state.seenExternalIds.add(summary.externalId);
-    if (existing.missed_runs > 0) state.recoveryIds.push(existing.id);
-    counters.unchangedCount++;
+    skipActiveCandidate(state, counters, summary.externalId, existing, existingMeta.detailPending);
     return;
   }
 
@@ -120,9 +148,7 @@ export async function processCandidate(
     existingMeta.rawFp === rawFp
   ) {
     counters.usCount++;
-    state.seenExternalIds.add(summary.externalId);
-    if (existing.missed_runs > 0) state.recoveryIds.push(existing.id);
-    counters.unchangedCount++;
+    skipActiveCandidate(state, counters, summary.externalId, existing, false);
     counters.rawSkippedCount++;
     return;
   }
@@ -136,7 +162,7 @@ export async function processCandidate(
 
   if (state.hasDetailFetcher) {
     if (state.needsExternalDetail) {
-      if (consumeDetailBudget(state.budget, need)) {
+      if (!state.subrequestLimitHit && consumeDetailBudget(state.budget, need)) {
         usedDetailFetch = true;
         try {
           detail = await deps.ats.fetchJobDetail(company, summary);
@@ -145,61 +171,114 @@ export async function processCandidate(
           detailFetchedAt = state.nowIso;
           if (need === "stale" || need === "changed") counters.refreshedCount++;
         } catch (err) {
-          counters.detailErrorsCount++;
-          const goneStatus = getGoneHttpStatus(err);
-          const isGone = goneStatus !== null;
-          if (isGone) {
-            detailGone = true;
-            detailAttempts = state.config.ingest.maxDetailRetryAttempts;
-            deps.log.warn("detail endpoint returned gone status, stopping retries", {
-              externalId: summary.externalId,
-              status: goneStatus,
-            });
+          if (isSubrequestLimitError(err)) {
+            tripSubrequestLimit(state, deps.log, "fetchJobDetail");
+            if (existing && existing.status === "active") {
+              skipActiveCandidate(
+                state,
+                counters,
+                summary.externalId,
+                existing,
+                existingMeta.detailPending
+              );
+              return;
+            }
+            detailPending = true;
+            detail = summary;
           } else {
-            detailAttempts++;
-            deps.log.warn("detail fetch failed, keeping summary as pending", {
-              externalId: summary.externalId,
-              attempts: detailAttempts,
-              error: err instanceof Error ? err.message : String(err),
-            });
+            counters.detailErrorsCount++;
+            const goneStatus = getGoneHttpStatus(err);
+            const isGone = goneStatus !== null;
+            if (isGone) {
+              detailGone = true;
+              detailAttempts = state.config.ingest.maxDetailRetryAttempts;
+              deps.log.warn("detail endpoint returned gone status, stopping retries", {
+                externalId: summary.externalId,
+                status: goneStatus,
+              });
+            } else {
+              detailAttempts++;
+              deps.log.warn("detail fetch failed, keeping summary as pending", {
+                externalId: summary.externalId,
+                attempts: detailAttempts,
+                error: err instanceof Error ? err.message : String(err),
+              });
+            }
+            // Never overwrite an already-hydrated active row with an empty summary fallback.
+            if (existing && existing.status === "active" && !existingMeta.detailPending) {
+              const updatedMeta = {
+                ...parseJsonRecord(existing.extraction_meta_json),
+                detailAttempts,
+                ...(isGone ? { detailGone: true } : {}),
+              };
+              await deps.jobsWrite.markDetailFetchFailure(existing.id, state.nowIso, updatedMeta);
+              state.seenExternalIds.add(summary.externalId);
+              counters.unchangedCount++;
+              return;
+            }
+            detailPending = true;
+            detail = summary;
           }
-          // Never overwrite an already-hydrated active row with an empty summary fallback.
-          if (existing && existing.status === "active" && !existingMeta.detailPending) {
-            const updatedMeta = {
-              ...parseJsonRecord(existing.extraction_meta_json),
-              detailAttempts,
-              ...(isGone ? { detailGone: true } : {}),
-            };
-            await deps.jobsWrite.markDetailFetchFailure(existing.id, state.nowIso, updatedMeta);
-            state.seenExternalIds.add(summary.externalId);
-            counters.unchangedCount++;
-            return;
-          }
-          detailPending = true;
-          detail = summary;
         }
+      } else if (need === "pending" && existing && existing.status === "active") {
+        skipActiveCandidate(state, counters, summary.externalId, existing, true);
+        return;
       } else if (need === "unseen" || need === "pending") {
         detailPending = true;
       } else {
-        state.seenExternalIds.add(summary.externalId);
-        if (existing && (existing.missed_runs > 0 || existing.status !== "active")) {
-          state.recoveryIds.push(existing.id);
+        if (existing) {
+          skipActiveCandidate(
+            state,
+            counters,
+            summary.externalId,
+            existing,
+            existingMeta.detailPending
+          );
+        } else {
+          state.seenExternalIds.add(summary.externalId);
+          counters.unchangedCount++;
         }
-        counters.unchangedCount++;
         return;
       }
-    } else {
+    } else if (!state.subrequestLimitHit) {
       try {
         detail = await deps.ats.fetchJobDetail(company, summary);
         detailFetchedAt = state.nowIso;
       } catch (err) {
-        counters.detailErrorsCount++;
-        deps.log.warn("detail fetch failed, using summary", {
-          externalId: summary.externalId,
-          error: err instanceof Error ? err.message : String(err),
-        });
+        if (isSubrequestLimitError(err)) {
+          tripSubrequestLimit(state, deps.log, "fetchJobDetail");
+          if (existing && existing.status === "active") {
+            skipActiveCandidate(
+              state,
+              counters,
+              summary.externalId,
+              existing,
+              existingMeta.detailPending
+            );
+            return;
+          }
+          detailPending = true;
+        } else {
+          counters.detailErrorsCount++;
+          deps.log.warn("detail fetch failed, using summary", {
+            externalId: summary.externalId,
+            error: err instanceof Error ? err.message : String(err),
+          });
+        }
         detail = summary;
       }
+    } else if (existing && existing.status === "active") {
+      skipActiveCandidate(
+        state,
+        counters,
+        summary.externalId,
+        existing,
+        existingMeta.detailPending
+      );
+      return;
+    } else {
+      detailPending = true;
+      detail = summary;
     }
   }
 
@@ -235,7 +314,7 @@ export async function processCandidate(
     existing.content_hash === extracted.contentHash &&
     existingMeta.detailPending === detailPending
   ) {
-    if (usedDetailFetch) {
+    if (usedDetailFetch && !state.subrequestLimitHit) {
       await deps.jobsWrite.touchDetailMetadata(existing.id, provenanceMeta);
     }
     if (existing.missed_runs > 0) {
@@ -246,53 +325,39 @@ export async function processCandidate(
   }
 
   let r2Key: string | null = null;
-  try {
-    r2Key = await deps.rawStore.put({
-      companySlug: company.slug,
-      externalId: extracted.externalId,
-      fetchedAt: state.nowIso,
-      sourceUrl: extracted.sourceUrl,
-      summary: summary.raw,
-      detail: detail.rawDetail,
-    });
-  } catch (err) {
-    deps.log.warn("r2 put failed", {
-      externalId: extracted.externalId,
-      error: err instanceof Error ? err.message : String(err),
-    });
+  if (!detailPending && !state.subrequestLimitHit) {
+    try {
+      r2Key = await deps.rawStore.put({
+        companySlug: company.slug,
+        externalId: extracted.externalId,
+        fetchedAt: state.nowIso,
+        sourceUrl: extracted.sourceUrl,
+        summary: summary.raw,
+        detail: detail.rawDetail,
+      });
+    } catch (err) {
+      if (isSubrequestLimitError(err)) {
+        tripSubrequestLimit(state, deps.log, "rawStore.put");
+      } else {
+        deps.log.warn("r2 put failed", {
+          externalId: extracted.externalId,
+          error: err instanceof Error ? err.message : String(err),
+        });
+      }
+    }
   }
 
-  const { jobId, isNew, locationIds } = await deps.jobsWrite.upsertExtracted({
-    companySlug: company.slug,
-    companyName: company.name,
-    job: extracted,
-    r2Key,
-    seenAt: state.nowIso,
-    existingId: existing?.id,
-    locationIdCache: state.locationIdCache,
+  state.pendingUpserts.push({
+    input: {
+      companySlug: company.slug,
+      companyName: company.name,
+      job: extracted,
+      r2Key,
+      seenAt: state.nowIso,
+      locationIdCache: state.locationIdCache,
+    },
+    extracted,
+    detailPending,
+    prevContentHash: existing?.content_hash,
   });
-  for (const locId of locationIds) {
-    state.seenLocationIds.add(locId);
-  }
-
-  if (isNew) counters.insertedCount++;
-  else if (existing && existing.content_hash === extracted.contentHash) counters.unchangedCount++;
-  else counters.updatedCount++;
-
-  if (
-    !detailPending &&
-    state.config.ai.enabled &&
-    deps.queues.hasEnrichQueue &&
-    state.budget.aiEnrichBudget > 0 &&
-    needsClefEnrichment(extracted)
-  ) {
-    state.budget.aiEnrichBudget--;
-    await deps.queues.sendEnrich({
-      kind: "enrich_job",
-      jobId,
-      companySlug: company.slug,
-      contentHash: extracted.contentHash,
-      enqueuedAt: state.nowIso,
-    });
-  }
 }

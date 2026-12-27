@@ -24,6 +24,13 @@ export function isD1QuotaError(error: unknown): D1QuotaKind | null {
   return "unknown";
 }
 
+export function isSubrequestLimitError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : typeof error === "string" ? error : "";
+  if (!message) return false;
+  const lower = message.toLowerCase();
+  return lower.includes("too many subrequests") || lower.includes("too many api requests");
+}
+
 export function secondsUntilNextUtcMidnight(nowMs = Date.now()): number {
   const now = new Date(nowMs);
   const nextMidnightMs = Date.UTC(

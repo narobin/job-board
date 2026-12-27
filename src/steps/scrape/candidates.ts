@@ -4,7 +4,12 @@ import { parseJsonRecord } from "../../shared/json.ts";
 import { normalizeLocations } from "../../shared/locations.ts";
 import type { CompanyConfig } from "../../shared/types/company.ts";
 import type { AtsClient } from "../../shared/types/deps.ts";
-import type { ExistingJobState, ListJobsResult, RawJobSummary } from "../../shared/types/domain.ts";
+import type {
+  ExistingJobState,
+  ListJobsResult,
+  NormalizedLocation,
+  RawJobSummary,
+} from "../../shared/types/domain.ts";
 
 const EARLY_CAREER_TITLE_RE =
   /\b(intern|internship|co-?op|fellow|fellowship|student|trainee|university\s+grad|new\s+grad|rotational|pathways)\b/i;
@@ -26,6 +31,7 @@ export interface ScrapeCandidate {
   need: HydrationNeed;
   existing: ExistingJobState | undefined;
   existingMeta: ParsedDetailMeta;
+  normalizedLocations?: NormalizedLocation[] | undefined;
 }
 
 export interface ScrapeCounters {
@@ -196,9 +202,11 @@ export function prioritizeCandidates(
 
   for (const summary of summaries) {
     let isOhio = false;
+    let normalizedLocations: NormalizedLocation[] | undefined;
     if (summary.locationHints && summary.locationHints.length > 0) {
       const locs = normalizeLocations(summary.locationHints);
       if (locs.length > 0) {
+        normalizedLocations = locs;
         const hasUs = locs.some((l) => l.isUs);
         const hasUnknown = locs.some((l) => l.country === "UNKNOWN");
         if (!hasUs && !hasUnknown) {
@@ -235,7 +243,7 @@ export function prioritizeCandidates(
     if (isOhio) score += 50;
     if (EARLY_CAREER_TITLE_RE.test(summary.title)) score += 25;
 
-    candidates.push({ summary, score, need, existing, existingMeta });
+    candidates.push({ summary, score, need, existing, existingMeta, normalizedLocations });
   }
 
   candidates.sort((a, b) => b.score - a.score);

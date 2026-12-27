@@ -15,6 +15,11 @@ export default defineConfig(({ mode }) => ({
       enabled: true,
     },
 
+    limits: {
+      cpuMs: 30_000,
+      subrequests: 2_000,
+    },
+
     triggers: [
       triggers.scheduled({ schedule: SCRAPE_CRON }),
       triggers.queue({
@@ -23,6 +28,7 @@ export default defineConfig(({ mode }) => ({
         maxBatchSize: 1,
         maxBatchTimeout: 5,
         maxRetries: 2,
+        maxConcurrency: 4,
       }),
       triggers.queue({
         name: SCRAPE_DLQ_NAME,

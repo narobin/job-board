@@ -80,93 +80,106 @@ export async function refreshCompanyRollups(
          JOIN locations l ON l.id = jl.location_id
          JOIN jobs j ON j.id = jl.job_id
          WHERE j.company_slug = ? AND j.status = 'active' AND l.state IS NOT NULL
-         GROUP BY l.state
-         UNION ALL
-         SELECT 'student', 'state', l.state, COUNT(DISTINCT jl.job_id)
+         GROUP BY l.state`
+      )
+      .bind(companySlug),
+    db
+      .prepare(
+        `SELECT 'student' AS scope, 'state' AS dimension, l.state AS key, COUNT(DISTINCT jl.job_id) AS count
          FROM job_locations jl
          JOIN locations l ON l.id = jl.location_id
          JOIN jobs j ON j.id = jl.job_id
          WHERE j.company_slug = ? AND j.status = 'active' AND l.state IS NOT NULL
            AND j.role_type IN (${rolePlaceholders})
-         GROUP BY l.state
-         UNION ALL
-         SELECT 'all', 'ohio_metro', l.metro_area, COUNT(DISTINCT jl.job_id)
+         GROUP BY l.state`
+      )
+      .bind(companySlug, ...roleFilter),
+    db
+      .prepare(
+        `SELECT 'all' AS scope, 'ohio_metro' AS dimension, l.metro_area AS key, COUNT(DISTINCT jl.job_id) AS count
          FROM job_locations jl
          JOIN locations l ON l.id = jl.location_id
          JOIN jobs j ON j.id = jl.job_id
          WHERE j.company_slug = ? AND j.status = 'active' AND l.state = 'OH' AND l.metro_area IS NOT NULL
-         GROUP BY l.metro_area
-         UNION ALL
-         SELECT 'student', 'ohio_metro', l.metro_area, COUNT(DISTINCT jl.job_id)
+         GROUP BY l.metro_area`
+      )
+      .bind(companySlug),
+    db
+      .prepare(
+        `SELECT 'student' AS scope, 'ohio_metro' AS dimension, l.metro_area AS key, COUNT(DISTINCT jl.job_id) AS count
          FROM job_locations jl
          JOIN locations l ON l.id = jl.location_id
          JOIN jobs j ON j.id = jl.job_id
          WHERE j.company_slug = ? AND j.status = 'active' AND l.state = 'OH' AND l.metro_area IS NOT NULL
            AND j.role_type IN (${rolePlaceholders})
-         GROUP BY l.metro_area
-         UNION ALL
-         SELECT 'all', 'term', jt.term, COUNT(DISTINCT jt.job_id)
+         GROUP BY l.metro_area`
+      )
+      .bind(companySlug, ...roleFilter),
+    db
+      .prepare(
+        `SELECT 'all' AS scope, 'term' AS dimension, jt.term AS key, COUNT(DISTINCT jt.job_id) AS count
          FROM job_terms jt
          JOIN jobs j ON j.id = jt.job_id
          WHERE j.company_slug = ? AND j.status = 'active'
-         GROUP BY jt.term
-         UNION ALL
-         SELECT 'student', 'term', jt.term, COUNT(DISTINCT jt.job_id)
+         GROUP BY jt.term`
+      )
+      .bind(companySlug),
+    db
+      .prepare(
+        `SELECT 'student' AS scope, 'term' AS dimension, jt.term AS key, COUNT(DISTINCT jt.job_id) AS count
          FROM job_terms jt
          JOIN jobs j ON j.id = jt.job_id
          WHERE j.company_slug = ? AND j.status = 'active'
            AND j.role_type IN (${rolePlaceholders})
-         GROUP BY jt.term
-         UNION ALL
-         SELECT 'all', 'degree', jd.degree_level, COUNT(DISTINCT jd.job_id)
+         GROUP BY jt.term`
+      )
+      .bind(companySlug, ...roleFilter),
+    db
+      .prepare(
+        `SELECT 'all' AS scope, 'degree' AS dimension, jd.degree_level AS key, COUNT(DISTINCT jd.job_id) AS count
          FROM job_degree_levels jd
          JOIN jobs j ON j.id = jd.job_id
          WHERE j.company_slug = ? AND j.status = 'active'
-         GROUP BY jd.degree_level
-         UNION ALL
-         SELECT 'student', 'degree', jd.degree_level, COUNT(DISTINCT jd.job_id)
+         GROUP BY jd.degree_level`
+      )
+      .bind(companySlug),
+    db
+      .prepare(
+        `SELECT 'student' AS scope, 'degree' AS dimension, jd.degree_level AS key, COUNT(DISTINCT jd.job_id) AS count
          FROM job_degree_levels jd
          JOIN jobs j ON j.id = jd.job_id
          WHERE j.company_slug = ? AND j.status = 'active'
            AND j.role_type IN (${rolePlaceholders})
-         GROUP BY jd.degree_level
-         UNION ALL
-         SELECT 'all', 'major', jm.major, COUNT(DISTINCT jm.job_id)
+         GROUP BY jd.degree_level`
+      )
+      .bind(companySlug, ...roleFilter),
+    db
+      .prepare(
+        `SELECT 'all' AS scope, 'major' AS dimension, jm.major AS key, COUNT(DISTINCT jm.job_id) AS count
          FROM job_majors jm
          JOIN jobs j ON j.id = jm.job_id
          WHERE j.company_slug = ? AND j.status = 'active'
-         GROUP BY jm.major
-         UNION ALL
-         SELECT 'student', 'major', jm.major, COUNT(DISTINCT jm.job_id)
+         GROUP BY jm.major`
+      )
+      .bind(companySlug),
+    db
+      .prepare(
+        `SELECT 'student' AS scope, 'major' AS dimension, jm.major AS key, COUNT(DISTINCT jm.job_id) AS count
          FROM job_majors jm
          JOIN jobs j ON j.id = jm.job_id
          WHERE j.company_slug = ? AND j.status = 'active'
            AND j.role_type IN (${rolePlaceholders})
-         GROUP BY jm.major
-         UNION ALL
-         SELECT 'all', 'role_type', j.role_type, COUNT(*)
+         GROUP BY jm.major`
+      )
+      .bind(companySlug, ...roleFilter),
+    db
+      .prepare(
+        `SELECT 'all' AS scope, 'role_type' AS dimension, j.role_type AS key, COUNT(*) AS count
          FROM jobs j
          WHERE j.company_slug = ? AND j.status = 'active'
          GROUP BY j.role_type`
       )
-      .bind(
-        companySlug,
-        companySlug,
-        ...roleFilter,
-        companySlug,
-        companySlug,
-        ...roleFilter,
-        companySlug,
-        companySlug,
-        ...roleFilter,
-        companySlug,
-        companySlug,
-        ...roleFilter,
-        companySlug,
-        companySlug,
-        ...roleFilter,
-        companySlug
-      ),
+      .bind(companySlug),
   ]);
   recordD1BatchMeta(metrics, results);
 
@@ -195,10 +208,12 @@ export async function refreshCompanyRollups(
   }
 
   const nextFacets = new Map<string, FacetCountRow>();
-  for (const r of results[3]?.results ?? []) {
-    const row = toFacetRow(r);
-    if (row.key && row.count > 0) {
-      nextFacets.set(facetKey(row), row);
+  for (const res of results.slice(3)) {
+    for (const r of res.results) {
+      const row = toFacetRow(r);
+      if (row.key && row.count > 0) {
+        nextFacets.set(facetKey(row), row);
+      }
     }
   }
 

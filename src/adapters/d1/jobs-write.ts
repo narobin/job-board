@@ -4,6 +4,7 @@ import type {
   ArchiveMissedResult,
   EnrichmentDbPatch,
   JobWriteRepo,
+  UpsertJobInput,
   UpsertJobResult,
 } from "../../shared/types/deps.ts";
 import type {
@@ -432,6 +433,213 @@ function buildJoinDiffStatements(
   return stmts;
 }
 
+function formatJobWriteFields(job: ExtractedJob) {
+  return {
+    locationsText: job.locations.map((l) => l.displayName).join(" • "),
+    majorsText: job.majors.map((m) => MAJOR_LABELS[m]).join(", "),
+    termsText: job.terms.map((t) => (t.year > 0 ? `${t.term} ${t.year}` : t.term)).join(", "),
+    hasOhio: job.locations.some((l) => l.state === "OH") ? 1 : 0,
+    detailPending: (job.provenance as Record<string, unknown>)["detailPending"] === true ? 1 : 0,
+  };
+}
+
+function prepareUpsertOnConflictStmt(
+  db: D1Database,
+  companySlug: string,
+  companyName: string,
+  job: ExtractedJob,
+  r2Key: string | null,
+  seenAt: string
+): D1PreparedStatement {
+  const { locationsText, majorsText, termsText, hasOhio, detailPending } =
+    formatJobWriteFields(job);
+  return db
+    .prepare(
+      `INSERT INTO jobs (
+        company_slug, company_name, external_id, title, department, source_url, apply_url,
+        status, role_type, work_mode, pay_min, pay_max, pay_currency, pay_period,
+        us_citizenship_required, export_control, clearance_level,
+        grad_year_min, grad_year_max, class_years_json, skills_json,
+        description_text, qualifications_text, summary_snippet,
+        locations_text, majors_text, terms_text, has_ohio, detail_pending,
+        content_hash, r2_key, posted_at, expires_at,
+        first_seen_at, last_seen_at, archived_at, missed_runs, extraction_meta_json
+      ) VALUES (
+        ?, ?, ?, ?, ?, ?, ?,
+        'active', ?, ?, ?, ?, ?, ?,
+        ?, ?, ?,
+        ?, ?, ?, ?,
+        ?, ?, ?,
+        ?, ?, ?, ?, ?,
+        ?, ?, ?, ?,
+        ?, ?, NULL, 0, ?
+      )
+      ON CONFLICT(company_slug, external_id) DO UPDATE SET
+        company_name = excluded.company_name,
+        title = excluded.title,
+        department = excluded.department,
+        source_url = excluded.source_url,
+        apply_url = excluded.apply_url,
+        status = 'active',
+        role_type = excluded.role_type,
+        work_mode = excluded.work_mode,
+        pay_min = excluded.pay_min,
+        pay_max = excluded.pay_max,
+        pay_currency = excluded.pay_currency,
+        pay_period = excluded.pay_period,
+        us_citizenship_required = excluded.us_citizenship_required,
+        export_control = excluded.export_control,
+        clearance_level = excluded.clearance_level,
+        grad_year_min = excluded.grad_year_min,
+        grad_year_max = excluded.grad_year_max,
+        class_years_json = excluded.class_years_json,
+        skills_json = excluded.skills_json,
+        description_text = excluded.description_text,
+        qualifications_text = excluded.qualifications_text,
+        summary_snippet = excluded.summary_snippet,
+        locations_text = excluded.locations_text,
+        majors_text = excluded.majors_text,
+        terms_text = excluded.terms_text,
+        has_ohio = excluded.has_ohio,
+        detail_pending = excluded.detail_pending,
+        content_hash = excluded.content_hash,
+        r2_key = COALESCE(excluded.r2_key, jobs.r2_key),
+        posted_at = COALESCE(excluded.posted_at, jobs.posted_at),
+        expires_at = excluded.expires_at,
+        last_seen_at = excluded.last_seen_at,
+        archived_at = NULL,
+        missed_runs = 0,
+        extraction_meta_json = excluded.extraction_meta_json
+      RETURNING id, external_id, (first_seen_at = ?) AS is_new`
+    )
+    .bind(
+      companySlug,
+      companyName,
+      job.externalId,
+      job.title,
+      job.department,
+      job.sourceUrl,
+      job.applyUrl,
+      job.roleType,
+      job.workMode,
+      job.payMin,
+      job.payMax,
+      job.payCurrency,
+      job.payPeriod,
+      job.usCitizenshipRequired === null ? null : job.usCitizenshipRequired ? 1 : 0,
+      job.exportControl,
+      job.clearanceLevel,
+      job.gradYearMin,
+      job.gradYearMax,
+      JSON.stringify(job.classYears),
+      JSON.stringify(job.skills),
+      job.descriptionText,
+      job.qualificationsText,
+      job.summarySnippet,
+      locationsText,
+      majorsText,
+      termsText,
+      hasOhio,
+      detailPending,
+      job.contentHash,
+      r2Key,
+      job.postedAt,
+      job.expiresAt,
+      seenAt,
+      seenAt,
+      JSON.stringify(job.provenance),
+      seenAt
+    );
+}
+
+interface ExistingJoins {
+  locations: Map<number, string>;
+  terms: Set<string>;
+  degrees: Set<string>;
+  majors: Set<string>;
+}
+
+async function loadExistingJoinsMap(
+  db: D1Database,
+  jobIds: number[],
+  inClauseChunkSize: number,
+  metrics?: D1MetricsAccumulator
+): Promise<Map<number, ExistingJoins>> {
+  const map = new Map<number, ExistingJoins>();
+  if (jobIds.length === 0) return map;
+
+  const ensure = (id: number): ExistingJoins => {
+    let entry = map.get(id);
+    if (!entry) {
+      entry = {
+        locations: new Map<number, string>(),
+        terms: new Set<string>(),
+        degrees: new Set<string>(),
+        majors: new Set<string>(),
+      };
+      map.set(id, entry);
+    }
+    return entry;
+  };
+
+  for (let i = 0; i < jobIds.length; i += inClauseChunkSize) {
+    const chunk = jobIds.slice(i, i + inClauseChunkSize);
+    const placeholders = chunk.map(() => "?").join(", ");
+    const [locsRes, termsRes, degRes, majRes] = await db.batch<Record<string, unknown>>([
+      db
+        .prepare(
+          `SELECT job_id, location_id, location_raw FROM job_locations WHERE job_id IN (${placeholders})`
+        )
+        .bind(...chunk),
+      db
+        .prepare(`SELECT job_id, term, year FROM job_terms WHERE job_id IN (${placeholders})`)
+        .bind(...chunk),
+      db
+        .prepare(
+          `SELECT job_id, degree_level FROM job_degree_levels WHERE job_id IN (${placeholders})`
+        )
+        .bind(...chunk),
+      db
+        .prepare(`SELECT job_id, major FROM job_majors WHERE job_id IN (${placeholders})`)
+        .bind(...chunk),
+    ]);
+    recordD1BatchMeta(metrics, [locsRes, termsRes, degRes, majRes]);
+
+    for (const r of locsRes?.results ?? []) {
+      const jobId = r["job_id"];
+      const locId = r["location_id"];
+      const raw = r["location_raw"];
+      if (typeof jobId === "number" && typeof locId === "number" && typeof raw === "string") {
+        ensure(jobId).locations.set(locId, raw);
+      }
+    }
+    for (const r of termsRes?.results ?? []) {
+      const jobId = r["job_id"];
+      const term = r["term"];
+      const year = r["year"];
+      if (typeof jobId === "number" && typeof term === "string" && typeof year === "number") {
+        ensure(jobId).terms.add(`${term}\0${year}`);
+      }
+    }
+    for (const r of degRes?.results ?? []) {
+      const jobId = r["job_id"];
+      const deg = r["degree_level"];
+      if (typeof jobId === "number" && typeof deg === "string") {
+        ensure(jobId).degrees.add(deg);
+      }
+    }
+    for (const r of majRes?.results ?? []) {
+      const jobId = r["job_id"];
+      const maj = r["major"];
+      if (typeof jobId === "number" && typeof maj === "string") {
+        ensure(jobId).majors.add(maj);
+      }
+    }
+  }
+
+  return map;
+}
+
 async function upsertExtractedJob(
   db: D1Database,
   companySlug: string,
@@ -447,90 +655,27 @@ async function upsertExtractedJob(
   }
 ): Promise<UpsertJobResult> {
   const metrics = options?.metrics;
-  let existingId = options?.existingId;
-  if (existingId === undefined) {
-    const existing = await db
-      .prepare(`SELECT id FROM jobs WHERE company_slug = ? AND external_id = ?`)
-      .bind(companySlug, job.externalId)
-      .first<{ id: number }>();
-    existingId = existing?.id;
-  }
-
-  const locationsText = job.locations.map((l) => l.displayName).join(" • ");
-  const majorsText = job.majors.map((m) => MAJOR_LABELS[m]).join(", ");
-  const termsText = job.terms.map((t) => (t.year > 0 ? `${t.term} ${t.year}` : t.term)).join(", ");
-  const hasOhio = job.locations.some((l) => l.state === "OH") ? 1 : 0;
-  const detailPending =
-    (job.provenance as Record<string, unknown>)["detailPending"] === true ? 1 : 0;
+  const { locationsText, majorsText, termsText, hasOhio, detailPending } =
+    formatJobWriteFields(job);
 
   let jobId: number;
   let isNew = false;
-  if (existingId === undefined) {
-    isNew = true;
-    const res = await db
-      .prepare(
-        `INSERT INTO jobs (
-          company_slug, company_name, external_id, title, department, source_url, apply_url,
-          status, role_type, work_mode, pay_min, pay_max, pay_currency, pay_period,
-          us_citizenship_required, export_control, clearance_level,
-          grad_year_min, grad_year_max, class_years_json, skills_json,
-          description_text, qualifications_text, summary_snippet,
-          locations_text, majors_text, terms_text, has_ohio, detail_pending,
-          content_hash, r2_key, posted_at, expires_at,
-          first_seen_at, last_seen_at, archived_at, missed_runs, extraction_meta_json
-        ) VALUES (
-          ?, ?, ?, ?, ?, ?, ?,
-          'active', ?, ?, ?, ?, ?, ?,
-          ?, ?, ?,
-          ?, ?, ?, ?,
-          ?, ?, ?,
-          ?, ?, ?, ?, ?,
-          ?, ?, ?, ?,
-          ?, ?, NULL, 0, ?
-        )`
-      )
-      .bind(
-        companySlug,
-        companyName,
-        job.externalId,
-        job.title,
-        job.department,
-        job.sourceUrl,
-        job.applyUrl,
-        job.roleType,
-        job.workMode,
-        job.payMin,
-        job.payMax,
-        job.payCurrency,
-        job.payPeriod,
-        job.usCitizenshipRequired === null ? null : job.usCitizenshipRequired ? 1 : 0,
-        job.exportControl,
-        job.clearanceLevel,
-        job.gradYearMin,
-        job.gradYearMax,
-        JSON.stringify(job.classYears),
-        JSON.stringify(job.skills),
-        job.descriptionText,
-        job.qualificationsText,
-        job.summarySnippet,
-        locationsText,
-        majorsText,
-        termsText,
-        hasOhio,
-        detailPending,
-        job.contentHash,
-        r2Key,
-        job.postedAt,
-        job.expiresAt,
-        seenAt,
-        seenAt,
-        JSON.stringify(job.provenance)
-      )
-      .run();
-    recordD1Meta(metrics, res.meta);
-    jobId = res.meta.last_row_id;
+  if (options?.existingId === undefined) {
+    const row = await prepareUpsertOnConflictStmt(
+      db,
+      companySlug,
+      companyName,
+      job,
+      r2Key,
+      seenAt
+    ).first<{ id: number; external_id: string; is_new: number }>();
+    if (!row) {
+      throw new Error(`Upsert returned no row for ${companySlug}:${job.externalId}`);
+    }
+    jobId = row.id;
+    isNew = row.is_new === 1;
   } else {
-    jobId = existingId;
+    jobId = options.existingId;
     const res = await db
       .prepare(
         `UPDATE jobs SET
@@ -627,59 +772,114 @@ async function upsertExtractedJob(
     }
   }
 
-  let existingJoins:
-    | {
-        locations: Map<number, string>;
-        terms: Set<string>;
-        degrees: Set<string>;
-        majors: Set<string>;
-      }
-    | undefined;
-  if (!isNew) {
-    const [locsRes, termsRes, degRes, majRes] = await db.batch<Record<string, unknown>>([
-      db
-        .prepare(`SELECT location_id, location_raw FROM job_locations WHERE job_id = ?`)
-        .bind(jobId),
-      db.prepare(`SELECT term, year FROM job_terms WHERE job_id = ?`).bind(jobId),
-      db.prepare(`SELECT degree_level FROM job_degree_levels WHERE job_id = ?`).bind(jobId),
-      db.prepare(`SELECT major FROM job_majors WHERE job_id = ?`).bind(jobId),
-    ]);
-    recordD1BatchMeta(metrics, [locsRes, termsRes, degRes, majRes]);
-
-    const locations = new Map<number, string>();
-    for (const r of locsRes?.results ?? []) {
-      const id = r["location_id"];
-      const raw = r["location_raw"];
-      if (typeof id === "number" && typeof raw === "string") locations.set(id, raw);
-    }
-    const terms = new Set<string>();
-    for (const r of termsRes?.results ?? []) {
-      const term = r["term"];
-      const year = r["year"];
-      if (typeof term === "string" && typeof year === "number") terms.add(`${term}\0${year}`);
-    }
-    const degrees = new Set<string>();
-    for (const r of degRes?.results ?? []) {
-      const d = r["degree_level"];
-      if (typeof d === "string") degrees.add(d);
-    }
-    const majors = new Set<string>();
-    for (const r of majRes?.results ?? []) {
-      const m = r["major"];
-      if (typeof m === "string") majors.add(m);
-    }
-    existingJoins = { locations, terms, degrees, majors };
-  }
+  const existingJoins = !isNew
+    ? (await loadExistingJoinsMap(db, [jobId], inClauseChunkSize, metrics)).get(jobId)
+    : undefined;
 
   const joinStmts = buildJoinDiffStatements(db, jobId, job, locationEntries, existingJoins);
   if (joinStmts.length > 0) {
-    const chunkSize = inClauseChunkSize;
-    for (let i = 0; i < joinStmts.length; i += chunkSize) {
-      const joinRes = await db.batch(joinStmts.slice(i, i + chunkSize));
+    for (let i = 0; i < joinStmts.length; i += inClauseChunkSize) {
+      const joinRes = await db.batch(joinStmts.slice(i, i + inClauseChunkSize));
       recordD1BatchMeta(metrics, joinRes);
     }
   }
   return { jobId, isNew, locationIds };
+}
+
+async function upsertBatchJobs(
+  db: D1Database,
+  inputs: UpsertJobInput[],
+  inClauseChunkSize: number,
+  cache: Map<string, number>,
+  metrics?: D1MetricsAccumulator
+): Promise<UpsertJobResult[]> {
+  if (inputs.length === 0) return [];
+
+  const allLocations: NormalizedLocation[] = [];
+  for (const item of inputs) {
+    for (const loc of item.job.locations) {
+      if (!cache.has(loc.canonicalKey)) {
+        allLocations.push(loc);
+      }
+    }
+  }
+  if (allLocations.length > 0) {
+    await ensureCanonicalLocations(db, allLocations, inClauseChunkSize, cache, metrics);
+  }
+
+  const upsertStmts = inputs.map((item) =>
+    prepareUpsertOnConflictStmt(
+      db,
+      item.companySlug,
+      item.companyName,
+      item.job,
+      item.r2Key,
+      item.seenAt
+    )
+  );
+
+  const upsertedByKey = new Map<string, { id: number; isNew: boolean }>();
+  for (let i = 0; i < upsertStmts.length; i += inClauseChunkSize) {
+    const chunk = upsertStmts.slice(i, i + inClauseChunkSize);
+    const batchRes = await db.batch<{ id: number; external_id: string; is_new: number }>(chunk);
+    recordD1BatchMeta(metrics, batchRes);
+    for (let j = 0; j < batchRes.length; j++) {
+      const row = batchRes[j]?.results[0];
+      const input = inputs[i + j];
+      if (row && input) {
+        upsertedByKey.set(`${input.companySlug}\0${row.external_id}`, {
+          id: row.id,
+          isNew: row.is_new === 1,
+        });
+      }
+    }
+  }
+
+  const reactivatedIds: number[] = [];
+  for (const item of inputs) {
+    const rec = upsertedByKey.get(`${item.companySlug}\0${item.job.externalId}`);
+    if (rec && !rec.isNew) {
+      reactivatedIds.push(rec.id);
+    }
+  }
+  const existingJoinsById = await loadExistingJoinsMap(
+    db,
+    reactivatedIds,
+    inClauseChunkSize,
+    metrics
+  );
+
+  const joinStmts: D1PreparedStatement[] = [];
+  const results: UpsertJobResult[] = [];
+  for (const item of inputs) {
+    const rec = upsertedByKey.get(`${item.companySlug}\0${item.job.externalId}`);
+    if (!rec) {
+      throw new Error(
+        `Batch upsert returned no row for ${item.companySlug}:${item.job.externalId}`
+      );
+    }
+    const locationEntries: Array<{ locId: number; raw: string }> = [];
+    const locationIds: number[] = [];
+    for (const loc of item.job.locations) {
+      const locId = cache.get(loc.canonicalKey);
+      if (locId !== undefined) {
+        locationEntries.push({ locId, raw: loc.raw });
+        locationIds.push(locId);
+      }
+    }
+    const existingJoins = rec.isNew ? undefined : existingJoinsById.get(rec.id);
+    joinStmts.push(
+      ...buildJoinDiffStatements(db, rec.id, item.job, locationEntries, existingJoins)
+    );
+    results.push({ jobId: rec.id, isNew: rec.isNew, locationIds });
+  }
+
+  for (let i = 0; i < joinStmts.length; i += inClauseChunkSize) {
+    const joinRes = await db.batch(joinStmts.slice(i, i + inClauseChunkSize));
+    recordD1BatchMeta(metrics, joinRes);
+  }
+
+  return results;
 }
 
 /**
@@ -809,6 +1009,9 @@ export function createJobWriteRepo(
   metrics?: D1MetricsAccumulator
 ): JobWriteRepo {
   return {
+    warmLocations: async (locations, cache) => {
+      await ensureCanonicalLocations(db, locations, config.inClauseChunkSize, cache, metrics);
+    },
     upsertExtracted: (input) =>
       upsertExtractedJob(
         db,
@@ -824,6 +1027,8 @@ export function createJobWriteRepo(
           metrics,
         }
       ),
+    upsertBatch: (inputs, cache) =>
+      upsertBatchJobs(db, inputs, config.inClauseChunkSize, cache, metrics),
     touchUnchanged: (ids, seenAt) =>
       touchUnchangedJobs(db, ids, seenAt, config.inClauseChunkSize, metrics),
     touchDetailMetadata: (id, extractionMeta) =>

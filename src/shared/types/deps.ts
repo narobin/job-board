@@ -13,6 +13,7 @@ import type {
   ExtractionProvenance,
   JobDetailRecord,
   ListJobsResult,
+  NormalizedLocation,
   RawJobDetail,
   RawJobSummary,
   ReparseCandidateRow,
@@ -68,7 +69,7 @@ export interface JobReadRepo {
   getDetailById(id: number): Promise<JobDetailRecord | null>;
 }
 
-interface UpsertJobInput {
+export interface UpsertJobInput {
   companySlug: string;
   companyName: string;
   job: ExtractedJob;
@@ -99,7 +100,9 @@ export interface UpsertJobResult {
 }
 
 export interface JobWriteRepo {
+  warmLocations(locations: NormalizedLocation[], cache: Map<string, number>): Promise<void>;
   upsertExtracted(input: UpsertJobInput): Promise<UpsertJobResult>;
+  upsertBatch(inputs: UpsertJobInput[], cache: Map<string, number>): Promise<UpsertJobResult[]>;
   touchUnchanged(ids: number[], seenAt: string): Promise<number>;
   touchDetailMetadata(id: number, extractionMeta: Record<string, unknown>): Promise<void>;
   markDetailFetchFailure(
@@ -136,10 +139,15 @@ export interface RawPayloadStore {
   deleteMany(keys: string[]): Promise<void>;
 }
 
+export interface ScrapeQueueDispatch {
+  body: ScrapeQueueMessage;
+  delaySeconds?: number | undefined;
+}
+
 export interface QueueProducers {
   hasScrapeQueue: boolean;
   hasEnrichQueue: boolean;
-  sendScrapeBatch(messages: ScrapeQueueMessage[]): Promise<void>;
+  sendScrapeBatch(messages: Array<ScrapeQueueMessage | ScrapeQueueDispatch>): Promise<void>;
   sendEnrich(message: EnrichQueueMessage): Promise<void>;
 }
 

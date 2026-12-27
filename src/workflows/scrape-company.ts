@@ -13,6 +13,7 @@ import type {
   RunRepo,
 } from "../shared/types/deps.ts";
 import type { ScrapeTrigger } from "../shared/types/runs.ts";
+import { needsClefEnrichment } from "../steps/enrich/job.ts";
 import {
   allocateDetailBudget,
   assertSupportedFetchMode,
@@ -38,7 +39,8 @@ export interface ScrapeCompanyDeps {
   jobsRead: Pick<JobReadRepo, "getCompanyJobsMap">;
   jobsWrite: Pick<
     JobWriteRepo,
-    | "upsertExtracted"
+    | "warmLocations"
+    | "upsertBatch"
     | "touchUnchanged"
     | "touchDetailMetadata"
     | "markDetailFetchFailure"
@@ -100,11 +102,52 @@ export async function scrapeCompany(
       deps.config
     );
 
+    const candidateLocations = plan.candidates.flatMap((c) => c.normalizedLocations ?? []);
+    if (candidateLocations.length > 0) {
+      await deps.jobsWrite.warmLocations(candidateLocations, state.locationIdCache);
+    }
+
     await deps.runWithConcurrency(
       plan.candidates,
       deps.config.http.maxConcurrencyPerCompany,
       (candidate) => processCandidate(deps, company, candidate, state, counters)
     );
+
+    if (state.pendingUpserts.length > 0) {
+      const batchResults = await deps.jobsWrite.upsertBatch(
+        state.pendingUpserts.map((p) => p.input),
+        state.locationIdCache
+      );
+      for (let i = 0; i < batchResults.length; i++) {
+        const res = batchResults[i];
+        const pending = state.pendingUpserts[i];
+        if (!res || !pending) continue;
+        for (const locId of res.locationIds) {
+          state.seenLocationIds.add(locId);
+        }
+        if (res.isNew) counters.insertedCount++;
+        else if (pending.prevContentHash === pending.extracted.contentHash) {
+          counters.unchangedCount++;
+        } else counters.updatedCount++;
+        if (
+          !pending.detailPending &&
+          !state.subrequestLimitHit &&
+          deps.config.ai.enabled &&
+          deps.queues.hasEnrichQueue &&
+          state.budget.aiEnrichBudget > 0 &&
+          needsClefEnrichment(pending.extracted)
+        ) {
+          state.budget.aiEnrichBudget--;
+          await deps.queues.sendEnrich({
+            kind: "enrich_job",
+            jobId: res.jobId,
+            companySlug: company.slug,
+            contentHash: pending.extracted.contentHash,
+            enqueuedAt: nowIso,
+          });
+        }
+      }
+    }
 
     const touchBatches = await deps.jobsWrite.touchUnchanged(state.recoveryIds, nowIso);
     const companyLocationWrites = await deps.jobsWrite.recordCompanyLocations(

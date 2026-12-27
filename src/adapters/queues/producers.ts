@@ -1,5 +1,5 @@
 import type { AppConfig } from "../../shared/config.ts";
-import type { QueueProducers } from "../../shared/types/deps.ts";
+import type { QueueProducers, ScrapeQueueDispatch } from "../../shared/types/deps.ts";
 import type { EnrichQueueMessage, ScrapeQueueMessage } from "../../shared/types/queues.ts";
 
 export function createQueueProducers(
@@ -10,9 +10,18 @@ export function createQueueProducers(
   return {
     hasScrapeQueue: Boolean(scrapeQueue),
     hasEnrichQueue: Boolean(enrichQueue),
-    async sendScrapeBatch(messages: ScrapeQueueMessage[]): Promise<void> {
+    async sendScrapeBatch(
+      messages: Array<ScrapeQueueMessage | ScrapeQueueDispatch>
+    ): Promise<void> {
       if (!scrapeQueue) return;
-      const wrapped = messages.map((body) => ({ body }));
+      const wrapped: MessageSendRequest<ScrapeQueueMessage>[] = messages.map((msg) => {
+        if ("body" in msg) {
+          return msg.delaySeconds !== undefined && msg.delaySeconds > 0
+            ? { body: msg.body, delaySeconds: msg.delaySeconds }
+            : { body: msg.body };
+        }
+        return { body: msg };
+      });
       for (let i = 0; i < wrapped.length; i += config.maxBatchSend) {
         await scrapeQueue.sendBatch(wrapped.slice(i, i + config.maxBatchSend));
       }
