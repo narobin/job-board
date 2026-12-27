@@ -1,3 +1,4 @@
+import type { AppConfig } from "../shared/config.ts";
 import { err, ok, type Result } from "../shared/errors.ts";
 import {
   buildFeedQueryString,
@@ -9,6 +10,7 @@ import type { CompanyRepo, JobReadRepo } from "../shared/types/deps.ts";
 import { buildCompanyFeedFilters } from "../steps/queries/filters.ts";
 
 export interface BuildCompanyFeedDeps {
+  config: AppConfig;
   companies: Pick<CompanyRepo, "getSummary">;
   jobsRead: Pick<JobReadRepo, "search">;
 }
@@ -21,7 +23,13 @@ export async function buildCompanyFeed(
   const company = await deps.companies.getSummary(slug);
   if (!company) return err("not_found");
 
-  const { filters, tab } = buildCompanyFeedFilters(url, slug);
+  const filterConfig = {
+    defaultPageSize: deps.config.db.defaultPageSize,
+    feedPageSize: deps.config.db.feedPageSize,
+    maxPageSize: deps.config.db.maxPageSize,
+    defaultUiRoleFilter: deps.config.ingest.defaultUiRoleFilter,
+  };
+  const { filters, tab } = buildCompanyFeedFilters(url, slug, filterConfig);
   const results = await deps.jobsRead.search(filters);
   const qs = buildFeedQueryString(url);
   const selfUrl = qs
@@ -35,8 +43,9 @@ export async function buildCompanyFeed(
     origin: url.origin,
     selfUrl,
     alternateHtmlUrl,
-    title: buildFeedTitle(filters, { companyName: company.name, tab }),
-    subtitle: buildFeedSubtitle(filters, company.name),
+    appName: deps.config.appName,
+    title: buildFeedTitle(filters, deps.config.appName, { companyName: company.name, tab }),
+    subtitle: buildFeedSubtitle(filters, deps.config, company.name),
     items: results.items,
     hideCompany: true,
   });

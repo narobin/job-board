@@ -1,4 +1,4 @@
-import { APP_CONFIG } from "../../config/app.config.ts";
+import type { ScrapeConfig } from "../../shared/config.ts";
 import { normalizePostedDate } from "../../shared/dates.ts";
 import { isRecord, parseJsonRecord } from "../../shared/json.ts";
 import type { CompanyConfig } from "../../shared/types/company.ts";
@@ -36,6 +36,7 @@ export interface HydrationState {
   needsExternalDetail: boolean;
   hasDetailFetcher: boolean;
   nowIso: string;
+  config: Pick<ScrapeConfig, "ai" | "ingest">;
   seenExternalIds: Set<string>;
   recoveryIds: number[];
   seenLocationIds: Set<number>;
@@ -46,13 +47,15 @@ export function createHydrationState(
   budget: DetailBudget,
   needsExternalDetail: boolean,
   hasDetailFetcher: boolean,
-  nowIso: string
+  nowIso: string,
+  config: Pick<ScrapeConfig, "ai" | "ingest">
 ): HydrationState {
   return {
     budget: { ...budget },
     needsExternalDetail,
     hasDetailFetcher,
     nowIso,
+    config,
     seenExternalIds: new Set<string>(),
     recoveryIds: [],
     seenLocationIds: new Set<number>(),
@@ -147,7 +150,7 @@ export async function processCandidate(
           const isGone = goneStatus !== null;
           if (isGone) {
             detailGone = true;
-            detailAttempts = APP_CONFIG.ingest.maxDetailRetryAttempts;
+            detailAttempts = state.config.ingest.maxDetailRetryAttempts;
             deps.log.warn("detail endpoint returned gone status, stopping retries", {
               externalId: summary.externalId,
               status: goneStatus,
@@ -204,7 +207,10 @@ export async function processCandidate(
     counters.teaserFallbackCount++;
   }
 
-  const extracted = await extractJobDeterministically(detail);
+  const extracted = await extractJobDeterministically(
+    detail,
+    state.config.ingest.defaultUiRoleFilter
+  );
   if (extracted.locations.length > 0 && !extracted.isUs) {
     return;
   }
@@ -275,7 +281,7 @@ export async function processCandidate(
 
   if (
     !detailPending &&
-    APP_CONFIG.ai.enabled &&
+    state.config.ai.enabled &&
     deps.queues.hasEnrichQueue &&
     state.budget.aiEnrichBudget > 0 &&
     needsClefEnrichment(extracted)

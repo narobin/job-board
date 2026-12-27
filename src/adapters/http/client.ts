@@ -1,4 +1,4 @@
-import { APP_CONFIG } from "../../config/app.config.ts";
+import type { AppConfig } from "../../shared/config.ts";
 import type { Clock, ConcurrencyRunner, Logger } from "../../shared/types/deps.ts";
 import type { ScrapeContext, ScrapeCredentials } from "../ats/types.ts";
 import { createLogger, systemClock } from "../runtime.ts";
@@ -27,28 +27,30 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-function parseRetryAfterMs(header: string | null): number | undefined {
+function parseRetryAfterMs(header: string | null, maxRetryAfterMs: number): number | undefined {
   if (!header) return undefined;
   const trimmed = header.trim();
   if (/^\d+$/.test(trimmed)) {
-    return Math.min(APP_CONFIG.http.maxRetryAfterMs, Number.parseInt(trimmed, 10) * 1000);
+    return Math.min(maxRetryAfterMs, Number.parseInt(trimmed, 10) * 1000);
   }
   const dateMs = Date.parse(trimmed);
   if (!Number.isNaN(dateMs)) {
-    return Math.min(APP_CONFIG.http.maxRetryAfterMs, Math.max(500, dateMs - Date.now()));
+    return Math.min(maxRetryAfterMs, Math.max(500, dateMs - Date.now()));
   }
   return undefined;
 }
 
-function computeBackoffMs(attempt: number, status?: number, retryAfterMs?: number): number {
+function computeBackoffMs(
+  attempt: number,
+  http: Pick<AppConfig["http"], "maxRetryAfterMs" | "retryBaseDelayMs">,
+  status?: number,
+  retryAfterMs?: number
+): number {
   if (retryAfterMs !== undefined) return retryAfterMs;
-  const base =
-    status === 429
-      ? Math.max(2000, APP_CONFIG.http.retryBaseDelayMs * 4)
-      : APP_CONFIG.http.retryBaseDelayMs;
-  const exp = Math.min(APP_CONFIG.http.maxRetryAfterMs, base * 2 ** attempt);
+  const base = status === 429 ? Math.max(2000, http.retryBaseDelayMs * 4) : http.retryBaseDelayMs;
+  const exp = Math.min(http.maxRetryAfterMs, base * 2 ** attempt);
   const jitter = Math.floor(Math.random() * 400);
-  return Math.min(APP_CONFIG.http.maxRetryAfterMs, exp + jitter);
+  return Math.min(http.maxRetryAfterMs, exp + jitter);
 }
 
 async function readBoundedText(response: Response, maxBytes: number): Promise<string> {
@@ -86,12 +88,13 @@ async function readBoundedText(response: Response, maxBytes: number): Promise<st
 
 async function fetchWithRetry(
   url: string,
-  init: RequestInit = {},
-  timeoutMs = APP_CONFIG.http.timeoutMs
+  init: RequestInit,
+  timeoutMs: number,
+  http: AppConfig["http"]
 ): Promise<Response> {
   let lastError: unknown;
   // Give 429 rate-limit responses extra patience while still bounding runtime.
-  const maxAttempts = Math.max(APP_CONFIG.http.retryAttempts + 1, 4);
+  const maxAttempts = Math.max(http.retryAttempts + 1, 4);
 
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     const controller = new AbortController();
@@ -100,7 +103,7 @@ async function fetchWithRetry(
     try {
       const headers = new Headers(init.headers);
       if (!headers.has("User-Agent")) {
-        headers.set("User-Agent", APP_CONFIG.http.userAgent);
+        headers.set("User-Agent", http.userAgent);
       }
 
       const res = await fetch(url, {
@@ -111,13 +114,13 @@ async function fetchWithRetry(
 
       if (res.ok) return res;
 
-      const retryAfterMs = parseRetryAfterMs(res.headers.get("Retry-After"));
+      const retryAfterMs = parseRetryAfterMs(res.headers.get("Retry-After"), http.maxRetryAfterMs);
       const isRetryable = res.status === 429 || res.status >= 500;
-      const allowedAttempts = res.status === 429 ? maxAttempts : APP_CONFIG.http.retryAttempts + 1;
+      const allowedAttempts = res.status === 429 ? maxAttempts : http.retryAttempts + 1;
 
       if (isRetryable && attempt < allowedAttempts - 1) {
         await res.body?.cancel();
-        await sleep(computeBackoffMs(attempt, res.status, retryAfterMs));
+        await sleep(computeBackoffMs(attempt, http, res.status, retryAfterMs));
         continue;
       }
 
@@ -128,8 +131,8 @@ async function fetchWithRetry(
       if (err instanceof HttpError) {
         throw err;
       }
-      if (attempt < APP_CONFIG.http.retryAttempts) {
-        await sleep(computeBackoffMs(attempt));
+      if (attempt < http.retryAttempts) {
+        await sleep(computeBackoffMs(attempt, http));
         continue;
       }
     } finally {
@@ -143,23 +146,27 @@ async function fetchWithRetry(
 export function createScrapeContext(
   credentials: ScrapeCredentials,
   companySlug: string,
-  options?: {
+  options: {
+    http: AppConfig["http"];
     timeoutMs?: number | undefined;
     logger?: Logger | undefined;
     clock?: Clock | undefined;
   }
 ): ScrapeContext {
-  const timeoutMs = options?.timeoutMs ?? APP_CONFIG.http.timeoutMs;
-  const logger = options?.logger ?? createLogger({ companySlug }, options?.clock ?? systemClock);
+  const { http } = options;
+  const timeoutMs = options.timeoutMs ?? http.timeoutMs;
+  const logger = options.logger ?? createLogger({ companySlug }, options.clock ?? systemClock);
 
   return {
     credentials,
+    userAgent: http.userAgent,
+    pageDelayMs: http.pageDelayMs,
     async fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
       const headers = new Headers(init?.headers);
       if (!headers.has("Accept")) headers.set("Accept", "application/json");
-      const res = await fetchWithRetry(url, { ...init, headers }, timeoutMs);
+      const res = await fetchWithRetry(url, { ...init, headers }, timeoutMs, http);
       const contentType = res.headers.get("Content-Type")?.toLowerCase() ?? "";
-      const text = await readBoundedText(res, APP_CONFIG.http.maxResponseBytes);
+      const text = await readBoundedText(res, http.maxResponseBytes);
       const trimmed = text.trimStart();
       if (contentType.includes("text/html") || trimmed.startsWith("<")) {
         const title = trimmed.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]?.trim();
@@ -171,8 +178,8 @@ export function createScrapeContext(
       return JSON.parse(text) as T;
     },
     async fetchText(url: string, init?: RequestInit): Promise<string> {
-      const res = await fetchWithRetry(url, init, timeoutMs);
-      return readBoundedText(res, APP_CONFIG.http.maxResponseBytes);
+      const res = await fetchWithRetry(url, init ?? {}, timeoutMs, http);
+      return readBoundedText(res, http.maxResponseBytes);
     },
     sleep,
     log(level, msg, meta) {

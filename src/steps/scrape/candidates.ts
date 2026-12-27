@@ -1,4 +1,4 @@
-import { APP_CONFIG } from "../../config/app.config.ts";
+import type { ScrapeConfig } from "../../shared/config.ts";
 import { normalizePostedDate } from "../../shared/dates.ts";
 import { parseJsonRecord } from "../../shared/json.ts";
 import { normalizeLocations } from "../../shared/locations.ts";
@@ -70,18 +70,19 @@ export function assertSupportedFetchMode(company: CompanyConfig): void {
 
 export async function fetchCappedListing(
   ats: AtsClient,
-  company: CompanyConfig
+  company: CompanyConfig,
+  maxJobsPerCompany: number
 ): Promise<{ jobs: RawJobSummary[]; truncated: boolean; truncationReason: string | undefined }> {
   const listResult: ListJobsResult = await ats.listJobs(company);
   let truncated = Boolean(listResult.truncated);
   let truncationReason = listResult.truncationReason;
   let jobs = listResult.jobs;
 
-  if (jobs.length > APP_CONFIG.ingest.maxJobsPerCompany) {
+  if (jobs.length > maxJobsPerCompany) {
     truncated = true;
-    const capReason = `Reached maxJobsPerCompany (${APP_CONFIG.ingest.maxJobsPerCompany}); received ${jobs.length}`;
+    const capReason = `Reached maxJobsPerCompany (${maxJobsPerCompany}); received ${jobs.length}`;
     truncationReason = truncationReason ? `${truncationReason}; ${capReason}` : capReason;
-    jobs = jobs.slice(0, APP_CONFIG.ingest.maxJobsPerCompany);
+    jobs = jobs.slice(0, maxJobsPerCompany);
   }
 
   return { jobs, truncated, truncationReason };
@@ -133,17 +134,18 @@ function classifyHydrationNeed(
   existing: ExistingJobState | undefined,
   existingMeta: ParsedDetailMeta,
   needsExternalDetail: boolean,
-  nowMs: number
+  nowMs: number,
+  config: Pick<ScrapeConfig["ingest"], "maxDetailRetryAttempts" | "detailRefreshDays">
 ): HydrationNeed {
   if (!existing || existing.status !== "active") return "unseen";
   if (!needsExternalDetail) return "skip";
   if (existingMeta.detailGone) return "skip";
   if (hasSourceTimestampChanged(summary.updatedAt, existingMeta.sourceUpdatedAt)) return "changed";
   if (existingMeta.detailPending) {
-    if (existingMeta.detailAttempts >= APP_CONFIG.ingest.maxDetailRetryAttempts) return "skip";
+    if (existingMeta.detailAttempts >= config.maxDetailRetryAttempts) return "skip";
     return "pending";
   }
-  if (isDetailStale(existingMeta.detailFetchedAt, nowMs, APP_CONFIG.ingest.detailRefreshDays)) {
+  if (isDetailStale(existingMeta.detailFetchedAt, nowMs, config.detailRefreshDays)) {
     return "stale";
   }
   return "skip";
@@ -185,7 +187,8 @@ export function prioritizeCandidates(
   existingMap: Map<string, ExistingJobState>,
   needsExternalDetail: boolean,
   startedMs: number,
-  counters: ScrapeCounters
+  counters: ScrapeCounters,
+  config: Pick<ScrapeConfig["ingest"], "maxDetailRetryAttempts" | "detailRefreshDays">
 ): CandidatePlan {
   const candidates: ScrapeCandidate[] = [];
   let staleCandidates = 0;
@@ -216,7 +219,8 @@ export function prioritizeCandidates(
       existing,
       existingMeta,
       needsExternalDetail,
-      startedMs
+      startedMs,
+      config
     );
 
     if (needsExternalDetail) {
@@ -247,16 +251,17 @@ export interface DetailBudget {
 export function allocateDetailBudget(
   plan: CandidatePlan,
   company: CompanyConfig,
+  config: Pick<ScrapeConfig, "ingest" | "ai">,
   maxDetailsOverride?: number
 ): DetailBudget {
   const maxDetails =
-    maxDetailsOverride ?? company.maxDetailFetches ?? APP_CONFIG.ingest.maxDetailFetchesPerCompany;
+    maxDetailsOverride ?? company.maxDetailFetches ?? config.ingest.maxDetailFetchesPerCompany;
 
   const desiredRefreshQuota =
     plan.staleCandidates > 0
       ? Math.min(
           plan.staleCandidates,
-          Math.max(1, Math.floor(maxDetails * APP_CONFIG.ingest.detailRefreshQuotaFraction))
+          Math.max(1, Math.floor(maxDetails * config.ingest.detailRefreshQuotaFraction))
         )
       : 0;
   const refreshBudget = Math.max(desiredRefreshQuota, maxDetails - plan.primaryCandidates);
@@ -264,6 +269,6 @@ export function allocateDetailBudget(
   return {
     refreshBudget,
     primaryBudget,
-    aiEnrichBudget: APP_CONFIG.ai.maxJobsPerRun,
+    aiEnrichBudget: config.ai.maxJobsPerRun,
   };
 }

@@ -1,4 +1,4 @@
-import { APP_CONFIG } from "../../config/app.config.ts";
+import type { AppConfig } from "../../shared/config.ts";
 import type { JobReadRepo } from "../../shared/types/deps.ts";
 import type {
   ExistingJobState,
@@ -10,28 +10,36 @@ import type {
 } from "../../shared/types/domain.ts";
 import { recordD1BatchMeta, recordD1Meta, type D1MetricsAccumulator } from "./metrics.ts";
 
-const STUDENT_ROLE_SET = new Set<string>(APP_CONFIG.ingest.defaultUiRoleFilter);
-
 type RollupScope = "all" | "student";
 
+interface JobReadConfig {
+  readonly defaultPageSize: number;
+  readonly maxPageSize: number;
+  readonly defaultUiRoleFilter: AppConfig["ingest"]["defaultUiRoleFilter"];
+}
+
 function resolveRollupScope(
+  studentRoleSet: ReadonlySet<string>,
   filters?: Pick<SearchFilters, "roleTypes" | "allRoles" | "includeArchived">
 ): RollupScope | null {
   if (filters?.includeArchived) return null;
   if (!filters || filters.allRoles || !filters.roleTypes || filters.roleTypes.length === 0) {
     return "all";
   }
-  if (filters.roleTypes.length !== STUDENT_ROLE_SET.size) return null;
+  if (filters.roleTypes.length !== studentRoleSet.size) return null;
   const seen = new Set<string>(filters.roleTypes);
-  if (seen.size !== STUDENT_ROLE_SET.size) return null;
-  for (const r of STUDENT_ROLE_SET) {
+  if (seen.size !== studentRoleSet.size) return null;
+  for (const r of studentRoleSet) {
     if (!seen.has(r)) return null;
   }
   return "student";
 }
 
-function canUseRollupTotal(filters: SearchFilters): RollupScope | null {
-  const scope = resolveRollupScope(filters);
+function canUseRollupTotal(
+  filters: SearchFilters,
+  studentRoleSet: ReadonlySet<string>
+): RollupScope | null {
+  const scope = resolveRollupScope(studentRoleSet, filters);
   if (!scope) return null;
   if (
     filters.q?.trim() ||
@@ -157,12 +165,14 @@ export function buildFtsQuery(raw: string): string | null {
 
 async function searchJobs(
   db: D1Database,
-  filters: SearchFilters
+  filters: SearchFilters,
+  config: JobReadConfig,
+  studentRoleSet: ReadonlySet<string>
 ): Promise<{ items: JobListItem[]; total: number; page: number; pageSize: number }> {
   const page = Math.max(1, filters.page ?? 1);
   const pageSize = Math.min(
-    APP_CONFIG.db.maxPageSize,
-    Math.max(1, filters.pageSize ?? APP_CONFIG.db.defaultPageSize)
+    config.maxPageSize,
+    Math.max(1, filters.pageSize ?? config.defaultPageSize)
   );
   const offset = (page - 1) * pageSize;
 
@@ -305,7 +315,7 @@ async function searchJobs(
     LIMIT ? OFFSET ?
   `;
 
-  const rollupScope = canUseRollupTotal(filters);
+  const rollupScope = canUseRollupTotal(filters, studentRoleSet);
   if (rollupScope) {
     const [countRes, dataRes] = await db.batch<JobListItem & { cnt?: number }>([
       prepareRollupTotalQuery(db, filters, rollupScope),
@@ -502,13 +512,14 @@ async function getRollupFacets(
 
 async function getSearchFacets(
   db: D1Database,
+  studentRoleSet: ReadonlySet<string>,
   filters?: Pick<SearchFilters, "roleTypes" | "allRoles" | "includeArchived">,
   options?: {
     mode?: "all" | "ui" | undefined;
     includeOhioMetros?: boolean | undefined;
   }
 ): Promise<SearchFacets> {
-  const rollupScope = resolveRollupScope(filters);
+  const rollupScope = resolveRollupScope(studentRoleSet, filters);
   if (rollupScope) {
     return getRollupFacets(db, rollupScope, options);
   }
@@ -709,12 +720,17 @@ async function getJobDetailById(db: D1Database, id: number): Promise<JobDetailRe
   };
 }
 
-export function createJobReadRepo(db: D1Database, metrics?: D1MetricsAccumulator): JobReadRepo {
+export function createJobReadRepo(
+  db: D1Database,
+  config: JobReadConfig,
+  metrics?: D1MetricsAccumulator
+): JobReadRepo {
+  const studentRoleSet = new Set<string>(config.defaultUiRoleFilter);
   return {
     getCompanyJobsMap: (slug) => getCompanyJobsMap(db, slug, metrics),
     listReparseCandidates: (slug) => listReparseCandidates(db, slug, metrics),
-    search: (filters) => searchJobs(db, filters),
-    getFacets: (filters, options) => getSearchFacets(db, filters, options),
+    search: (filters) => searchJobs(db, filters, config, studentRoleSet),
+    getFacets: (filters, options) => getSearchFacets(db, studentRoleSet, filters, options),
     getDetailById: (id) => getJobDetailById(db, id),
   };
 }

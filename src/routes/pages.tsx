@@ -9,21 +9,19 @@ import { getJobDetail } from "../workflows/get-job-detail.ts";
 import { getSystemStatus } from "../workflows/get-system-status.ts";
 import { listCompaniesPage } from "../workflows/list-companies.ts";
 import { searchJobsPage } from "../workflows/search-jobs.ts";
-import {
-  CACHE_CONTROL_DETAIL,
-  CACHE_CONTROL_FEED,
-  CACHE_CONTROL_STATUS,
-  setCacheControl,
-} from "./cache.ts";
+import { setCacheControl } from "./cache.ts";
 
 export const pageRoutes = new Hono<{ Bindings: WorkerEnv }>();
 
 pageRoutes.get("/", async (c) => {
+  const deps = createQueryDeps(c.env);
   const url = new URL(c.req.url);
-  const { result, filters, facets } = await searchJobsPage(createQueryDeps(c.env), url);
-  setCacheControl(c, CACHE_CONTROL_FEED);
+  const { result, filters, facets } = await searchJobsPage(deps, url);
+  setCacheControl(c, deps.config.cache.feedControl);
   return c.html(
     <SearchPage
+      site={deps.config}
+      defaultUiRoleFilter={deps.config.ingest.defaultUiRoleFilter}
       url={url}
       filters={filters}
       items={result.items}
@@ -36,43 +34,62 @@ pageRoutes.get("/", async (c) => {
 });
 
 pageRoutes.get("/jobs/:id", async (c) => {
-  const outcome = await getJobDetail(createQueryDeps(c.env), c.req.param("id"));
+  const deps = createQueryDeps(c.env);
+  const outcome = await getJobDetail(deps, c.req.param("id"));
   if (!outcome.ok) {
     return outcome.error === "invalid_id"
       ? c.text("Invalid job ID", 400)
       : c.text("Posting not found", 404);
   }
-  setCacheControl(c, CACHE_CONTROL_DETAIL);
-  return c.html(<JobDetailPage job={outcome.value} />);
+  setCacheControl(c, deps.config.cache.detailControl);
+  return c.html(
+    <JobDetailPage
+      site={deps.config}
+      detailDescriptionMaxChars={deps.config.ui.detailDescriptionMaxChars}
+      job={outcome.value}
+    />
+  );
 });
 
 pageRoutes.get("/companies", async (c) => {
+  const deps = createQueryDeps(c.env);
   const q = c.req.query("q");
   const sector = c.req.query("sector");
-  const { companies, allSectors } = await listCompaniesPage(createQueryDeps(c.env), { q, sector });
-  setCacheControl(c, CACHE_CONTROL_FEED);
+  const { companies, allSectors } = await listCompaniesPage(deps, { q, sector });
+  setCacheControl(c, deps.config.cache.feedControl);
   return c.html(
-    <CompaniesDirectoryPage companies={companies} allSectors={allSectors} q={q} sector={sector} />
+    <CompaniesDirectoryPage
+      site={deps.config}
+      companies={companies}
+      allSectors={allSectors}
+      q={q}
+      sector={sector}
+    />
   );
 });
 
 pageRoutes.get("/companies/:slug", async (c) => {
-  const outcome = await getCompanyProfile(
-    createQueryDeps(c.env),
-    c.req.param("slug"),
-    c.req.query("tab")
-  );
+  const deps = createQueryDeps(c.env);
+  const outcome = await getCompanyProfile(deps, c.req.param("slug"), c.req.query("tab"));
   if (!outcome.ok) return c.text("Company not found", 404);
 
   const { company, jobs, locations, tab } = outcome.value;
-  setCacheControl(c, CACHE_CONTROL_FEED);
+  setCacheControl(c, deps.config.cache.feedControl);
   return c.html(
-    <CompanyProfilePage company={company} jobs={jobs} locations={locations} tab={tab} />
+    <CompanyProfilePage
+      site={deps.config}
+      defaultUiRoleFilter={deps.config.ingest.defaultUiRoleFilter}
+      company={company}
+      jobs={jobs}
+      locations={locations}
+      tab={tab}
+    />
   );
 });
 
 pageRoutes.get("/status", async (c) => {
-  const { companies, runs } = await getSystemStatus(createQueryDeps(c.env));
-  setCacheControl(c, CACHE_CONTROL_STATUS);
-  return c.html(<StatusPage companies={companies} runs={runs} />);
+  const deps = createQueryDeps(c.env);
+  const { companies, runs } = await getSystemStatus(deps);
+  setCacheControl(c, deps.config.cache.statusControl);
+  return c.html(<StatusPage site={deps.config} companies={companies} runs={runs} />);
 });

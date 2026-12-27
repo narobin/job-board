@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildFtsQuery } from "../src/adapters/d1/jobs-read.ts";
 import { buildRawObjectKey } from "../src/adapters/r2/raw-payloads.ts";
 import { parseSearchFiltersFromParams } from "../src/steps/queries/filters.ts";
+import { TEST_APP_CONFIG } from "./helpers/config.ts";
 import {
   formatPay,
   formatRelativeDate,
@@ -25,7 +26,9 @@ describe("search & formatting helpers", () => {
   });
 
   it("builds deterministic R2 raw keys", () => {
-    expect(buildRawObjectKey("ge-aerospace", "R/12345")).toBe("raw/ge-aerospace/R_12345.json.gz");
+    expect(buildRawObjectKey("ge-aerospace", "R/12345", TEST_APP_CONFIG.r2.rawPrefix)).toBe(
+      "raw/ge-aerospace/R_12345.json.gz"
+    );
   });
 
   it("formats pay ranges across periods", () => {
@@ -35,13 +38,17 @@ describe("search & formatting helpers", () => {
   });
 
   it("defaults role filter to all US roles and supports explicit internship filtering", () => {
-    const f = parseSearchFiltersFromParams(new URL("http://localhost/?q=turbine"));
+    const f = parseSearchFiltersFromParams(
+      new URL("http://localhost/?q=turbine"),
+      TEST_APP_CONFIG.db
+    );
     expect(f.state).toBeUndefined();
     expect(f.allRoles).toBe(true);
     expect(f.roleTypes).toBeUndefined();
 
     const intern = parseSearchFiltersFromParams(
-      new URL("http://localhost/?role=internship,coop,fellowship&state=oh")
+      new URL("http://localhost/?role=internship,coop,fellowship&state=oh"),
+      TEST_APP_CONFIG.db
     );
     expect(intern.allRoles).toBe(false);
     expect(intern.roleTypes).toEqual(["internship", "coop", "fellowship"]);

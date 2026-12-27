@@ -1,4 +1,3 @@
-import { APP_CONFIG } from "../../config/app.config.ts";
 import {
   CLEARANCE_LABELS,
   EXPORT_CONTROL_LABELS,
@@ -69,7 +68,7 @@ function buildItemPlainSummary(job: FeedJobItem): string {
   return snippet ? `${head} — ${snippet}` : head;
 }
 
-function buildItemHtmlContent(job: FeedJobItem, internalUrl: string): string {
+function buildItemHtmlContent(job: FeedJobItem, internalUrl: string, appName: string): string {
   const pay = formatPay(job.pay_min, job.pay_max, job.pay_currency, job.pay_period);
   const metaItems: string[] = [
     `<li><strong>Company:</strong> ${escapeHtml(job.company_name)}</li>`,
@@ -112,7 +111,7 @@ function buildItemHtmlContent(job: FeedJobItem, internalUrl: string): string {
   }
 
   const links: string[] = [
-    `<a href="${escapeHtml(internalUrl)}">View posting on ${escapeHtml(APP_CONFIG.appName)}</a>`,
+    `<a href="${escapeHtml(internalUrl)}">View posting on ${escapeHtml(appName)}</a>`,
   ];
   const externalUrl = job.apply_url ?? job.source_url;
   if (isSafeHttpUrl(externalUrl)) {
@@ -138,7 +137,7 @@ export function renderAtomFeed(options: FeedDocumentOptions): string {
     const published = resolveItemPublishedIso(job);
     const title = buildItemTitle(job, hideCompany);
     const summary = buildItemPlainSummary(job);
-    const htmlContent = buildItemHtmlContent(job, internalUrl);
+    const htmlContent = buildItemHtmlContent(job, internalUrl, options.appName);
     const categories = buildItemCategories(job)
       .map((cat) => `    <category term="${escapeXml(cat.term)}" label="${escapeXml(cat.label)}"/>`)
       .join("\n");
@@ -166,7 +165,7 @@ export function renderAtomFeed(options: FeedDocumentOptions): string {
   <title>${escapeXml(options.title)}</title>
   <subtitle>${escapeXml(options.subtitle)}</subtitle>
   <updated>${updated}</updated>
-  <generator>${escapeXml(APP_CONFIG.appName)}</generator>
+  <generator>${escapeXml(options.appName)}</generator>
   <icon>${escapeXml(iconUrl)}</icon>
   <link rel="self" type="application/atom+xml" href="${escapeXml(options.selfUrl)}"/>
   <link rel="alternate" type="text/html" href="${escapeXml(options.alternateHtmlUrl)}"/>${body}</feed>
@@ -182,7 +181,7 @@ export function renderRssFeed(options: FeedDocumentOptions): string {
     const pubDate = toRfc2822(resolveItemPublishedIso(job));
     const title = buildItemTitle(job, hideCompany);
     const description = buildItemPlainSummary(job);
-    const htmlContent = buildItemHtmlContent(job, internalUrl);
+    const htmlContent = buildItemHtmlContent(job, internalUrl, options.appName);
     const categories = buildItemCategories(job)
       .map((cat) => `      <category>${escapeXml(cat.label)}</category>`)
       .join("\n");

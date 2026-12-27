@@ -1,4 +1,4 @@
-import { APP_CONFIG } from "../../config/app.config.ts";
+import type { AppConfig } from "../../shared/config.ts";
 import { MAJOR_LABELS } from "../../shared/enums.ts";
 import type {
   ArchiveMissedResult,
@@ -14,6 +14,11 @@ import type {
 import { recordD1BatchMeta, recordD1Meta, type D1MetricsAccumulator } from "./metrics.ts";
 import { refreshCompanyRollups } from "./rollups.ts";
 
+interface JobWriteConfig {
+  readonly inClauseChunkSize: number;
+  readonly defaultUiRoleFilter: AppConfig["ingest"]["defaultUiRoleFilter"];
+}
+
 /**
  * Only resets jobs that previously missed a run or were archived.
  * Healthy active rows with `missed_runs = 0` are intentionally untouched to
@@ -23,12 +28,13 @@ async function touchUnchangedJobs(
   db: D1Database,
   jobIds: number[],
   seenAt: string,
+  inClauseChunkSize: number,
   metrics?: D1MetricsAccumulator
 ): Promise<number> {
   if (jobIds.length === 0) return 0;
   const stmts: D1PreparedStatement[] = [];
-  for (let i = 0; i < jobIds.length; i += APP_CONFIG.db.inClauseChunkSize) {
-    const chunk = jobIds.slice(i, i + APP_CONFIG.db.inClauseChunkSize);
+  for (let i = 0; i < jobIds.length; i += inClauseChunkSize) {
+    const chunk = jobIds.slice(i, i + inClauseChunkSize);
     const placeholders = chunk.map(() => "?").join(", ");
     stmts.push(
       db
@@ -77,6 +83,7 @@ interface ExistingLocationRow {
 async function ensureCanonicalLocations(
   db: D1Database,
   locations: NormalizedLocation[],
+  inClauseChunkSize: number,
   cache?: Map<string, number>,
   metrics?: D1MetricsAccumulator
 ): Promise<Map<string, number>> {
@@ -94,7 +101,7 @@ async function ensureCanonicalLocations(
   }
   if (missingByKey.size === 0) return idMap;
 
-  const chunkSize = APP_CONFIG.db.inClauseChunkSize;
+  const chunkSize = inClauseChunkSize;
   const missingKeys = [...missingByKey.keys()];
   const selectStmts: D1PreparedStatement[] = [];
   for (let i = 0; i < missingKeys.length; i += chunkSize) {
@@ -209,12 +216,13 @@ async function recordCompanyLocations(
   companySlug: string,
   locationIds: number[],
   seenAt: string,
+  inClauseChunkSize: number,
   metrics?: D1MetricsAccumulator
 ): Promise<number> {
   const uniqueIds = [...new Set(locationIds)];
   if (uniqueIds.length === 0) return 0;
 
-  const chunkSize = APP_CONFIG.db.inClauseChunkSize;
+  const chunkSize = inClauseChunkSize;
   const selectStmts: D1PreparedStatement[] = [];
   for (let i = 0; i < uniqueIds.length; i += chunkSize) {
     const chunk = uniqueIds.slice(i, i + chunkSize);
@@ -431,6 +439,7 @@ async function upsertExtractedJob(
   job: ExtractedJob,
   r2Key: string | null,
   seenAt: string,
+  inClauseChunkSize: number,
   options?: {
     existingId?: number | undefined;
     locationIdCache?: Map<string, number> | undefined;
@@ -604,6 +613,7 @@ async function upsertExtractedJob(
   const locationIdMap = await ensureCanonicalLocations(
     db,
     job.locations,
+    inClauseChunkSize,
     options?.locationIdCache,
     metrics
   );
@@ -663,7 +673,7 @@ async function upsertExtractedJob(
 
   const joinStmts = buildJoinDiffStatements(db, jobId, job, locationEntries, existingJoins);
   if (joinStmts.length > 0) {
-    const chunkSize = APP_CONFIG.db.inClauseChunkSize;
+    const chunkSize = inClauseChunkSize;
     for (let i = 0; i < joinStmts.length; i += chunkSize) {
       const joinRes = await db.batch(joinStmts.slice(i, i + chunkSize));
       recordD1BatchMeta(metrics, joinRes);
@@ -793,7 +803,11 @@ async function applyJobEnrichmentPatch(
   recordD1Meta(metrics, res.meta);
 }
 
-export function createJobWriteRepo(db: D1Database, metrics?: D1MetricsAccumulator): JobWriteRepo {
+export function createJobWriteRepo(
+  db: D1Database,
+  config: JobWriteConfig,
+  metrics?: D1MetricsAccumulator
+): JobWriteRepo {
   return {
     upsertExtracted: (input) =>
       upsertExtractedJob(
@@ -803,20 +817,23 @@ export function createJobWriteRepo(db: D1Database, metrics?: D1MetricsAccumulato
         input.job,
         input.r2Key,
         input.seenAt,
+        config.inClauseChunkSize,
         {
           existingId: input.existingId,
           locationIdCache: input.locationIdCache,
           metrics,
         }
       ),
-    touchUnchanged: (ids, seenAt) => touchUnchangedJobs(db, ids, seenAt, metrics),
+    touchUnchanged: (ids, seenAt) =>
+      touchUnchangedJobs(db, ids, seenAt, config.inClauseChunkSize, metrics),
     touchDetailMetadata: (id, extractionMeta) =>
       touchDetailMetadata(db, id, extractionMeta, metrics),
     markDetailFetchFailure: (id, seenAt, extractionMeta) =>
       markJobDetailFetchFailure(db, id, seenAt, extractionMeta, metrics),
     recordCompanyLocations: (slug, locationIds, seenAt) =>
-      recordCompanyLocations(db, slug, locationIds, seenAt, metrics),
-    refreshCompanyRollups: (slug, nowIso) => refreshCompanyRollups(db, slug, nowIso, metrics),
+      recordCompanyLocations(db, slug, locationIds, seenAt, config.inClauseChunkSize, metrics),
+    refreshCompanyRollups: (slug, nowIso) =>
+      refreshCompanyRollups(db, slug, nowIso, config, metrics),
     applyMissedRuns: (slug, seenExternalIds, threshold, nowIso, existingJobs) =>
       applyMissedRunsAndArchive(
         db,

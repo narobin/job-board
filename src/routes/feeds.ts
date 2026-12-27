@@ -3,7 +3,7 @@ import { createQueryDeps, type WorkerEnv } from "../entry/deps.ts";
 import { renderAtomFeed, renderRssFeed } from "../ui/feeds/render.ts";
 import { buildCompanyFeed } from "../workflows/build-company-feed.ts";
 import { buildSearchFeed } from "../workflows/build-search-feed.ts";
-import { CACHE_CONTROL_FEED, setCacheControl } from "./cache.ts";
+import { setCacheControl } from "./cache.ts";
 
 export const feedRoutes = new Hono<{ Bindings: WorkerEnv }>();
 
@@ -16,8 +16,9 @@ async function handleSearchFeed(
   },
   format: "rss" | "atom"
 ): Promise<Response> {
-  const docOptions = await buildSearchFeed(createQueryDeps(c.env), new URL(c.req.url), format);
-  setCacheControl(c, CACHE_CONTROL_FEED);
+  const deps = createQueryDeps(c.env);
+  const docOptions = await buildSearchFeed(deps, new URL(c.req.url), format);
+  setCacheControl(c, deps.config.cache.feedControl);
 
   if (format === "atom") {
     return c.body(renderAtomFeed(docOptions), 200, {
@@ -33,14 +34,11 @@ feedRoutes.get("/jobs.rss", (c) => handleSearchFeed(c, "rss"));
 feedRoutes.get("/jobs.atom", (c) => handleSearchFeed(c, "atom"));
 
 feedRoutes.get("/companies/:slug/feed.xml", async (c) => {
-  const outcome = await buildCompanyFeed(
-    createQueryDeps(c.env),
-    new URL(c.req.url),
-    c.req.param("slug")
-  );
+  const deps = createQueryDeps(c.env);
+  const outcome = await buildCompanyFeed(deps, new URL(c.req.url), c.req.param("slug"));
   if (!outcome.ok) return c.text("Company not found", 404);
 
-  setCacheControl(c, CACHE_CONTROL_FEED);
+  setCacheControl(c, deps.config.cache.feedControl);
   return c.body(renderAtomFeed(outcome.value), 200, {
     "Content-Type": "application/atom+xml; charset=utf-8",
   });

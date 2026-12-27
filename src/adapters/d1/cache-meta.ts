@@ -1,8 +1,10 @@
-import { APP_CONFIG } from "../../config/app.config.ts";
-
 let cachedVersion: { value: number; expiresAtMs: number } | null = null;
 
-export async function getDataVersion(db: D1Database, nowMs = Date.now()): Promise<number> {
+export async function getDataVersion(
+  db: D1Database,
+  versionTtlMs: number,
+  nowMs = Date.now()
+): Promise<number> {
   if (cachedVersion && nowMs < cachedVersion.expiresAtMs) {
     return cachedVersion.value;
   }
@@ -10,7 +12,7 @@ export async function getDataVersion(db: D1Database, nowMs = Date.now()): Promis
     .prepare(`SELECT data_version FROM cache_meta WHERE id = 1`)
     .first<{ data_version: number }>();
   const value = row?.data_version ?? 1;
-  cachedVersion = { value, expiresAtMs: nowMs + APP_CONFIG.cache.versionTtlMs };
+  cachedVersion = { value, expiresAtMs: nowMs + versionTtlMs };
   return value;
 }
 

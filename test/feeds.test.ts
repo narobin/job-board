@@ -14,6 +14,7 @@ import {
 } from "../src/shared/feeds.ts";
 import { parseSearchFiltersFromParams } from "../src/steps/queries/filters.ts";
 import { renderAtomFeed, renderRssFeed } from "../src/ui/feeds/render.ts";
+import { TEST_APP_CONFIG, TEST_CONFIG_ENV } from "./helpers/config.ts";
 
 const SAMPLE_JOB: FeedJobItem = {
   id: 42,
@@ -93,6 +94,7 @@ function createMockDb(options?: {
 
 function makeEnv(db: D1Database, environment: WorkerEnv["ENVIRONMENT"] = "production"): WorkerEnv {
   return {
+    ...TEST_CONFIG_ENV,
     DB: db,
     ENVIRONMENT: environment,
   } as WorkerEnv;
@@ -132,18 +134,21 @@ describe("feed utilities", () => {
 
   it("builds descriptive titles for filtered search and company feeds", () => {
     const filters = parseSearchFiltersFromParams(
-      new URL("https://aero.test/?state=OH&q=turbine&has_pay=1")
+      new URL("https://aero.test/?state=OH&q=turbine&has_pay=1"),
+      TEST_APP_CONFIG.db
     );
-    expect(buildFeedTitle(filters)).toBe("AeroSearch OH — Ohio · All roles · With pay · “turbine”");
-    expect(buildFeedTitle({}, { companyName: "GE Aerospace", tab: "intern" })).toBe(
-      "AeroSearch OH — GE Aerospace (Internships)"
+    expect(buildFeedTitle(filters, TEST_APP_CONFIG.appName)).toBe(
+      "AeroSearch OH — Ohio · All roles · With pay · “turbine”"
     );
-    expect(buildFeedTitle({}, { companyName: "GE Aerospace", tab: "ohio" })).toBe(
-      "AeroSearch OH — GE Aerospace (Ohio)"
-    );
-    expect(buildFeedTitle({}, { companyName: "GE Aerospace", tab: "all" })).toBe(
-      "AeroSearch OH — GE Aerospace"
-    );
+    expect(
+      buildFeedTitle({}, TEST_APP_CONFIG.appName, { companyName: "GE Aerospace", tab: "intern" })
+    ).toBe("AeroSearch OH — GE Aerospace (Internships)");
+    expect(
+      buildFeedTitle({}, TEST_APP_CONFIG.appName, { companyName: "GE Aerospace", tab: "ohio" })
+    ).toBe("AeroSearch OH — GE Aerospace (Ohio)");
+    expect(
+      buildFeedTitle({}, TEST_APP_CONFIG.appName, { companyName: "GE Aerospace", tab: "all" })
+    ).toBe("AeroSearch OH — GE Aerospace");
   });
 });
 
@@ -153,6 +158,7 @@ describe("Atom 1.0 and RSS 2.0 rendering", () => {
       origin: "https://aero.example",
       selfUrl: "https://aero.example/jobs.atom?state=OH",
       alternateHtmlUrl: "https://aero.example/?state=OH",
+      appName: TEST_APP_CONFIG.appName,
       title: "AeroSearch OH — Ohio · Internships",
       subtitle: "Ohio aerospace internships",
       items: [SAMPLE_JOB],
@@ -183,6 +189,7 @@ describe("Atom 1.0 and RSS 2.0 rendering", () => {
       origin: "https://aero.example",
       selfUrl: "https://aero.example/companies/ge-aerospace/feed.xml",
       alternateHtmlUrl: "https://aero.example/companies/ge-aerospace",
+      appName: TEST_APP_CONFIG.appName,
       title: "AeroSearch OH — GE Aerospace",
       subtitle: "Direct postings",
       items: [SAMPLE_JOB],
@@ -196,6 +203,7 @@ describe("Atom 1.0 and RSS 2.0 rendering", () => {
       origin: "https://aero.example",
       selfUrl: "https://aero.example/jobs.atom",
       alternateHtmlUrl: "https://aero.example/",
+      appName: TEST_APP_CONFIG.appName,
       title: "Empty",
       subtitle: "None",
       items: [],
@@ -209,6 +217,7 @@ describe("Atom 1.0 and RSS 2.0 rendering", () => {
       origin: "https://aero.example",
       selfUrl: "https://aero.example/jobs.rss?state=OH",
       alternateHtmlUrl: "https://aero.example/?state=OH",
+      appName: TEST_APP_CONFIG.appName,
       title: "AeroSearch OH — Ohio · Internships",
       subtitle: "Ohio aerospace internships",
       items: [SAMPLE_JOB],

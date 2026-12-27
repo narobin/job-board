@@ -1,5 +1,5 @@
 import type { FC } from "hono/jsx";
-import { APP_CONFIG } from "../../config/app.config.ts";
+import type { SiteMeta } from "../../shared/config.ts";
 import type { CompanyDirectoryRow, CompanyLocationRow } from "../../shared/types/company.ts";
 import type { JobListItem } from "../../shared/types/domain.ts";
 import { buildFeedTitle } from "../../shared/feeds.ts";
@@ -8,6 +8,7 @@ import { RssIcon } from "../components/rss-icon.tsx";
 import { Layout } from "../layout.tsx";
 
 interface CompaniesPageProps {
+  site: SiteMeta;
   companies: CompanyDirectoryRow[];
   allSectors: string[];
   q?: string | undefined;
@@ -15,13 +16,14 @@ interface CompaniesPageProps {
 }
 
 export const CompaniesDirectoryPage: FC<CompaniesPageProps> = ({
+  site,
   companies,
   allSectors,
   q,
   sector,
 }) => {
   return (
-    <Layout title="Companies" activeNav="companies" width="feed">
+    <Layout site={site} title="Companies" activeNav="companies" width="feed">
       <div class="page-head">
         <h1>Companies</h1>
         <p class="page-kicker">
@@ -113,13 +115,22 @@ export const CompaniesDirectoryPage: FC<CompaniesPageProps> = ({
 };
 
 interface CompanyProfileProps {
+  site: SiteMeta;
+  defaultUiRoleFilter: readonly string[];
   company: CompanyDirectoryRow;
   jobs: JobListItem[];
   locations: CompanyLocationRow[];
   tab: "intern" | "ohio" | "all";
 }
 
-export const CompanyProfilePage: FC<CompanyProfileProps> = ({ company, jobs, locations, tab }) => {
+export const CompanyProfilePage: FC<CompanyProfileProps> = ({
+  site,
+  defaultUiRoleFilter,
+  company,
+  jobs,
+  locations,
+  tab,
+}) => {
   const ohioLocs =
     company.ohio_locations.length > 0
       ? company.ohio_locations
@@ -129,11 +140,12 @@ export const CompanyProfilePage: FC<CompanyProfileProps> = ({ company, jobs, loc
     tab === "all"
       ? `/companies/${company.slug}/feed.xml`
       : `/companies/${company.slug}/feed.xml?tab=${tab}`;
-  const companyFeedTitle = buildFeedTitle({}, { companyName: company.name, tab });
+  const companyFeedTitle = buildFeedTitle({}, site.appName, { companyName: company.name, tab });
   const feedTabLabel = tab === "intern" ? "interns" : tab === "ohio" ? "OH" : "all";
 
   return (
     <Layout
+      site={site}
       title={company.name}
       activeNav="companies"
       width="feed"
@@ -208,7 +220,7 @@ export const CompanyProfilePage: FC<CompanyProfileProps> = ({ company, jobs, loc
         </div>
 
         <a
-          href={`/?company=${company.slug}${tab === "intern" ? `&role=${APP_CONFIG.ingest.defaultUiRoleFilter.join(",")}` : ""}${tab === "ohio" ? "&state=OH" : ""}`}
+          href={`/?company=${company.slug}${tab === "intern" ? `&role=${defaultUiRoleFilter.join(",")}` : ""}${tab === "ohio" ? "&state=OH" : ""}`}
           class="tab-more"
         >
           Open in search →

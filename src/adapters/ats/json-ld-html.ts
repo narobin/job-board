@@ -1,4 +1,3 @@
-import { APP_CONFIG } from "../../config/app.config.ts";
 import type { CompanyConfig } from "../../shared/types/company.ts";
 import {
   decodeHtmlEntities,
@@ -181,7 +180,7 @@ export const jsonLdHtmlAdapter: JobBoardAdapter = {
       }
       if (truncated) break;
 
-      await ctx.sleep(APP_CONFIG.http.pageDelayMs);
+      await ctx.sleep(ctx.pageDelayMs);
     }
 
     ctx.log("info", "json_ld_html discovered", { count: discovered.size, truncated });

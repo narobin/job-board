@@ -1,4 +1,3 @@
-import { APP_CONFIG } from "../../config/app.config.ts";
 import {
   CLASS_YEARS,
   CLEARANCE_LEVELS,
@@ -116,7 +115,8 @@ export function reconstructExtractedJob(
 
 export function buildEnrichmentDbPatch(
   job: ExtractedJob,
-  patch: ClefEnrichmentPatch
+  patch: ClefEnrichmentPatch,
+  minConfidence: number
 ): EnrichmentDbPatch | null {
   const provenance = { ...job.provenance };
   const result: EnrichmentDbPatch = { provenance };
@@ -124,32 +124,32 @@ export function buildEnrichmentDbPatch(
 
   if (patch.isInternshipOrCoop && job.roleType === "other") {
     result.roleType = "internship";
-    provenance["roleType"] = { source: "clef-flash", confidence: APP_CONFIG.ai.minConfidence };
+    provenance["roleType"] = { source: "clef-flash", confidence: minConfidence };
     changed = true;
   }
   if (patch.workMode) {
     result.workMode = patch.workMode;
-    provenance["workMode"] = { source: "clef-flash", confidence: APP_CONFIG.ai.minConfidence };
+    provenance["workMode"] = { source: "clef-flash", confidence: minConfidence };
     changed = true;
   }
   if (patch.clearanceLevel) {
     result.clearanceLevel = patch.clearanceLevel;
     provenance["clearanceLevel"] = {
       source: "clef-flash",
-      confidence: APP_CONFIG.ai.minConfidence,
+      confidence: minConfidence,
     };
     changed = true;
   }
   if (patch.exportControl) {
     result.exportControl = patch.exportControl;
-    provenance["exportControl"] = { source: "clef-flash", confidence: APP_CONFIG.ai.minConfidence };
+    provenance["exportControl"] = { source: "clef-flash", confidence: minConfidence };
     changed = true;
   }
   if (typeof patch.usCitizenshipRequired === "boolean") {
     result.usCitizenshipRequired = patch.usCitizenshipRequired;
     provenance["usCitizenshipRequired"] = {
       source: "clef-flash",
-      confidence: APP_CONFIG.ai.minConfidence,
+      confidence: minConfidence,
     };
     changed = true;
   }

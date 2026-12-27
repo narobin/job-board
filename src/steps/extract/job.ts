@@ -1,6 +1,5 @@
 export { normalizePostedDate } from "../../shared/dates.ts";
 import { normalizePostedDate } from "../../shared/dates.ts";
-import { APP_CONFIG } from "../../config/app.config.ts";
 import type {
   ClassYear,
   ClearanceLevel,
@@ -478,10 +477,9 @@ function extractMajors(title: string, body: string, qualificationsText?: string)
   return found;
 }
 
-const STUDENT_ROLE_TYPES = new Set<RoleType>(APP_CONFIG.ingest.defaultUiRoleFilter);
-
 function extractGradAndClassYears(
   body: string,
+  studentRoleTypes: ReadonlySet<RoleType>,
   roleType?: RoleType
 ): {
   gradYearMin: number | null;
@@ -489,7 +487,7 @@ function extractGradAndClassYears(
   classYears: ClassYear[];
 } {
   const classYears = new Set<ClassYear>();
-  const isStudentRole = roleType ? STUDENT_ROLE_TYPES.has(roleType) : false;
+  const isStudentRole = roleType ? studentRoleTypes.has(roleType) : false;
 
   if (isStudentRole) {
     if (/\bfreshm[ae]n|first[- ]year\b/i.test(body)) classYears.add("freshman");
@@ -648,7 +646,10 @@ function buildSummarySnippet(descriptionText: string, maxLen = 240): string {
   return truncateAtWord(stripped || baseText, maxLen);
 }
 
-export async function extractJobDeterministically(detail: RawJobDetail): Promise<ExtractedJob> {
+export async function extractJobDeterministically(
+  detail: RawJobDetail,
+  studentRoleTypes: readonly RoleType[]
+): Promise<ExtractedJob> {
   const descriptionText = detail.descriptionText?.trim() || htmlToText(detail.descriptionHtml);
   const explicitQuals = detail.qualificationsText?.trim() || htmlToText(detail.qualificationsHtml);
   const qualificationsText = explicitQuals || extractQualificationsSection(descriptionText);
@@ -681,6 +682,7 @@ export async function extractJobDeterministically(detail: RawJobDetail): Promise
   const terms = extractTerms(detail.title, fullText);
   const { gradYearMin, gradYearMax, classYears } = extractGradAndClassYears(
     fullText,
+    new Set(studentRoleTypes),
     roleResult.value
   );
   const skills = extractSkills(fullText);

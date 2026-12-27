@@ -1,4 +1,3 @@
-import { APP_CONFIG } from "../../config/app.config.ts";
 import { ADAPTER_TYPES, SECTOR_TAGS } from "../../shared/enums.ts";
 import { isOneOf, parseJsonUnknown } from "../../shared/json.ts";
 import type {
@@ -83,13 +82,14 @@ const COMPANY_DIRECTORY_SELECT = `
 
 async function hydrateCompanyMeta(
   db: D1Database,
-  slugs: string[]
+  slugs: string[],
+  inClauseChunkSize: number
 ): Promise<{ sectorsBySlug: Map<string, SectorTag[]>; ohioLocsBySlug: Map<string, string[]> }> {
   const sectorsBySlug = new Map<string, SectorTag[]>();
   const ohioLocsBySlug = new Map<string, string[]>();
   if (slugs.length === 0) return { sectorsBySlug, ohioLocsBySlug };
 
-  const chunkSize = APP_CONFIG.db.inClauseChunkSize;
+  const chunkSize = inClauseChunkSize;
   const sectorStmts: D1PreparedStatement[] = [];
   const locStmts: D1PreparedStatement[] = [];
   for (let i = 0; i < slugs.length; i += chunkSize) {
@@ -137,7 +137,11 @@ async function hydrateCompanyMeta(
   return { sectorsBySlug, ohioLocsBySlug };
 }
 
-async function getCompanyConfigFromDb(db: D1Database, slug: string): Promise<CompanyConfig | null> {
+async function getCompanyConfigFromDb(
+  db: D1Database,
+  slug: string,
+  inClauseChunkSize: number
+): Promise<CompanyConfig | null> {
   const row = await db
     .prepare(
       `SELECT slug, name, enabled, paused_reason, website_url, careers_url, description,
@@ -150,11 +154,14 @@ async function getCompanyConfigFromDb(db: D1Database, slug: string): Promise<Com
     .first<RawCompanyDbRow>();
   if (!row) return null;
 
-  const { sectorsBySlug, ohioLocsBySlug } = await hydrateCompanyMeta(db, [slug]);
+  const { sectorsBySlug, ohioLocsBySlug } = await hydrateCompanyMeta(db, [slug], inClauseChunkSize);
   return rowToCompanyConfig(row, sectorsBySlug.get(slug) ?? [], ohioLocsBySlug.get(slug) ?? []);
 }
 
-async function listEnabledCompanyConfigsFromDb(db: D1Database): Promise<CompanyConfig[]> {
+async function listEnabledCompanyConfigsFromDb(
+  db: D1Database,
+  inClauseChunkSize: number
+): Promise<CompanyConfig[]> {
   const res = await db
     .prepare(
       `SELECT slug, name, enabled, paused_reason, website_url, careers_url, description,
@@ -168,7 +175,8 @@ async function listEnabledCompanyConfigsFromDb(db: D1Database): Promise<CompanyC
 
   const { sectorsBySlug, ohioLocsBySlug } = await hydrateCompanyMeta(
     db,
-    res.results.map((r) => r.slug)
+    res.results.map((r) => r.slug),
+    inClauseChunkSize
   );
   const out: CompanyConfig[] = [];
   for (const row of res.results) {
@@ -215,6 +223,7 @@ async function getCompanySummary(db: D1Database, slug: string): Promise<CompanyS
 
 async function listCompaniesDirectory(
   db: D1Database,
+  inClauseChunkSize: number,
   query?: { q?: string | undefined; sector?: string | undefined }
 ): Promise<CompanyDirectoryRow[]> {
   const where: string[] = [];
@@ -256,7 +265,8 @@ async function listCompaniesDirectory(
 
   const { sectorsBySlug, ohioLocsBySlug } = await hydrateCompanyMeta(
     db,
-    result.results.map((r) => r.slug)
+    result.results.map((r) => r.slug),
+    inClauseChunkSize
   );
   return result.results.map((row) =>
     Object.assign(row, {
@@ -269,7 +279,8 @@ async function listCompaniesDirectory(
 
 async function getCompanyDirectoryRow(
   db: D1Database,
-  slug: string
+  slug: string,
+  inClauseChunkSize: number
 ): Promise<CompanyDirectoryRow | null> {
   const row = await db
     .prepare(
@@ -280,7 +291,7 @@ async function getCompanyDirectoryRow(
     .first<Omit<CompanyDirectoryRow, "sectors" | "ohio_locations">>();
   if (!row) return null;
 
-  const { sectorsBySlug, ohioLocsBySlug } = await hydrateCompanyMeta(db, [slug]);
+  const { sectorsBySlug, ohioLocsBySlug } = await hydrateCompanyMeta(db, [slug], inClauseChunkSize);
   return {
     ...row,
     detail_mode: row.detail_mode === "teaser" ? "teaser" : "full",
@@ -312,12 +323,16 @@ async function listAllCompanySectors(db: D1Database): Promise<string[]> {
   return res.results.map((r) => r.sector);
 }
 
-export function createCompanyRepo(db: D1Database, metrics?: D1MetricsAccumulator): CompanyRepo {
+export function createCompanyRepo(
+  db: D1Database,
+  inClauseChunkSize: number,
+  metrics?: D1MetricsAccumulator
+): CompanyRepo {
   return {
-    getConfig: (slug) => getCompanyConfigFromDb(db, slug),
-    listEnabledConfigs: () => listEnabledCompanyConfigsFromDb(db),
-    listDirectory: (query) => listCompaniesDirectory(db, query),
-    getDirectoryRow: (slug) => getCompanyDirectoryRow(db, slug),
+    getConfig: (slug) => getCompanyConfigFromDb(db, slug, inClauseChunkSize),
+    listEnabledConfigs: () => listEnabledCompanyConfigsFromDb(db, inClauseChunkSize),
+    listDirectory: (query) => listCompaniesDirectory(db, inClauseChunkSize, query),
+    getDirectoryRow: (slug) => getCompanyDirectoryRow(db, slug, inClauseChunkSize),
     getSummary: (slug) => getCompanySummary(db, slug),
     listAllSectors: () => listAllCompanySectors(db),
     listLocations: (slug) => listCompanyLocations(db, slug),

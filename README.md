@@ -20,9 +20,9 @@ flowchart LR
 - **Search engine, not a walled garden:** Ingests all US roles across **68 curated companies** (`67` enabled, `1` paused), extracts structured metadata (term, canonical location + Ohio metro, degree, majors, work mode, pay, citizenship/ITAR/clearance, skills), and links directly to original employer postings. Search and company pages/feeds default to **All US / All roles**, with explicit toggles for Ohio and internships/co-ops/fellowships.
 - **Canonical locations & company office directory:** Dedicated `locations` table joined via both `job_locations` (per posting) and `company_locations` (every office where a company is seeded or has ever posted a job, filterable to Ohio).
 - **12 ATS adapters:** `greenhouse`, `ashby`, `lever`, `workday`, `oracle_hcm`, `phenom`, `eightfold`, `successfactors`, `radancy`, `icims`, `usajobs`, and `json_ld_html`.
-- **R2 storage hygiene:** One deterministic gzipped object per active job (`raw/<company>/<external_id>.json.gz`), overwritten in place and deleted on archive after `3` missed complete runs (configurable per company or in [`src/config/app.config.ts`](src/config/app.config.ts)).
+- **R2 storage hygiene:** One deterministic gzipped object per active job (`raw/<company>/<external_id>.json.gz`), overwritten in place and deleted on archive after `3` missed complete runs (configurable per company or via `DEFAULT_MISSED_RUNS_TO_ARCHIVE` in [`cloudflare.config.ts`](cloudflare.config.ts)).
 - **Pure SSR, zero client JS:** Hono JSX rendered in `workerd` (Vite + `@cloudflare/vite-plugin` is used only for bundling/HMR by `cf`), self-hosted **Instrument Sans** + **IBM Plex Mono**, automatic `prefers-color-scheme` theming.
-- **No auth in v1 / Clef AI off by default:** `/__dev/*` is gated by `ENVIRONMENT === "development"`; `APP_CONFIG.ai.enabled` defaults to `false`.
+- **No auth in v1 / Clef AI off by default:** `/__dev/*` is gated by `ENVIRONMENT === "development"`; `AI_ENABLED` defaults to `false` in [`cloudflare.config.ts`](cloudflare.config.ts).
 
 ## Quick Start
 

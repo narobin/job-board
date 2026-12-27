@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { TEST_APP_CONFIG } from "./helpers/config.ts";
 import {
   buildCanonicalCacheUrl,
   isCacheablePath,
@@ -32,7 +33,7 @@ describe("edge cache helpers", () => {
       headers: { "Cache-Control": "public, max-age=60, s-maxage=900" },
     });
     expect(isResponseCacheable(ok)).toBe(true);
-    expect(prepareResponseForEdgeCache(ok)).not.toBeNull();
+    expect(prepareResponseForEdgeCache(ok, TEST_APP_CONFIG.cache.notFoundControl)).not.toBeNull();
 
     const withCookie = new Response("ok", {
       status: 200,
@@ -42,13 +43,15 @@ describe("edge cache helpers", () => {
       },
     });
     expect(isResponseCacheable(withCookie)).toBe(false);
-    expect(prepareResponseForEdgeCache(withCookie)).toBeNull();
+    expect(
+      prepareResponseForEdgeCache(withCookie, TEST_APP_CONFIG.cache.notFoundControl)
+    ).toBeNull();
 
     const notFound = new Response("missing", { status: 404 });
-    const cached404 = prepareResponseForEdgeCache(notFound);
+    const cached404 = prepareResponseForEdgeCache(notFound, TEST_APP_CONFIG.cache.notFoundControl);
     expect(cached404?.headers.get("Cache-Control")).toContain("s-maxage=60");
 
     const err = new Response("boom", { status: 500 });
-    expect(prepareResponseForEdgeCache(err)).toBeNull();
+    expect(prepareResponseForEdgeCache(err, TEST_APP_CONFIG.cache.notFoundControl)).toBeNull();
   });
 });

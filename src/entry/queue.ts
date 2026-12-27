@@ -1,5 +1,5 @@
 import { createLogger } from "../adapters/runtime.ts";
-import { APP_CONFIG } from "../config/app.config.ts";
+import { resolveAppConfig } from "../shared/config.ts";
 import type { WorkerQueueMessage } from "../shared/types/queues.ts";
 import { enrichJobById } from "../workflows/enrich-job.ts";
 import { scrapeCompany } from "../workflows/scrape-company.ts";
@@ -11,7 +11,7 @@ export async function queue(
 ): Promise<void> {
   const log = createLogger({ queue: batch.queue });
 
-  if (batch.queue === APP_CONFIG.scrapeDlqName) {
+  if (batch.queue === resolveAppConfig(env).scrapeDlqName) {
     for (const message of batch.messages) {
       log.error("scrape DLQ message received", {
         attempts: message.attempts,

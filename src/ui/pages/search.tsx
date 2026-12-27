@@ -1,5 +1,5 @@
 import type { FC } from "hono/jsx";
-import { APP_CONFIG } from "../../config/app.config.ts";
+import type { SiteMeta } from "../../shared/config.ts";
 import type { JobListItem, SearchFacets } from "../../shared/types/domain.ts";
 import type { SearchFilters } from "../../shared/types/domain.ts";
 import {
@@ -21,9 +21,9 @@ import { JobRow } from "../components/job-row.tsx";
 import { RssIcon } from "../components/rss-icon.tsx";
 import { Layout } from "../layout.tsx";
 
-const INTERN_ROLE_FILTER_PARAM = APP_CONFIG.ingest.defaultUiRoleFilter.join(",");
-
 interface SearchPageProps {
+  site: SiteMeta;
+  defaultUiRoleFilter: readonly string[];
   url: URL;
   filters: SearchFilters;
   items: JobListItem[];
@@ -34,6 +34,8 @@ interface SearchPageProps {
 }
 
 export const SearchPage: FC<SearchPageProps> = ({
+  site,
+  defaultUiRoleFilter,
   url,
   filters,
   items,
@@ -42,6 +44,7 @@ export const SearchPage: FC<SearchPageProps> = ({
   pageSize,
   facets,
 }) => {
+  const internRoleFilterParam = defaultUiRoleFilter.join(",");
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const ohCount = facets.states.find((s) => s.state === "OH")?.count ?? 0;
   const activeRoleValue =
@@ -88,11 +91,12 @@ export const SearchPage: FC<SearchPageProps> = ({
   const feedQuery = buildFeedQueryString(url);
   const rssHref = feedQuery ? `/jobs.rss?${feedQuery}` : "/jobs.rss";
   const atomHref = feedQuery ? `/jobs.atom?${feedQuery}` : "/jobs.atom";
-  const feedTitle = buildFeedTitle(filters);
+  const feedTitle = buildFeedTitle(filters, site.appName);
   const isFilteredFeed = hasActiveSearchFilters(url);
 
   return (
     <Layout
+      site={site}
       title="Search Internships & Jobs"
       activeNav="jobs"
       width="feed"
@@ -144,10 +148,10 @@ export const SearchPage: FC<SearchPageProps> = ({
 
             <a
               href={buildFilterUrl(url, {
-                role: INTERN_ROLE_FILTER_PARAM,
+                role: internRoleFilterParam,
                 page: 1,
               })}
-              class={`toggle-link ${!filters.allRoles && activeRoleValue === INTERN_ROLE_FILTER_PARAM ? "is-active" : ""}`}
+              class={`toggle-link ${!filters.allRoles && activeRoleValue === internRoleFilterParam ? "is-active" : ""}`}
             >
               Internships
             </a>
@@ -250,8 +254,8 @@ export const SearchPage: FC<SearchPageProps> = ({
                     All US roles
                   </option>
                   <option
-                    value={INTERN_ROLE_FILTER_PARAM}
-                    selected={activeRoleValue === INTERN_ROLE_FILTER_PARAM}
+                    value={internRoleFilterParam}
+                    selected={activeRoleValue === internRoleFilterParam}
                   >
                     Intern / Co-op / Fellow
                   </option>

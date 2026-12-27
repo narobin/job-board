@@ -1,5 +1,5 @@
 import type { FC } from "hono/jsx";
-import { APP_CONFIG } from "../../config/app.config.ts";
+import type { SiteMeta } from "../../shared/config.ts";
 import type { JobDetailRecord } from "../../shared/types/domain.ts";
 import { groupLocationsByState, parseLocationDisplay } from "../location-display.ts";
 import { lookupLabel } from "../../shared/enums.ts";
@@ -21,10 +21,12 @@ import { LocationStateGroups } from "../components/location-list.tsx";
 import { Layout } from "../layout.tsx";
 
 interface JobDetailProps {
+  site: SiteMeta;
+  detailDescriptionMaxChars: number;
   job: JobDetailRecord;
 }
 
-export const JobDetailPage: FC<JobDetailProps> = ({ job }) => {
+export const JobDetailPage: FC<JobDetailProps> = ({ site, detailDescriptionMaxChars, job }) => {
   const payStr = formatPay(job.pay_min, job.pay_max, job.pay_currency, job.pay_period);
   const skills = parseJsonStringArray(job.skills_json);
   const classYears = parseJsonStringArray(job.class_years_json);
@@ -74,7 +76,7 @@ export const JobDetailPage: FC<JobDetailProps> = ({ job }) => {
     !isQualificationsDuplicate(job.qualifications_text, job.description_text);
 
   const body = job.description_text
-    ? truncatePostingText(job.description_text, APP_CONFIG.ui.detailDescriptionMaxChars)
+    ? truncatePostingText(job.description_text, detailDescriptionMaxChars)
     : null;
 
   const groupedLocations =
@@ -95,7 +97,7 @@ export const JobDetailPage: FC<JobDetailProps> = ({ job }) => {
   const detailInlineLocations = (ohLocations.length > 0 ? ohLocations : job.locations).slice(0, 3);
 
   return (
-    <Layout title={`${job.title} — ${job.company_name}`} activeNav="jobs" width="read">
+    <Layout site={site} title={`${job.title} — ${job.company_name}`} activeNav="jobs" width="read">
       <nav class="breadcrumb" aria-label="Breadcrumb">
         <a href="/">← Jobs</a>
         <span class="meta-sep">·</span>

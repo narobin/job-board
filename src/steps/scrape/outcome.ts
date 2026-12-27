@@ -1,4 +1,4 @@
-import { APP_CONFIG } from "../../config/app.config.ts";
+import type { ScrapeConfig } from "../../shared/config.ts";
 import type { CompanyConfig } from "../../shared/types/company.ts";
 import type {
   Clock,
@@ -43,13 +43,14 @@ export function evaluateSanityGuard(
   listingTruncated: boolean,
   truncationReason: string | undefined,
   existingRows: ExistingJobState[],
-  seenUsCount: number
+  seenUsCount: number,
+  config: Pick<ScrapeConfig, "sanityDropThreshold" | "sanityMinPreviousCount">
 ): SanityEvaluation {
   const previousActiveCount = existingRows.filter((r) => r.status === "active").length;
-  const minExpected = previousActiveCount * (1 - APP_CONFIG.sanityDropThreshold);
+  const minExpected = previousActiveCount * (1 - config.sanityDropThreshold);
   const skipArchive =
     listingTruncated ||
-    (previousActiveCount >= APP_CONFIG.sanityMinPreviousCount && seenUsCount < minExpected);
+    (previousActiveCount >= config.sanityMinPreviousCount && seenUsCount < minExpected);
 
   if (!skipArchive) {
     return { skipArchive: false, previousActiveCount, truncated: false };
@@ -73,9 +74,10 @@ export async function archiveMissedPostings(
   },
   company: CompanyConfig,
   seenExternalIds: Set<string>,
-  existingRows: ExistingJobState[]
+  existingRows: ExistingJobState[],
+  defaultMissedRunsToArchive: number
 ): Promise<number> {
-  const threshold = company.missedRunsToArchive ?? APP_CONFIG.defaultMissedRunsToArchive;
+  const threshold = company.missedRunsToArchive ?? defaultMissedRunsToArchive;
   const archive = await deps.jobsWrite.applyMissedRuns(
     company.slug,
     seenExternalIds,

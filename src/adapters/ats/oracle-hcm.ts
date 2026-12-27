@@ -1,4 +1,3 @@
-import { APP_CONFIG } from "../../config/app.config.ts";
 import type { CompanyConfig } from "../../shared/types/company.ts";
 import type { RawJobDetail, RawJobSummary } from "../../shared/types/domain.ts";
 import { asNonEmptyString } from "../../shared/json.ts";
@@ -119,7 +118,7 @@ export const oracleHcmAdapter: JobBoardAdapter = {
       }
 
       if (reqs.length < pageSize) break;
-      await ctx.sleep(APP_CONFIG.http.pageDelayMs);
+      await ctx.sleep(ctx.pageDelayMs);
     }
 
     if (!truncated && rawCount < total && total < Number.POSITIVE_INFINITY) {

@@ -12,6 +12,7 @@ import {
 import { isPlaceholderLocation, normalizeLocations } from "../src/shared/locations.ts";
 import { formatCronUtcSummary } from "../src/ui/format.ts";
 import { reparseCompanyFromR2, type ReparseCompanyDeps } from "../src/workflows/reparse-company.ts";
+import { TEST_APP_CONFIG } from "./helpers/config.ts";
 
 describe("HTML helpers", () => {
   it("extracts balanced nested elements without truncating early", () => {
@@ -59,7 +60,7 @@ describe("HTTP client guards", () => {
         { status: 200, headers: { "Content-Type": "text/html" } }
       )
     );
-    const ctx = createScrapeContext({}, "bah");
+    const ctx = createScrapeContext({}, "bah", { http: TEST_APP_CONFIG.http });
     await expect(ctx.fetchJson("https://bah.wd1.myworkdayjobs.com/test")).rejects.toThrow(
       /Workday is currently unavailable/
     );
@@ -72,6 +73,10 @@ describe("reparseCompanyFromR2 safety", () => {
     const finish = vi.fn<ReparseCompanyDeps["runs"]["finish"]>(() => Promise.resolve());
 
     const deps: ReparseCompanyDeps = {
+      config: {
+        reparseConcurrency: TEST_APP_CONFIG.ingest.reparseConcurrency,
+        defaultUiRoleFilter: TEST_APP_CONFIG.ingest.defaultUiRoleFilter,
+      },
       jobsRead: {
         listReparseCandidates: () =>
           Promise.resolve([

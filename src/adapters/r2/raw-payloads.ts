@@ -1,4 +1,4 @@
-import { APP_CONFIG } from "../../config/app.config.ts";
+import type { AppConfig } from "../../shared/config.ts";
 import { isRecord, parseJsonUnknown } from "../../shared/json.ts";
 import type { RawPayloadStore } from "../../shared/types/deps.ts";
 import type { StoredRawPayload } from "../../shared/types/domain.ts";
@@ -18,10 +18,14 @@ function isStoredRawPayload(value: unknown): value is StoredRawPayload {
  * Deterministic key per active job so re-scrapes overwrite in place
  * instead of accumulating timestamped duplicates.
  */
-export function buildRawObjectKey(companySlug: string, externalId: string): string {
+export function buildRawObjectKey(
+  companySlug: string,
+  externalId: string,
+  rawPrefix: string
+): string {
   const safeCompany = companySlug.replace(/[^a-zA-Z0-9._-]/g, "_");
   const safeId = externalId.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 140);
-  return `${APP_CONFIG.r2.rawPrefix}${safeCompany}/${safeId}.json.gz`;
+  return `${rawPrefix}${safeCompany}/${safeId}.json.gz`;
 }
 
 async function gzipString(input: string): Promise<ArrayBuffer> {
@@ -37,19 +41,21 @@ async function gunzipToString(data: ArrayBuffer | ReadableStream): Promise<strin
 
 const TEXT_ENCODER = new TextEncoder();
 
-async function putRawPayload(bucket: R2Bucket, payload: StoredRawPayload): Promise<string | null> {
+async function putRawPayload(
+  bucket: R2Bucket,
+  payload: StoredRawPayload,
+  config: AppConfig["r2"]
+): Promise<string | null> {
   const json = JSON.stringify(payload);
   const byteLength =
-    json.length > APP_CONFIG.r2.maxPayloadBytes / 3
-      ? TEXT_ENCODER.encode(json).byteLength
-      : json.length;
-  if (byteLength > APP_CONFIG.r2.maxPayloadBytes) {
+    json.length > config.maxPayloadBytes / 3 ? TEXT_ENCODER.encode(json).byteLength : json.length;
+  if (byteLength > config.maxPayloadBytes) {
     const trimmed = JSON.stringify({
       ...payload,
       detail: { truncated: true, originalLength: byteLength },
       summary: { truncated: true },
     });
-    const key = buildRawObjectKey(payload.companySlug, payload.externalId);
+    const key = buildRawObjectKey(payload.companySlug, payload.externalId, config.rawPrefix);
     const gz = await gzipString(trimmed);
     await bucket.put(key, gz, {
       httpMetadata: {
@@ -65,7 +71,7 @@ async function putRawPayload(bucket: R2Bucket, payload: StoredRawPayload): Promi
     return key;
   }
 
-  const key = buildRawObjectKey(payload.companySlug, payload.externalId);
+  const key = buildRawObjectKey(payload.companySlug, payload.externalId, config.rawPrefix);
   const gz = await gzipString(json);
   await bucket.put(key, gz, {
     httpMetadata: {
@@ -88,17 +94,21 @@ async function getRawPayload(bucket: R2Bucket, key: string): Promise<StoredRawPa
   return isStoredRawPayload(parsed) ? parsed : null;
 }
 
-async function deleteRawPayloads(bucket: R2Bucket, keys: string[]): Promise<void> {
+async function deleteRawPayloads(
+  bucket: R2Bucket,
+  keys: string[],
+  maxDeleteBatch: number
+): Promise<void> {
   const nonEmpty = keys.filter((k) => k.length > 0);
-  for (let i = 0; i < nonEmpty.length; i += APP_CONFIG.r2.maxDeleteBatch) {
-    await bucket.delete(nonEmpty.slice(i, i + APP_CONFIG.r2.maxDeleteBatch));
+  for (let i = 0; i < nonEmpty.length; i += maxDeleteBatch) {
+    await bucket.delete(nonEmpty.slice(i, i + maxDeleteBatch));
   }
 }
 
-export function createRawPayloadStore(bucket: R2Bucket): RawPayloadStore {
+export function createRawPayloadStore(bucket: R2Bucket, config: AppConfig["r2"]): RawPayloadStore {
   return {
-    put: (payload) => putRawPayload(bucket, payload),
+    put: (payload) => putRawPayload(bucket, payload, config),
     get: (key) => getRawPayload(bucket, key),
-    deleteMany: (keys) => deleteRawPayloads(bucket, keys),
+    deleteMany: (keys) => deleteRawPayloads(bucket, keys, config.maxDeleteBatch),
   };
 }

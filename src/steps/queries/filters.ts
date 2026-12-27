@@ -1,4 +1,4 @@
-import { APP_CONFIG } from "../../config/app.config.ts";
+import type { QueryFilterConfig } from "../../shared/config.ts";
 import {
   CITIZENSHIP_FILTERS,
   CLEARANCE_LEVELS,
@@ -22,7 +22,10 @@ export function resolveCompanyTab(tabParam: string | null | undefined): CompanyT
   return "all";
 }
 
-export function parseSearchFiltersFromParams(url: URL): SearchFilters {
+export function parseSearchFiltersFromParams(
+  url: URL,
+  config: Pick<QueryFilterConfig, "defaultPageSize">
+): SearchFilters {
   const sp = url.searchParams;
   const roleParam = sp.get("role");
   let allRoles = false;
@@ -78,51 +81,53 @@ export function parseSearchFiltersFromParams(url: URL): SearchFilters {
     includeArchived: sp.get("archived") === "1",
     sort: isOneOf(SORT_OPTIONS, sortRaw) ? sortRaw : undefined,
     page: Number.isFinite(page) && page > 0 ? page : 1,
-    pageSize: APP_CONFIG.db.defaultPageSize,
+    pageSize: config.defaultPageSize,
   };
 }
 
-function resolveFeedPageSize(url: URL): number {
+function resolveFeedPageSize(
+  url: URL,
+  config: Pick<QueryFilterConfig, "feedPageSize" | "maxPageSize">
+): number {
   const raw = url.searchParams.get("limit");
-  if (!raw) return APP_CONFIG.db.feedPageSize;
+  if (!raw) return config.feedPageSize;
   const parsed = Number.parseInt(raw, 10);
-  if (!Number.isFinite(parsed) || parsed <= 0) return APP_CONFIG.db.feedPageSize;
-  return Math.min(APP_CONFIG.db.maxPageSize, parsed);
+  if (!Number.isFinite(parsed) || parsed <= 0) return config.feedPageSize;
+  return Math.min(config.maxPageSize, parsed);
 }
 
-export function buildSearchFeedFilters(url: URL): SearchFilters {
-  const parsed = parseSearchFiltersFromParams(url);
+export function buildSearchFeedFilters(url: URL, config: QueryFilterConfig): SearchFilters {
+  const parsed = parseSearchFiltersFromParams(url, config);
   return {
     ...parsed,
     sort: parsed.sort ?? "newest",
     page: 1,
-    pageSize: resolveFeedPageSize(url),
+    pageSize: resolveFeedPageSize(url, config),
   };
 }
 
 export function buildCompanyFeedFilters(
   url: URL,
-  slug: string
+  slug: string,
+  config: QueryFilterConfig
 ): {
   filters: SearchFilters;
   tab: CompanyTab;
 } {
   const tab = resolveCompanyTab(url.searchParams.get("tab"));
   const hasExplicitRole = url.searchParams.has("role");
-  const parsed = parseSearchFiltersFromParams(url);
+  const parsed = parseSearchFiltersFromParams(url, config);
 
   const filters: SearchFilters = {
     ...parsed,
     company: slug,
     sort: parsed.sort ?? "newest",
     page: 1,
-    pageSize: resolveFeedPageSize(url),
+    pageSize: resolveFeedPageSize(url, config),
   };
 
   if (tab === "intern") {
-    filters.roleTypes = hasExplicitRole
-      ? parsed.roleTypes
-      : [...APP_CONFIG.ingest.defaultUiRoleFilter];
+    filters.roleTypes = hasExplicitRole ? parsed.roleTypes : [...config.defaultUiRoleFilter];
     filters.allRoles = hasExplicitRole ? parsed.allRoles : false;
   } else if (tab === "ohio") {
     filters.roleTypes = hasExplicitRole ? parsed.roleTypes : undefined;

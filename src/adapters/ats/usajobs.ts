@@ -1,4 +1,3 @@
-import { APP_CONFIG } from "../../config/app.config.ts";
 import type { CompanyConfig } from "../../shared/types/company.ts";
 import type { RawJobDetail, RawJobSummary } from "../../shared/types/domain.ts";
 import { asFiniteNumber, asNonEmptyString, isRecord } from "../../shared/json.ts";
@@ -100,7 +99,7 @@ export const usajobsAdapter: JobBoardAdapter = {
     const cfg = company.adapter;
     const headers = {
       "Authorization-Key": apiKey,
-      "User-Agent": ctx.credentials.usajobsUserAgent ?? APP_CONFIG.http.userAgent,
+      "User-Agent": ctx.credentials.usajobsUserAgent ?? ctx.userAgent,
     };
 
     const summaries: RawJobSummary[] = [];
@@ -182,7 +181,7 @@ export const usajobsAdapter: JobBoardAdapter = {
 
       if (items.length < cfg.resultsPerPage) break;
       if (rawCount >= total) break;
-      await ctx.sleep(APP_CONFIG.http.pageDelayMs);
+      await ctx.sleep(ctx.pageDelayMs);
     }
 
     if (!truncated && rawCount < total && total < Number.POSITIVE_INFINITY) {

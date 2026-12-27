@@ -8,7 +8,6 @@ import shlex
 import sys
 
 ALLOW = '{"decision":"allow"}'
-APP_CONFIG_IMPORT_RE = re.compile(r"from\s+['\"][^'\"]*app\.config")
 GIT_VALUE_FLAGS = {
     "-C",
     "-c",
@@ -59,23 +58,6 @@ def check_file_tool(args: dict) -> tuple[str, str] | None:
     if base == ".dev.vars":
         return ("deny", "Do not edit .dev.vars directly; secrets stay user-managed. Update .dev.vars.example instead.")
 
-    if norm == "cloudflare.config.ts" or norm.endswith("/cloudflare.config.ts"):
-        texts: list[str] = []
-        for key in ("Content", "Replacement"):
-            val = args.get(key)
-            if isinstance(val, str):
-                texts.append(val)
-        edits = args.get("Edits")
-        if isinstance(edits, list):
-            for item in edits:
-                if isinstance(item, dict) and isinstance(item.get("Replacement"), str):
-                    texts.append(item["Replacement"])
-        for text in texts:
-            if APP_CONFIG_IMPORT_RE.search(text):
-                return (
-                    "deny",
-                    "Do not import src/config/app.config.ts from cloudflare.config.ts (causes Vite SSR module-graph errors during cf dev).",
-                )
     return None
 
 

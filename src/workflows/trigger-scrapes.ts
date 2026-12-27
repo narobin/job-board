@@ -1,4 +1,4 @@
-import { APP_CONFIG } from "../config/app.config.ts";
+import type { AppConfig } from "../shared/config.ts";
 import type { Clock, CompanyRepo, QueueProducers, RunRepo } from "../shared/types/deps.ts";
 import type { ScrapeQueueMessage } from "../shared/types/queues.ts";
 import type { ScrapeTrigger } from "../shared/types/runs.ts";
@@ -9,6 +9,7 @@ import {
 } from "./scrape-company.ts";
 
 export interface TriggerScrapesDeps extends ScrapeCompanyDeps {
+  config: AppConfig;
   companies: Pick<CompanyRepo, "listEnabledConfigs" | "updateScrapeStatus">;
   runs: Pick<RunRepo, "reapStale" | "create" | "finish">;
   queues: Pick<
@@ -31,7 +32,7 @@ export async function triggerAllScrapes(
   options?: { inline?: boolean }
 ): Promise<TriggerScrapesResult> {
   const reapedStaleRuns = await deps.runs.reapStale(
-    APP_CONFIG.ingest.staleRunMinutes,
+    deps.config.ingest.staleRunMinutes,
     deps.clock.nowMs(),
     deps.clock.nowIso()
   );

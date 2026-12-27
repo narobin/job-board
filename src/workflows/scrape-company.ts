@@ -1,4 +1,4 @@
-import { APP_CONFIG } from "../config/app.config.ts";
+import type { ScrapeConfig } from "../shared/config.ts";
 import type { CompanyConfig } from "../shared/types/company.ts";
 import type {
   AtsClient,
@@ -33,6 +33,7 @@ import {
 export type { ScrapeCompanyResult };
 
 export interface ScrapeCompanyDeps {
+  config: ScrapeConfig;
   companies: Pick<CompanyRepo, "updateScrapeStatus">;
   jobsRead: Pick<JobReadRepo, "getCompanyJobsMap">;
   jobsWrite: Pick<
@@ -70,7 +71,11 @@ export async function scrapeCompany(
   try {
     assertSupportedFetchMode(company);
 
-    const fetched = await fetchCappedListing(deps.ats, company);
+    const fetched = await fetchCappedListing(
+      deps.ats,
+      company,
+      deps.config.ingest.maxJobsPerCompany
+    );
     listing = { truncated: fetched.truncated, truncationReason: fetched.truncationReason };
     counters.seenCount = fetched.jobs.length;
 
@@ -83,14 +88,21 @@ export async function scrapeCompany(
       existingMap,
       needsExternalDetail,
       startedMs,
-      counters
+      counters,
+      deps.config.ingest
     );
-    const budget = allocateDetailBudget(plan, company, options?.maxDetails);
-    const state = createHydrationState(budget, needsExternalDetail, hasDetailFetcher, nowIso);
+    const budget = allocateDetailBudget(plan, company, deps.config, options?.maxDetails);
+    const state = createHydrationState(
+      budget,
+      needsExternalDetail,
+      hasDetailFetcher,
+      nowIso,
+      deps.config
+    );
 
     await deps.runWithConcurrency(
       plan.candidates,
-      APP_CONFIG.http.maxConcurrencyPerCompany,
+      deps.config.http.maxConcurrencyPerCompany,
       (candidate) => processCandidate(deps, company, candidate, state, counters)
     );
 
@@ -107,7 +119,8 @@ export async function scrapeCompany(
       listing.truncated,
       listing.truncationReason,
       existingRows,
-      state.seenExternalIds.size
+      state.seenExternalIds.size,
+      deps.config
     );
     if (sanity.skipArchive) {
       if (counters.insertedCount > 0 || counters.updatedCount > 0 || companyLocationWrites > 0) {
@@ -128,7 +141,8 @@ export async function scrapeCompany(
       deps,
       company,
       state.seenExternalIds,
-      existingRows
+      existingRows,
+      deps.config.defaultMissedRunsToArchive
     );
 
     if (

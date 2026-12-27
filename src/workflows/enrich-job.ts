@@ -1,8 +1,9 @@
-import { APP_CONFIG } from "../config/app.config.ts";
+import type { AppConfig } from "../shared/config.ts";
 import type { AiEnricher, JobReadRepo, JobWriteRepo } from "../shared/types/deps.ts";
 import { buildEnrichmentDbPatch, reconstructExtractedJob } from "../steps/enrich/job.ts";
 
 export interface EnrichJobDeps {
+  config: Pick<AppConfig["ai"], "enabled" | "minConfidence">;
   jobsRead: Pick<JobReadRepo, "getDetailById">;
   jobsWrite: Pick<JobWriteRepo, "applyEnrichmentPatch">;
   ai: AiEnricher;
@@ -19,7 +20,7 @@ export async function enrichJobById(
   jobId: number,
   expectedContentHash?: string
 ): Promise<EnrichJobResult> {
-  if (!APP_CONFIG.ai.enabled) {
+  if (!deps.config.enabled) {
     return { updated: false, reason: "ai_disabled" };
   }
   if (!deps.ai.isAvailable) {
@@ -34,7 +35,7 @@ export async function enrichJobById(
 
   const job = reconstructExtractedJob(record, expectedContentHash);
   const patch = await deps.ai.enrich(job);
-  const dbPatch = buildEnrichmentDbPatch(job, patch);
+  const dbPatch = buildEnrichmentDbPatch(job, patch, deps.config.minConfidence);
 
   if (!dbPatch) {
     return { updated: false, reason: "no_high_confidence_updates", rawAnswers: patch.rawAnswers };

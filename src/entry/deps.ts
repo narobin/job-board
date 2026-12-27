@@ -9,6 +9,7 @@ import { forEachWithConcurrency } from "../adapters/http/client.ts";
 import { createQueueProducers } from "../adapters/queues/producers.ts";
 import { createRawPayloadStore } from "../adapters/r2/raw-payloads.ts";
 import { createLogger, systemClock } from "../adapters/runtime.ts";
+import { resolveAppConfig } from "../shared/config.ts";
 import type { EnrichJobDeps } from "../workflows/enrich-job.ts";
 import type { ReparseCompanyDeps } from "../workflows/reparse-company.ts";
 import type { ScrapeCompanyDeps } from "../workflows/scrape-company.ts";
@@ -21,29 +22,52 @@ import type { TriggerScrapesDeps } from "../workflows/trigger-scrapes.ts";
 export type WorkerEnv = Env & { AI?: Ai | undefined };
 
 export function createQueryDeps(env: WorkerEnv) {
+  const config = resolveAppConfig(env);
   return {
-    companies: createCompanyRepo(env.DB),
-    jobsRead: createJobReadRepo(env.DB),
+    config,
+    companies: createCompanyRepo(env.DB, config.db.inClauseChunkSize),
+    jobsRead: createJobReadRepo(env.DB, {
+      defaultPageSize: config.db.defaultPageSize,
+      maxPageSize: config.db.maxPageSize,
+      defaultUiRoleFilter: config.ingest.defaultUiRoleFilter,
+    }),
     runs: createRunRepo(env.DB),
   };
 }
 
 export function createScrapeDeps(env: WorkerEnv, companySlug: string): ScrapeCompanyDeps {
+  const config = resolveAppConfig(env);
   const logger = createLogger({ companySlug }, systemClock);
   const metrics = createD1Metrics();
   return {
-    companies: createCompanyRepo(env.DB, metrics),
-    jobsRead: createJobReadRepo(env.DB, metrics),
-    jobsWrite: createJobWriteRepo(env.DB, metrics),
+    config,
+    companies: createCompanyRepo(env.DB, config.db.inClauseChunkSize, metrics),
+    jobsRead: createJobReadRepo(
+      env.DB,
+      {
+        defaultPageSize: config.db.defaultPageSize,
+        maxPageSize: config.db.maxPageSize,
+        defaultUiRoleFilter: config.ingest.defaultUiRoleFilter,
+      },
+      metrics
+    ),
+    jobsWrite: createJobWriteRepo(
+      env.DB,
+      {
+        inClauseChunkSize: config.db.inClauseChunkSize,
+        defaultUiRoleFilter: config.ingest.defaultUiRoleFilter,
+      },
+      metrics
+    ),
     runs: createRunRepo(env.DB, metrics),
-    rawStore: createRawPayloadStore(env.RAW_BUCKET),
-    queues: createQueueProducers(env.SCRAPE_QUEUE, env.ENRICH_QUEUE),
+    rawStore: createRawPayloadStore(env.RAW_BUCKET, config.r2),
+    queues: createQueueProducers(env.SCRAPE_QUEUE, env.ENRICH_QUEUE, config.queues),
     ats: createAtsClient(
       {
         usajobsApiKey: env.USAJOBS_API_KEY,
         usajobsUserAgent: env.USAJOBS_USER_AGENT,
       },
-      { logger, clock: systemClock }
+      { http: config.http, logger, clock: systemClock }
     ),
     clock: systemClock,
     log: logger,
@@ -53,21 +77,38 @@ export function createScrapeDeps(env: WorkerEnv, companySlug: string): ScrapeCom
 }
 
 export function createTriggerDeps(env: WorkerEnv): TriggerScrapesDeps {
+  const config = resolveAppConfig(env);
   const logger = createLogger({ component: "orchestrator" }, systemClock);
   const metrics = createD1Metrics();
   return {
-    companies: createCompanyRepo(env.DB, metrics),
-    jobsRead: createJobReadRepo(env.DB, metrics),
-    jobsWrite: createJobWriteRepo(env.DB, metrics),
+    config,
+    companies: createCompanyRepo(env.DB, config.db.inClauseChunkSize, metrics),
+    jobsRead: createJobReadRepo(
+      env.DB,
+      {
+        defaultPageSize: config.db.defaultPageSize,
+        maxPageSize: config.db.maxPageSize,
+        defaultUiRoleFilter: config.ingest.defaultUiRoleFilter,
+      },
+      metrics
+    ),
+    jobsWrite: createJobWriteRepo(
+      env.DB,
+      {
+        inClauseChunkSize: config.db.inClauseChunkSize,
+        defaultUiRoleFilter: config.ingest.defaultUiRoleFilter,
+      },
+      metrics
+    ),
     runs: createRunRepo(env.DB, metrics),
-    rawStore: createRawPayloadStore(env.RAW_BUCKET),
-    queues: createQueueProducers(env.SCRAPE_QUEUE, env.ENRICH_QUEUE),
+    rawStore: createRawPayloadStore(env.RAW_BUCKET, config.r2),
+    queues: createQueueProducers(env.SCRAPE_QUEUE, env.ENRICH_QUEUE, config.queues),
     ats: createAtsClient(
       {
         usajobsApiKey: env.USAJOBS_API_KEY,
         usajobsUserAgent: env.USAJOBS_USER_AGENT,
       },
-      { logger, clock: systemClock }
+      { http: config.http, logger, clock: systemClock }
     ),
     clock: systemClock,
     log: logger,
@@ -77,18 +118,30 @@ export function createTriggerDeps(env: WorkerEnv): TriggerScrapesDeps {
 }
 
 export function createReparseDeps(env: WorkerEnv, companySlug: string): ReparseCompanyDeps {
+  const config = resolveAppConfig(env);
   const logger = createLogger({ companySlug, component: "reparse" }, systemClock);
   return {
-    jobsRead: createJobReadRepo(env.DB),
-    jobsWrite: createJobWriteRepo(env.DB),
+    config: {
+      reparseConcurrency: config.ingest.reparseConcurrency,
+      defaultUiRoleFilter: config.ingest.defaultUiRoleFilter,
+    },
+    jobsRead: createJobReadRepo(env.DB, {
+      defaultPageSize: config.db.defaultPageSize,
+      maxPageSize: config.db.maxPageSize,
+      defaultUiRoleFilter: config.ingest.defaultUiRoleFilter,
+    }),
+    jobsWrite: createJobWriteRepo(env.DB, {
+      inClauseChunkSize: config.db.inClauseChunkSize,
+      defaultUiRoleFilter: config.ingest.defaultUiRoleFilter,
+    }),
     runs: createRunRepo(env.DB),
-    rawStore: createRawPayloadStore(env.RAW_BUCKET),
+    rawStore: createRawPayloadStore(env.RAW_BUCKET, config.r2),
     ats: createAtsClient(
       {
         usajobsApiKey: env.USAJOBS_API_KEY,
         usajobsUserAgent: env.USAJOBS_USER_AGENT,
       },
-      { logger, clock: systemClock }
+      { http: config.http, logger, clock: systemClock }
     ),
     clock: systemClock,
     runWithConcurrency: forEachWithConcurrency,
@@ -96,9 +149,21 @@ export function createReparseDeps(env: WorkerEnv, companySlug: string): ReparseC
 }
 
 export function createEnrichDeps(env: WorkerEnv): EnrichJobDeps {
+  const config = resolveAppConfig(env);
   return {
-    jobsRead: createJobReadRepo(env.DB),
-    jobsWrite: createJobWriteRepo(env.DB),
-    ai: createAiEnricher(env.AI),
+    config: {
+      enabled: config.ai.enabled,
+      minConfidence: config.ai.minConfidence,
+    },
+    jobsRead: createJobReadRepo(env.DB, {
+      defaultPageSize: config.db.defaultPageSize,
+      maxPageSize: config.db.maxPageSize,
+      defaultUiRoleFilter: config.ingest.defaultUiRoleFilter,
+    }),
+    jobsWrite: createJobWriteRepo(env.DB, {
+      inClauseChunkSize: config.db.inClauseChunkSize,
+      defaultUiRoleFilter: config.ingest.defaultUiRoleFilter,
+    }),
+    ai: createAiEnricher(env.AI, config.ai),
   };
 }

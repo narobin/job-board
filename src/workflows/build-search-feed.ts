@@ -1,3 +1,4 @@
+import type { AppConfig } from "../shared/config.ts";
 import {
   buildFeedQueryString,
   buildFeedSubtitle,
@@ -8,6 +9,7 @@ import type { JobReadRepo } from "../shared/types/deps.ts";
 import { buildSearchFeedFilters } from "../steps/queries/filters.ts";
 
 export interface BuildSearchFeedDeps {
+  config: AppConfig;
   jobsRead: Pick<JobReadRepo, "search">;
 }
 
@@ -16,7 +18,13 @@ export async function buildSearchFeed(
   url: URL,
   format: "rss" | "atom"
 ): Promise<FeedDocumentOptions> {
-  const filters = buildSearchFeedFilters(url);
+  const filterConfig = {
+    defaultPageSize: deps.config.db.defaultPageSize,
+    feedPageSize: deps.config.db.feedPageSize,
+    maxPageSize: deps.config.db.maxPageSize,
+    defaultUiRoleFilter: deps.config.ingest.defaultUiRoleFilter,
+  };
+  const filters = buildSearchFeedFilters(url, filterConfig);
   const results = await deps.jobsRead.search(filters);
   const qs = buildFeedQueryString(url);
   const selfUrl = qs ? `${url.origin}/jobs.${format}?${qs}` : `${url.origin}/jobs.${format}`;
@@ -26,8 +34,9 @@ export async function buildSearchFeed(
     origin: url.origin,
     selfUrl,
     alternateHtmlUrl,
-    title: buildFeedTitle(filters),
-    subtitle: buildFeedSubtitle(filters),
+    appName: deps.config.appName,
+    title: buildFeedTitle(filters, deps.config.appName),
+    subtitle: buildFeedSubtitle(filters, deps.config),
     items: results.items,
   };
 }

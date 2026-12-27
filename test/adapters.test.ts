@@ -21,10 +21,13 @@ import { workdayAdapter } from "../src/adapters/ats/workday.ts";
 import { HttpError } from "../src/adapters/http/client.ts";
 import type { JobBoardAdapter, ListJobsResult, ScrapeContext } from "../src/adapters/ats/types.ts";
 import type { RawJobDetail, RawJobSummary } from "../src/shared/types/domain.ts";
+import { TEST_APP_CONFIG } from "./helpers/config.ts";
 
 function makeCtx(overrides: Partial<ScrapeContext> = {}): ScrapeContext {
   return {
     credentials: {},
+    userAgent: TEST_APP_CONFIG.http.userAgent,
+    pageDelayMs: TEST_APP_CONFIG.http.pageDelayMs,
     fetchJson: () => Promise.reject(new Error("Unexpected fetchJson")),
     fetchText: () => Promise.reject(new Error("Unexpected fetchText")),
     sleep: () => Promise.resolve(),

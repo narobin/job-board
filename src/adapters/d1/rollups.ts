@@ -1,4 +1,4 @@
-import { APP_CONFIG } from "../../config/app.config.ts";
+import type { AppConfig } from "../../shared/config.ts";
 import { prepareBumpDataVersion } from "./cache-meta.ts";
 import { recordD1BatchMeta, type D1MetricsAccumulator } from "./metrics.ts";
 
@@ -39,9 +39,13 @@ export async function refreshCompanyRollups(
   db: D1Database,
   companySlug: string,
   nowIso: string,
+  config: {
+    inClauseChunkSize: number;
+    defaultUiRoleFilter: AppConfig["ingest"]["defaultUiRoleFilter"];
+  },
   metrics?: D1MetricsAccumulator
 ): Promise<{ changed: boolean }> {
-  const roleFilter = APP_CONFIG.ingest.defaultUiRoleFilter;
+  const roleFilter = config.defaultUiRoleFilter;
   const rolePlaceholders = roleFilter.map(() => "?").join(", ");
 
   const results = await db.batch<Record<string, unknown>>([
@@ -262,7 +266,7 @@ export async function refreshCompanyRollups(
   const changed = statsChanged || facetsChanged;
   if (writeStmts.length > 0) {
     writeStmts.push(prepareBumpDataVersion(db, nowIso));
-    const chunkSize = APP_CONFIG.db.inClauseChunkSize;
+    const chunkSize = config.inClauseChunkSize;
     for (let i = 0; i < writeStmts.length; i += chunkSize) {
       const batchRes = await db.batch(writeStmts.slice(i, i + chunkSize));
       recordD1BatchMeta(metrics, batchRes);

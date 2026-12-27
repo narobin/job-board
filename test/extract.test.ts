@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { extractJobDeterministically, normalizePostedDate } from "../src/steps/extract/job.ts";
+import { TEST_APP_CONFIG } from "./helpers/config.ts";
+
+const STUDENT_ROLES = TEST_APP_CONFIG.ingest.defaultUiRoleFilter;
 import { extractJsonLdJobPostings, htmlToText } from "../src/shared/extract/html.ts";
 import { normalizeLocation, normalizeLocations } from "../src/shared/locations.ts";
 import {
@@ -157,14 +160,15 @@ describe("HTML & JSON-LD parsing", () => {
 
 describe("deterministic job extraction", () => {
   it("extracts full aerospace internship facets", async () => {
-    const job = await extractJobDeterministically({
-      externalId: "R12345",
-      title: "Aerospace Engineering Intern - Summer 2027",
-      sourceUrl: "https://example.com/jobs/R12345",
-      locationHints: ["Dayton, OH", "Beavercreek, OH"],
-      postedAt: "Posted 5 Days Ago",
-      workModeHint: "Hybrid",
-      descriptionText: `
+    const job = await extractJobDeterministically(
+      {
+        externalId: "R12345",
+        title: "Aerospace Engineering Intern - Summer 2027",
+        sourceUrl: "https://example.com/jobs/R12345",
+        locationHints: ["Dayton, OH", "Beavercreek, OH"],
+        postedAt: "Posted 5 Days Ago",
+        workModeHint: "Hybrid",
+        descriptionText: `
         Join our propulsion & flight test team working on autonomous aircraft.
         Basic Qualifications:
         - Currently pursuing a Bachelor's or Master's degree in Aerospace Engineering, Mechanical Engineering, or Electrical Engineering.
@@ -174,8 +178,10 @@ describe("deterministic job extraction", () => {
         This position requires compliance with ITAR; U.S. Person status required.
         Ability to obtain a DoD Secret security clearance.
       `,
-      raw: {},
-    });
+        raw: {},
+      },
+      STUDENT_ROLES
+    );
 
     expect(job.roleType).toBe("internship");
     expect(job.workMode).toBe("hybrid");
@@ -206,97 +212,118 @@ describe("deterministic job extraction", () => {
   });
 
   it("extracts Anduril hourly USD pay, Eaton no-comma salary, and Early Career role type", async () => {
-    const anduril = await extractJobDeterministically({
-      externalId: "A1",
-      title: "2027 Electrical Engineer Intern",
-      sourceUrl: "https://boards.greenhouse.io/andurilindustries/jobs/1",
-      locationHints: ["Ashville, OH"],
-      descriptionText:
-        "Compensation range: $30 — $45 USD\nThe salary range for this role is an estimate.",
-      raw: {},
-    });
+    const anduril = await extractJobDeterministically(
+      {
+        externalId: "A1",
+        title: "2027 Electrical Engineer Intern",
+        sourceUrl: "https://boards.greenhouse.io/andurilindustries/jobs/1",
+        locationHints: ["Ashville, OH"],
+        descriptionText:
+          "Compensation range: $30 — $45 USD\nThe salary range for this role is an estimate.",
+        raw: {},
+      },
+      STUDENT_ROLES
+    );
     expect(anduril.payMin).toBe(30);
     expect(anduril.payMax).toBe(45);
     expect(anduril.payCurrency).toBe("USD");
     expect(anduril.payPeriod).toBe("hourly");
 
-    const eaton = await extractJobDeterministically({
-      externalId: "E1",
-      title: "Program Manager II",
-      sourceUrl: "https://eaton.eightfold.ai/careers/job/1",
-      locationHints: ["Beachwood, OH, US"],
-      descriptionText:
-        "The expected annual salary range for this role is $130000 - $190000 a year.",
-      raw: {},
-    });
+    const eaton = await extractJobDeterministically(
+      {
+        externalId: "E1",
+        title: "Program Manager II",
+        sourceUrl: "https://eaton.eightfold.ai/careers/job/1",
+        locationHints: ["Beachwood, OH, US"],
+        descriptionText:
+          "The expected annual salary range for this role is $130000 - $190000 a year.",
+        raw: {},
+      },
+      STUDENT_ROLES
+    );
     expect(eaton.payMin).toBe(130000);
     expect(eaton.payMax).toBe(190000);
     expect(eaton.payPeriod).toBe("annual");
 
-    const earlyCareer = await extractJobDeterministically({
-      externalId: "A2",
-      title: "2027 Early Career Mechanical Engineer",
-      sourceUrl: "https://boards.greenhouse.io/andurilindustries/jobs/2",
-      locationHints: ["Costa Mesa, CA"],
-      descriptionText: "Full-time mechanical design role.",
-      raw: {},
-    });
+    const earlyCareer = await extractJobDeterministically(
+      {
+        externalId: "A2",
+        title: "2027 Early Career Mechanical Engineer",
+        sourceUrl: "https://boards.greenhouse.io/andurilindustries/jobs/2",
+        locationHints: ["Costa Mesa, CA"],
+        descriptionText: "Full-time mechanical design role.",
+        raw: {},
+      },
+      STUDENT_ROLES
+    );
     expect(earlyCareer.roleType).toBe("new_grad");
   });
 
   it("scans titles for U.S. Person / export control and handles SNC headings", async () => {
-    const honeywell = await extractJobDeterministically({
-      externalId: "H1",
-      title: "Electrical Engineering - Summer 2027 Intern (U.S. Person Required)",
-      sourceUrl: "https://icfcjb.fa.ocs.oraclecloud.com/job/H1",
-      locationHints: ["United States"],
-      descriptionText: "Join Honeywell Aerospace this summer.",
-      raw: {},
-    });
+    const honeywell = await extractJobDeterministically(
+      {
+        externalId: "H1",
+        title: "Electrical Engineering - Summer 2027 Intern (U.S. Person Required)",
+        sourceUrl: "https://icfcjb.fa.ocs.oraclecloud.com/job/H1",
+        locationHints: ["United States"],
+        descriptionText: "Join Honeywell Aerospace this summer.",
+        raw: {},
+      },
+      STUDENT_ROLES
+    );
     expect(honeywell.exportControl).toBe("us_person");
     expect(honeywell.majors).not.toContain("aerospace");
 
-    const snc = await extractJobDeterministically({
-      externalId: "S1",
-      title: "IT Service Desk Intern (Summer 2027)",
-      sourceUrl: "https://snc.wd1.myworkdayjobs.com/job/S1",
-      locationHints: ["Dayton, OH"],
-      descriptionText:
-        "Sierra Nevada Corporation is an aerospace and national security contractor.\n\nQualifications You Must Have:\n\n- Must be a Sophomore, Junior, or Senior pursuing IT or Computer Science.\n- At least 6 months until graduation after end of internship.\n\nQualifications We Prefer:\n\n- Prior internship experience in aerospace and defense.\n\nEssential Functions:\n\n- Sit at computer.",
-      raw: {},
-    });
+    const snc = await extractJobDeterministically(
+      {
+        externalId: "S1",
+        title: "IT Service Desk Intern (Summer 2027)",
+        sourceUrl: "https://snc.wd1.myworkdayjobs.com/job/S1",
+        locationHints: ["Dayton, OH"],
+        descriptionText:
+          "Sierra Nevada Corporation is an aerospace and national security contractor.\n\nQualifications You Must Have:\n\n- Must be a Sophomore, Junior, or Senior pursuing IT or Computer Science.\n- At least 6 months until graduation after end of internship.\n\nQualifications We Prefer:\n\n- Prior internship experience in aerospace and defense.\n\nEssential Functions:\n\n- Sit at computer.",
+        raw: {},
+      },
+      STUDENT_ROLES
+    );
     expect(snc.qualificationsText).toContain("Sophomore, Junior, or Senior");
     expect(snc.qualificationsText).not.toContain("Essential Functions");
     expect(snc.classYears).toEqual(expect.arrayContaining(["sophomore", "junior", "senior"]));
     expect(snc.majors).not.toContain("aerospace");
     expect(snc.majors).toContain("computer_science");
 
-    const honeywellExplicitQuals = await extractJobDeterministically({
-      externalId: "H2",
-      title: "Electrical Engineering - Summer 2027 Intern",
-      sourceUrl: "https://icfcjb.fa.ocs.oraclecloud.com/job/H2",
-      locationHints: ["United States"],
-      descriptionText: "Join Honeywell Aerospace this summer.",
-      qualificationsText:
-        "MINIMUM QUALIFICATIONS:\n- Currently pursuing a bachelor's degree in Electrical Engineering.\n- Must graduate December 2027 or later.",
-      raw: {},
-    });
+    const honeywellExplicitQuals = await extractJobDeterministically(
+      {
+        externalId: "H2",
+        title: "Electrical Engineering - Summer 2027 Intern",
+        sourceUrl: "https://icfcjb.fa.ocs.oraclecloud.com/job/H2",
+        locationHints: ["United States"],
+        descriptionText: "Join Honeywell Aerospace this summer.",
+        qualificationsText:
+          "MINIMUM QUALIFICATIONS:\n- Currently pursuing a bachelor's degree in Electrical Engineering.\n- Must graduate December 2027 or later.",
+        raw: {},
+      },
+      STUDENT_ROLES
+    );
     expect(honeywellExplicitQuals.gradYearMin).toBe(2027);
     expect(honeywellExplicitQuals.degreeLevels).toContain("bachelors");
     expect(honeywellExplicitQuals.majors).toContain("electrical");
   });
 
   it("avoids class-year false positives on full-time roles", async () => {
-    const ft = await extractJobDeterministically({
-      externalId: "FT1",
-      title: "Systems Engineer III",
-      employmentType: "Full time",
-      sourceUrl: "https://example.com/jobs/FT1",
-      locationHints: ["Lone Tree, CO"],
-      descriptionText:
-        "Work with senior leadership and mentor junior engineers across aerospace and defense programs.",
-      raw: {},
-    });
+    const ft = await extractJobDeterministically(
+      {
+        externalId: "FT1",
+        title: "Systems Engineer III",
+        employmentType: "Full time",
+        sourceUrl: "https://example.com/jobs/FT1",
+        locationHints: ["Lone Tree, CO"],
+        descriptionText:
+          "Work with senior leadership and mentor junior engineers across aerospace and defense programs.",
+        raw: {},
+      },
+      STUDENT_ROLES
+    );
     expect(ft.roleType).toBe("full_time");
     expect(ft.classYears).toEqual([]);
     expect(ft.majors).not.toContain("aerospace");
@@ -312,15 +339,18 @@ describe("deterministic job extraction", () => {
   });
 
   it("detects in-person work mode in body without triggering on in-person interviews", async () => {
-    const coop = await extractJobDeterministically({
-      externalId: "A3",
-      title: "2027 Product Data Quality Co-op",
-      sourceUrl: "https://boards.greenhouse.io/andurilindustries/jobs/3",
-      locationHints: ["Santa Ana, CA"],
-      descriptionText:
-        "Anduril Industries is a defense technology company with a mission to transform U.S. capabilities.\n\nABOUT THE JOB\n\nWe are seeking a Product Data Quality co-op for winter 2027! This is a paid, in-person co-op.\n\nUS Hourly Range\n$32 — $45 USD",
-      raw: {},
-    });
+    const coop = await extractJobDeterministically(
+      {
+        externalId: "A3",
+        title: "2027 Product Data Quality Co-op",
+        sourceUrl: "https://boards.greenhouse.io/andurilindustries/jobs/3",
+        locationHints: ["Santa Ana, CA"],
+        descriptionText:
+          "Anduril Industries is a defense technology company with a mission to transform U.S. capabilities.\n\nABOUT THE JOB\n\nWe are seeking a Product Data Quality co-op for winter 2027! This is a paid, in-person co-op.\n\nUS Hourly Range\n$32 — $45 USD",
+        raw: {},
+      },
+      STUDENT_ROLES
+    );
     expect(coop.workMode).toBe("onsite");
     expect(coop.payMin).toBe(32);
     expect(coop.payMax).toBe(45);
@@ -328,40 +358,49 @@ describe("deterministic job extraction", () => {
     expect(coop.summarySnippet).toMatch(/^We are seeking a Product Data Quality co-op/);
     expect(coop.summarySnippet).not.toContain("defense technology company");
 
-    const interviewOnly = await extractJobDeterministically({
-      externalId: "A4",
-      title: "Systems Engineer",
-      sourceUrl: "https://example.com/jobs/4",
-      locationHints: ["Dayton, OH"],
-      descriptionText: "Final round consists of an in-person interview with the hiring team.",
-      raw: {},
-    });
+    const interviewOnly = await extractJobDeterministically(
+      {
+        externalId: "A4",
+        title: "Systems Engineer",
+        sourceUrl: "https://example.com/jobs/4",
+        locationHints: ["Dayton, OH"],
+        descriptionText: "Final round consists of an in-person interview with the hiring team.",
+        raw: {},
+      },
+      STUDENT_ROLES
+    );
     expect(interviewOnly.workMode).toBe("unspecified");
   });
 
   it("skips boilerplate intros and trailing Phenom Skills lists in summary snippets", async () => {
-    const ge = await extractJobDeterministically({
-      externalId: "G1",
-      title: "US Communications Intern - Summer 2027",
-      sourceUrl: "https://careers.geaerospace.com/global/en/job/G1",
-      locationHints: ["Evendale, OH"],
-      descriptionText:
-        "Job Description Summary. An internship with GE Aerospace Communications provides valuable exposure to global communications.\n\nSkills: content creation, editing, writing",
-      raw: {},
-    });
+    const ge = await extractJobDeterministically(
+      {
+        externalId: "G1",
+        title: "US Communications Intern - Summer 2027",
+        sourceUrl: "https://careers.geaerospace.com/global/en/job/G1",
+        locationHints: ["Evendale, OH"],
+        descriptionText:
+          "Job Description Summary. An internship with GE Aerospace Communications provides valuable exposure to global communications.\n\nSkills: content creation, editing, writing",
+        raw: {},
+      },
+      STUDENT_ROLES
+    );
     expect(ge.majors).not.toContain("aerospace");
     expect(ge.summarySnippet).toMatch(/^An internship with GE Aerospace Communications/);
     expect(ge.summarySnippet).not.toContain("Skills:");
 
-    const snc = await extractJobDeterministically({
-      externalId: "S2",
-      title: "Mechanical Engineer Intern (Summer 2027)",
-      sourceUrl: "https://snc.wd1.myworkdayjobs.com/job/S2",
-      locationHints: ["Dayton, OH"],
-      descriptionText:
-        "Come start your career with some of the brightest minds in the country! As a Mechanical Engineering Intern, you will design flight hardware.",
-      raw: {},
-    });
+    const snc = await extractJobDeterministically(
+      {
+        externalId: "S2",
+        title: "Mechanical Engineer Intern (Summer 2027)",
+        sourceUrl: "https://snc.wd1.myworkdayjobs.com/job/S2",
+        locationHints: ["Dayton, OH"],
+        descriptionText:
+          "Come start your career with some of the brightest minds in the country! As a Mechanical Engineering Intern, you will design flight hardware.",
+        raw: {},
+      },
+      STUDENT_ROLES
+    );
     expect(snc.summarySnippet).toMatch(/^As a Mechanical Engineering Intern/);
   });
 });

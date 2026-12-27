@@ -5,59 +5,57 @@ import { getJobDetail } from "../workflows/get-job-detail.ts";
 import { getSystemStatus } from "../workflows/get-system-status.ts";
 import { listCompanies } from "../workflows/list-companies.ts";
 import { getFacetsForUrl, searchJobsWithFilters } from "../workflows/search-jobs.ts";
-import {
-  CACHE_CONTROL_DETAIL,
-  CACHE_CONTROL_FEED,
-  CACHE_CONTROL_STATUS,
-  setCacheControl,
-} from "./cache.ts";
+import { setCacheControl } from "./cache.ts";
 
 export const apiRoutes = new Hono<{ Bindings: WorkerEnv }>();
 
 apiRoutes.get("/jobs", async (c) => {
-  const { result, filters } = await searchJobsWithFilters(
-    createQueryDeps(c.env),
-    new URL(c.req.url)
-  );
-  setCacheControl(c, CACHE_CONTROL_FEED);
+  const deps = createQueryDeps(c.env);
+  const { result, filters } = await searchJobsWithFilters(deps, new URL(c.req.url));
+  setCacheControl(c, deps.config.cache.feedControl);
   return c.json({ ...result, filters });
 });
 
 apiRoutes.get("/jobs/:id", async (c) => {
-  const outcome = await getJobDetail(createQueryDeps(c.env), c.req.param("id"));
+  const deps = createQueryDeps(c.env);
+  const outcome = await getJobDetail(deps, c.req.param("id"));
   if (!outcome.ok) {
     return outcome.error === "invalid_id"
       ? c.json({ error: "Invalid job ID" }, 400)
       : c.json({ error: "Job not found" }, 404);
   }
-  setCacheControl(c, CACHE_CONTROL_DETAIL);
+  setCacheControl(c, deps.config.cache.detailControl);
   return c.json(outcome.value);
 });
 
 apiRoutes.get("/facets", async (c) => {
-  const facets = await getFacetsForUrl(createQueryDeps(c.env), new URL(c.req.url));
-  setCacheControl(c, CACHE_CONTROL_FEED);
+  const deps = createQueryDeps(c.env);
+  const facets = await getFacetsForUrl(deps, new URL(c.req.url));
+  setCacheControl(c, deps.config.cache.feedControl);
   return c.json(facets);
 });
 
 apiRoutes.get("/companies", async (c) => {
-  const companies = await listCompanies(createQueryDeps(c.env), {
+  const deps = createQueryDeps(c.env);
+  const companies = await listCompanies(deps, {
     q: c.req.query("q"),
     sector: c.req.query("sector"),
   });
-  setCacheControl(c, CACHE_CONTROL_FEED);
+  setCacheControl(c, deps.config.cache.feedControl);
   return c.json({ companies });
 });
 
 apiRoutes.get("/companies/:slug/locations", async (c) => {
+  const deps = createQueryDeps(c.env);
   const slug = c.req.param("slug");
-  const locations = await getCompanyLocations(createQueryDeps(c.env), slug, c.req.query("state"));
-  setCacheControl(c, CACHE_CONTROL_FEED);
+  const locations = await getCompanyLocations(deps, slug, c.req.query("state"));
+  setCacheControl(c, deps.config.cache.feedControl);
   return c.json({ slug, locations });
 });
 
 apiRoutes.get("/status", async (c) => {
-  const status = await getSystemStatus(createQueryDeps(c.env));
-  setCacheControl(c, CACHE_CONTROL_STATUS);
+  const deps = createQueryDeps(c.env);
+  const status = await getSystemStatus(deps);
+  setCacheControl(c, deps.config.cache.statusControl);
   return c.json(status);
 });

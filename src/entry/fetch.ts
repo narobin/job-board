@@ -5,6 +5,7 @@ import { apiRoutes } from "../routes/api.ts";
 import { devRoutes } from "../routes/dev.ts";
 import { feedRoutes } from "../routes/feeds.ts";
 import { pageRoutes } from "../routes/pages.tsx";
+import { resolveAppConfig } from "../shared/config.ts";
 import type { WorkerEnv } from "./deps.ts";
 
 const app = new Hono<{ Bindings: WorkerEnv }>();
@@ -15,9 +16,10 @@ app.use("*", async (c, next) => {
     return;
   }
 
+  const { cache } = resolveAppConfig(c.env);
   let lookup = null;
   try {
-    lookup = await matchEdgeCache(c.req.raw, c.env.DB);
+    lookup = await matchEdgeCache(c.req.raw, c.env.DB, cache.versionTtlMs);
   } catch (err) {
     createLogger({ path: c.req.path, component: "edge-cache" }).warn("cache match failed", {
       error: err instanceof Error ? err.message : String(err),
@@ -40,7 +42,7 @@ app.use("*", async (c, next) => {
   }
 
   c.res.headers.set("X-Edge-Cache", "MISS");
-  const cacheable = prepareResponseForEdgeCache(c.res.clone());
+  const cacheable = prepareResponseForEdgeCache(c.res.clone(), cache.notFoundControl);
   if (cacheable) {
     c.executionCtx.waitUntil(
       lookup.cache.put(lookup.cacheKey, cacheable).catch((err: unknown) => {

@@ -1,4 +1,4 @@
-import { APP_CONFIG } from "../config/app.config.ts";
+import type { AppConfig } from "../shared/config.ts";
 import type { CompanyConfig } from "../shared/types/company.ts";
 import type {
   AtsClient,
@@ -16,6 +16,7 @@ import {
 } from "../steps/reparse/payload.ts";
 
 export interface ReparseCompanyDeps {
+  config: Pick<AppConfig["ingest"], "reparseConcurrency" | "defaultUiRoleFilter">;
   jobsRead: Pick<JobReadRepo, "listReparseCandidates">;
   jobsWrite: Pick<
     JobWriteRepo,
@@ -42,7 +43,7 @@ export async function reparseCompanyFromR2(
   const locationIdCache = new Map<string, number>();
   const seenLocationIds = new Set<number>();
 
-  await deps.runWithConcurrency(candidates, APP_CONFIG.ingest.reparseConcurrency, async (row) => {
+  await deps.runWithConcurrency(candidates, deps.config.reparseConcurrency, async (row) => {
     try {
       const payload = await deps.rawStore.get(row.r2_key);
       if (!payload) {
@@ -56,7 +57,7 @@ export async function reparseCompanyFromR2(
         return;
       }
 
-      const extracted = await extractJobDeterministically(detail);
+      const extracted = await extractJobDeterministically(detail, deps.config.defaultUiRoleFilter);
       mergePreservedProvenance(extracted, row.extraction_meta_json);
 
       const { locationIds } = await deps.jobsWrite.upsertExtracted({

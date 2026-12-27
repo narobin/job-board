@@ -1,4 +1,3 @@
-import { APP_CONFIG } from "../config/app.config.ts";
 import {
   lookupLabel,
   MAJOR_LABELS,
@@ -39,6 +38,7 @@ export interface FeedDocumentOptions {
   origin: string;
   selfUrl: string;
   alternateHtmlUrl: string;
+  appName: string;
   title: string;
   subtitle: string;
   items: FeedJobItem[];
@@ -134,9 +134,10 @@ export function hasActiveSearchFilters(url: URL): boolean {
 
 export function buildFeedTitle(
   filters: SearchFilters,
+  appName: string,
   options?: { companyName?: string | undefined; tab?: "intern" | "ohio" | "all" | undefined }
 ): string {
-  const app = APP_CONFIG.appName;
+  const app = appName;
   if (options?.companyName) {
     if (options.tab === "intern") return `${app} — ${options.companyName} (Internships)`;
     if (options.tab === "ohio") return `${app} — ${options.companyName} (Ohio)`;
@@ -169,12 +170,16 @@ export function buildFeedTitle(
   return `${app} — ${parts.join(" · ")}`;
 }
 
-export function buildFeedSubtitle(filters: SearchFilters, companyName?: string): string {
+export function buildFeedSubtitle(
+  filters: SearchFilters,
+  branding: { appName: string; appTagline: string },
+  companyName?: string
+): string {
   if (companyName) {
-    return `Direct job postings tracked from ${companyName}. ${APP_CONFIG.appTagline}`;
+    return `Direct job postings tracked from ${companyName}. ${branding.appTagline}`;
   }
   if (filters.q || filters.state || filters.major || filters.company || filters.term) {
-    return `Filtered feed from ${APP_CONFIG.appName}. ${APP_CONFIG.appTagline}`;
+    return `Filtered feed from ${branding.appName}. ${branding.appTagline}`;
   }
-  return APP_CONFIG.appTagline;
+  return branding.appTagline;
 }

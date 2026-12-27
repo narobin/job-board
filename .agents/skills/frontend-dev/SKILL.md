@@ -35,7 +35,7 @@ This project renders pure server-side HTML with **`hono/jsx`** inside Cloudflare
 
 2. **Follow `hono/jsx`, TypeScript, and layering constraints.**
    - Keep `.ts`/`.tsx` extensions on relative imports and use `import type` for type-only imports.
-   - `src/ui/` may import only `src/shared/`, `src/config/`, and `hono/jsx` (never `adapters/`, `steps/`, `workflows/`, `routes/`, `entry/`, or `hono` router/context; enforced by both `oxlint` and `dependency-cruiser`).
+   - `src/ui/` may import only `src/shared/` and `hono/jsx` (never `adapters/`, `steps/`, `workflows/`, `routes/`, `entry/`, or `hono` router/context; enforced by both `oxlint` and `dependency-cruiser`).
    - Use standard HTML/SVG attributes in `hono/jsx`: `class=`, `for=`, `crossorigin=""`, `stroke-width=`, `stroke-linejoin=` (not React's `className`/`htmlFor`).
    - Account for `exactOptionalPropertyTypes` and `noUncheckedIndexedAccess`: type optional props passed from nullable expressions as `foo?: string | undefined`.
 

@@ -1,4 +1,3 @@
-import { APP_CONFIG } from "../../config/app.config.ts";
 import { getDataVersion } from "../d1/cache-meta.ts";
 
 const ALLOWED_QUERY_PARAMS = new Set([
@@ -74,7 +73,8 @@ export interface EdgeCacheLookup {
 
 export async function matchEdgeCache(
   request: Request,
-  db: D1Database
+  db: D1Database,
+  versionTtlMs: number
 ): Promise<EdgeCacheLookup | null> {
   if (request.method !== "GET" && request.method !== "HEAD") return null;
   const cache = getEdgeCache();
@@ -83,16 +83,19 @@ export async function matchEdgeCache(
   const url = new URL(request.url);
   if (!isCacheablePath(url.pathname)) return null;
 
-  const version = await getDataVersion(db);
+  const version = await getDataVersion(db, versionTtlMs);
   const cacheKey = new Request(buildCanonicalCacheUrl(request.url, version), { method: "GET" });
   const hit = await cache.match(cacheKey);
   return { cacheKey, cache, hit };
 }
 
-export function prepareResponseForEdgeCache(res: Response): Response | null {
+export function prepareResponseForEdgeCache(
+  res: Response,
+  notFoundControl: string
+): Response | null {
   if (res.status === 404 && !res.headers.has("Set-Cookie")) {
     const copy = new Response(res.body, res);
-    copy.headers.set("Cache-Control", APP_CONFIG.cache.notFoundControl);
+    copy.headers.set("Cache-Control", notFoundControl);
     return copy;
   }
   if (!isResponseCacheable(res)) return null;

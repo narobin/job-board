@@ -8,6 +8,8 @@ export interface ScrapeCredentials {
 
 export interface ScrapeContext {
   credentials: ScrapeCredentials;
+  userAgent: string;
+  pageDelayMs: number;
   fetchJson: <T>(url: string, init?: RequestInit) => Promise<T>;
   fetchText: (url: string, init?: RequestInit) => Promise<string>;
   sleep: (ms: number) => Promise<void>;

@@ -140,7 +140,7 @@ export default defineConfig({
                   ...LAYER_PATTERNS.entry,
                   ...LAYER_PATTERNS.index,
                 ],
-                message: "workflows/ may only import steps/, shared/, and config/.",
+                message: "workflows/ may only import steps/ and shared/.",
               },
             ],
           },
@@ -164,7 +164,7 @@ export default defineConfig({
                   ...LAYER_PATTERNS.entry,
                   ...LAYER_PATTERNS.index,
                 ],
-                message: "steps/ may only import shared/ and config/.",
+                message: "steps/ may only import shared/.",
               },
             ],
           },
@@ -189,7 +189,7 @@ export default defineConfig({
                   ...LAYER_PATTERNS.index,
                 ],
                 message:
-                  "ui/ may only import shared/, config/, and hono/jsx (hono/html is allowed only in src/ui/safe-html.ts).",
+                  "ui/ may only import shared/ and hono/jsx (hono/html is allowed only in src/ui/safe-html.ts).",
               },
             ],
           },
@@ -237,7 +237,7 @@ export default defineConfig({
                   ...LAYER_PATTERNS.entry,
                   ...LAYER_PATTERNS.index,
                 ],
-                message: "adapters/ may only import shared/ and config/.",
+                message: "adapters/ may only import shared/.",
               },
             ],
           },
@@ -262,7 +262,7 @@ export default defineConfig({
                   ...LAYER_PATTERNS.entry,
                   ...LAYER_PATTERNS.index,
                 ],
-                message: "shared/ may only import shared/ and config/.",
+                message: "shared/ may only import shared/.",
               },
             ],
           },
@@ -283,8 +283,7 @@ export default defineConfig({
                   ...LAYER_PATTERNS.entryHandlers,
                   ...LAYER_PATTERNS.index,
                 ],
-                message:
-                  "routes/ may only import workflows/, ui/, shared/, config/, and entry/deps.ts.",
+                message: "routes/ may only import workflows/, ui/, shared/, and entry/deps.ts.",
               },
             ],
           },
@@ -301,39 +300,6 @@ export default defineConfig({
               {
                 group: [...LAYER_PATTERNS.steps, ...LAYER_PATTERNS.ui, ...LAYER_PATTERNS.index],
                 message: "entry/ may not import steps/, ui/, or src/index.ts.",
-              },
-            ],
-          },
-        ],
-      },
-    },
-    {
-      files: ["src/config/**"],
-      rules: {
-        "no-restricted-imports": [
-          "error",
-          {
-            patterns: [
-              {
-                group: ["../*", "./*"],
-                message: "config/ is a pure leaf module and must not import other src/ files.",
-              },
-            ],
-          },
-        ],
-      },
-    },
-    {
-      files: ["cloudflare.config.ts"],
-      rules: {
-        "no-restricted-imports": [
-          "error",
-          {
-            patterns: [
-              {
-                group: ["*app.config*", "./src/config/app.config*"],
-                message:
-                  "Do not import src/config/app.config.ts from cloudflare.config.ts (Vite SSR module-graph error).",
               },
             ],
           },

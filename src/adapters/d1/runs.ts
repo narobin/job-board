@@ -1,4 +1,3 @@
-import { APP_CONFIG } from "../../config/app.config.ts";
 import type { RunRepo } from "../../shared/types/deps.ts";
 import type { FinishScrapeRunInput, ScrapeRunRow, ScrapeTrigger } from "../../shared/types/runs.ts";
 
@@ -97,10 +96,7 @@ async function reapStaleScrapeRuns(
   return res.meta.changes;
 }
 
-async function getRecentScrapeRuns(
-  db: D1Database,
-  limit = APP_CONFIG.db.recentRunsLimit
-): Promise<ScrapeRunRow[]> {
+async function getRecentScrapeRuns(db: D1Database, limit: number): Promise<ScrapeRunRow[]> {
   const res = await db
     .prepare(`SELECT * FROM scrape_runs ORDER BY started_at DESC, id DESC LIMIT ?`)
     .bind(limit)

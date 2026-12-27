@@ -1,3 +1,4 @@
+import type { AppConfig } from "../../shared/config.ts";
 import type { CompanyConfig } from "../../shared/types/company.ts";
 import type { AtsClient, Clock, Logger } from "../../shared/types/deps.ts";
 import type { ListJobsResult, RawJobDetail, RawJobSummary } from "../../shared/types/domain.ts";
@@ -12,13 +13,14 @@ function normalizeListResult(raw: RawJobSummary[] | ListJobsResult): ListJobsRes
 
 export function createAtsClient(
   credentials: ScrapeCredentials,
-  options?: { logger?: Logger | undefined; clock?: Clock | undefined }
+  options: { http: AppConfig["http"]; logger?: Logger | undefined; clock?: Clock | undefined }
 ): AtsClient {
   const ctxFor = (company: CompanyConfig) =>
     createScrapeContext(credentials, company.slug, {
+      http: options.http,
       timeoutMs: company.timeoutMs,
-      logger: options?.logger,
-      clock: options?.clock,
+      logger: options.logger,
+      clock: options.clock,
     });
 
   return {

@@ -1,13 +1,9 @@
 import type { FC, PropsWithChildren } from "hono/jsx";
-import { APP_CONFIG } from "../config/app.config.ts";
+import type { SiteMeta } from "../shared/config.ts";
 import { formatCronUtcSummary } from "./format.ts";
 
 // Verified against public/styles.css by test/config.test.ts
 const STYLES_VERSION = "1rexttj";
-
-const APP_NAME_PARTS = APP_CONFIG.appName.split(" ");
-const APP_NAME_LEAD = APP_NAME_PARTS[0] ?? APP_CONFIG.appName;
-const APP_NAME_SUFFIX = APP_NAME_PARTS.slice(1).join(" ");
 
 interface AlternateFeedLink {
   title: string;
@@ -16,6 +12,7 @@ interface AlternateFeedLink {
 }
 
 interface LayoutProps {
+  site: SiteMeta;
   title: string;
   activeNav?: "jobs" | "companies" | "status";
   width?: "feed" | "read" | "wide";
@@ -23,12 +20,16 @@ interface LayoutProps {
 }
 
 export const Layout: FC<PropsWithChildren<LayoutProps>> = ({
+  site,
   title,
   activeNav,
   width = "feed",
   alternateFeeds,
   children,
 }) => {
+  const appNameParts = site.appName.split(" ");
+  const appNameLead = appNameParts[0] ?? site.appName;
+  const appNameSuffix = appNameParts.slice(1).join(" ");
   const mainClass =
     width === "read"
       ? "container container-read main-content"
@@ -42,7 +43,7 @@ export const Layout: FC<PropsWithChildren<LayoutProps>> = ({
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="color-scheme" content="light dark" />
-        <title>{`${title} · ${APP_CONFIG.appName}`}</title>
+        <title>{`${title} · ${site.appName}`}</title>
         <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
         <link
           rel="preload"
@@ -84,8 +85,8 @@ export const Layout: FC<PropsWithChildren<LayoutProps>> = ({
                   <circle cx="5.5" cy="7.5" r="2.1" fill="var(--accent)" />
                 </svg>
               </span>
-              <span>{APP_NAME_LEAD}</span>
-              {APP_NAME_SUFFIX && <span class="brand-suffix">{APP_NAME_SUFFIX}</span>}
+              <span>{appNameLead}</span>
+              {appNameSuffix && <span class="brand-suffix">{appNameSuffix}</span>}
             </a>
             <nav class="nav" aria-label="Main navigation">
               <a href="/" class={activeNav === "jobs" ? "active" : ""}>
@@ -105,11 +106,10 @@ export const Layout: FC<PropsWithChildren<LayoutProps>> = ({
 
         <footer class="site-footer">
           <div class="container container-wide footer-inner">
-            <span>{APP_CONFIG.appName} · Direct links to official employer postings.</span>
+            <span>{site.appName} · Direct links to official employer postings.</span>
             <span>
-              Scheduled {formatCronUtcSummary(APP_CONFIG.scrapeCron)} ·{" "}
-              <a href="/jobs.atom">Atom</a> · <a href="/jobs.rss">RSS</a> ·{" "}
-              <a href="/status">scrape status</a>
+              Scheduled {formatCronUtcSummary(site.scrapeCron)} · <a href="/jobs.atom">Atom</a> ·{" "}
+              <a href="/jobs.rss">RSS</a> · <a href="/status">scrape status</a>
             </span>
           </div>
         </footer>

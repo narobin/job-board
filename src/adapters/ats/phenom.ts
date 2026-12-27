@@ -1,4 +1,3 @@
-import { APP_CONFIG } from "../../config/app.config.ts";
 import type { CompanyConfig } from "../../shared/types/company.ts";
 import { extractJsonLdJobPostings, extractMainContentText } from "../../shared/extract/html.ts";
 import type { RawJobDetail, RawJobSummary } from "../../shared/types/domain.ts";
@@ -168,7 +167,7 @@ export const phenomAdapter: JobBoardAdapter = {
       }
 
       if (jobs.length < cfg.pageSize) break;
-      await ctx.sleep(cfg.pageDelayMs ?? APP_CONFIG.http.pageDelayMs);
+      await ctx.sleep(cfg.pageDelayMs ?? ctx.pageDelayMs);
     }
 
     if (!truncated && rawCount < total && total < Number.POSITIVE_INFINITY) {

@@ -1,4 +1,4 @@
-import { APP_CONFIG } from "../../config/app.config.ts";
+import type { AppConfig } from "../../shared/config.ts";
 import { asRecord, isOneOf, isRecord } from "../../shared/json.ts";
 import { CLEARANCE_LEVELS, EXPORT_CONTROLS, WORK_MODES } from "../../shared/enums.ts";
 import type { AiEnricher } from "../../shared/types/deps.ts";
@@ -37,7 +37,11 @@ function noulProb(raw: unknown): number | null {
  * Runs Cloudflare's Clef decision model (`@cf/cloudflare/clef-flash`) to
  * classify missing/ambiguous structured fields with explicit probabilities.
  */
-async function runClefEnrichment(ai: Ai, job: ExtractedJob): Promise<ClefEnrichmentPatch> {
+async function runClefEnrichment(
+  ai: Ai,
+  job: ExtractedJob,
+  config: Pick<AppConfig["ai"], "model" | "minConfidence">
+): Promise<ClefEnrichmentPatch> {
   const state = [
     `Title: ${job.title}`,
     `Locations: ${job.locations.map((l) => l.displayName).join("; ")}`,
@@ -86,10 +90,10 @@ async function runClefEnrichment(ai: Ai, job: ExtractedJob): Promise<ClefEnrichm
   // Workers AI Clef model signature uses { state, questions }.
   const runModel: (model: string, input: unknown) => Promise<unknown> = (model, input) =>
     (ai.run as unknown as (m: string, body: unknown) => Promise<unknown>)(model, input);
-  const response = await runModel(APP_CONFIG.ai.model, { state, questions });
+  const response = await runModel(config.model, { state, questions });
 
   const answers = extractAnswers(response);
-  const minConf = APP_CONFIG.ai.minConfidence;
+  const minConf = config.minConfidence;
   const patch: ClefEnrichmentPatch = { rawAnswers: answers };
 
   const wm = choiceProb(answers["work_mode"]);
@@ -121,14 +125,17 @@ async function runClefEnrichment(ai: Ai, job: ExtractedJob): Promise<ClefEnrichm
   return patch;
 }
 
-export function createAiEnricher(ai?: Ai): AiEnricher {
+export function createAiEnricher(
+  ai: Ai | undefined,
+  config: Pick<AppConfig["ai"], "model" | "minConfidence">
+): AiEnricher {
   return {
     isAvailable: Boolean(ai),
     async enrich(job: ExtractedJob): Promise<ClefEnrichmentPatch> {
       if (!ai) {
         return { rawAnswers: {} };
       }
-      return runClefEnrichment(ai, job);
+      return runClefEnrichment(ai, job, config);
     },
   };
 }
