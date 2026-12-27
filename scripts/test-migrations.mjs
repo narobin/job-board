@@ -149,6 +149,10 @@ try {
     "idx_jobs_active_sort"
   );
   planUsesIndex(
+    `SELECT id FROM jobs j WHERE j.status = 'active' AND j.has_ohio = 1 ORDER BY COALESCE(j.posted_at, j.first_seen_at) DESC, j.id DESC LIMIT 25`,
+    "idx_jobs_active_ohio_sort"
+  );
+  planUsesIndex(
     `SELECT id FROM jobs j WHERE j.status = 'active' AND j.company_slug = 'smoke-co' ORDER BY COALESCE(j.posted_at, j.first_seen_at) DESC, j.id DESC LIMIT 50`,
     "idx_jobs_company_active_sort"
   );
@@ -197,6 +201,32 @@ try {
       refreshed_count, duration_ms
     ) VALUES (?, 'dev', ?, 'complete', 2, 0, 5, 1, 0, 0, 3, 1234)`
   ).run("smoke-co", now);
+
+  const droppedIndexes = ["idx_locations_country", "idx_jobs_work_mode", "idx_jobs_clearance"];
+  for (const idxName of droppedIndexes) {
+    const found = db
+      .prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND name = ?")
+      .get(idxName);
+    if (found) {
+      throw new Error(`Expected low-value index ${idxName} to be dropped by migration 0005`);
+    }
+  }
+
+  const cacheMeta = db.prepare("SELECT data_version FROM cache_meta WHERE id = 1").get();
+  if (!cacheMeta || Number(cacheMeta.data_version) < 1) {
+    throw new Error("Expected cache_meta singleton row to be initialized");
+  }
+
+  db.prepare(
+    `INSERT INTO company_stats (
+       company_slug, active_count, intern_count, ohio_count,
+       pending_details_count, office_count, updated_at
+     ) VALUES ('smoke-co', 1, 1, 1, 1, 1, ?)`
+  ).run(now);
+  db.prepare(
+    `INSERT INTO company_facet_counts (company_slug, scope, dimension, key, count)
+     VALUES ('smoke-co', 'all', 'state', 'OH', 1)`
+  ).run();
 
   console.log(
     `Migrations OK (${files.join(", ")}), triggers/CHECKs/joins verified, and query plans clean.`

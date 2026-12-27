@@ -155,6 +155,14 @@ function buildSqlStatements(companies, now) {
            last_seen_at = excluded.last_seen_at;`
       );
     }
+
+    stmts.push(
+      `INSERT INTO company_stats (company_slug, active_count, intern_count, ohio_count, pending_details_count, office_count, updated_at)
+       VALUES (${sqlLiteral(c.slug)}, 0, 0, 0, 0, (SELECT COUNT(*) FROM company_locations WHERE company_slug = ${sqlLiteral(c.slug)}), ${sqlLiteral(now)})
+       ON CONFLICT(company_slug) DO UPDATE SET
+         office_count = (SELECT COUNT(*) FROM company_locations WHERE company_slug = ${sqlLiteral(c.slug)}),
+         updated_at = excluded.updated_at;`
+    );
   }
 
   if (companies.length > 0) {
@@ -167,6 +175,13 @@ function buildSqlStatements(companies, now) {
        WHERE slug NOT IN (${slugList}) AND enabled = 1;`
     );
   }
+  stmts.push(
+    `INSERT INTO cache_meta (id, data_version, updated_at)
+     VALUES (1, 2, ${sqlLiteral(now)})
+     ON CONFLICT(id) DO UPDATE SET
+       data_version = cache_meta.data_version + 1,
+       updated_at = excluded.updated_at;`
+  );
   return stmts;
 }
 

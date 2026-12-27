@@ -9,7 +9,7 @@ import type { CompanyRepo, JobReadRepo } from "../shared/types/deps.ts";
 import { buildCompanyFeedFilters } from "../steps/queries/filters.ts";
 
 export interface BuildCompanyFeedDeps {
-  companies: Pick<CompanyRepo, "getDirectoryRow">;
+  companies: Pick<CompanyRepo, "getSummary">;
   jobsRead: Pick<JobReadRepo, "search">;
 }
 
@@ -18,7 +18,7 @@ export async function buildCompanyFeed(
   url: URL,
   slug: string
 ): Promise<Result<FeedDocumentOptions, "not_found">> {
-  const company = await deps.companies.getDirectoryRow(slug);
+  const company = await deps.companies.getSummary(slug);
   if (!company) return err("not_found");
 
   const { filters, tab } = buildCompanyFeedFilters(url, slug);

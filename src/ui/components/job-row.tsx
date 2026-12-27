@@ -28,7 +28,7 @@ export const JobRow: FC<JobRowProps> = ({
   focusState,
 }) => {
   const payStr = formatPay(job.pay_min, job.pay_max, job.pay_currency, job.pay_period);
-  const ageStr = formatShortAge(job.posted_at ?? job.last_seen_at);
+  const ageStr = formatShortAge(job.posted_at ?? job.first_seen_at);
   const roleLabel = lookupLabel(ROLE_LABELS, job.role_type).toLowerCase();
 
   const skills = showPreview ? parseJsonStringArray(job.skills_json) : [];

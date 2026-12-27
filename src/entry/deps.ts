@@ -3,6 +3,7 @@ import { createAtsClient } from "../adapters/ats/client.ts";
 import { createCompanyRepo } from "../adapters/d1/companies.ts";
 import { createJobReadRepo } from "../adapters/d1/jobs-read.ts";
 import { createJobWriteRepo } from "../adapters/d1/jobs-write.ts";
+import { createD1Metrics } from "../adapters/d1/metrics.ts";
 import { createRunRepo } from "../adapters/d1/runs.ts";
 import { forEachWithConcurrency } from "../adapters/http/client.ts";
 import { createQueueProducers } from "../adapters/queues/producers.ts";
@@ -29,11 +30,12 @@ export function createQueryDeps(env: WorkerEnv) {
 
 export function createScrapeDeps(env: WorkerEnv, companySlug: string): ScrapeCompanyDeps {
   const logger = createLogger({ companySlug }, systemClock);
+  const metrics = createD1Metrics();
   return {
-    companies: createCompanyRepo(env.DB),
-    jobsRead: createJobReadRepo(env.DB),
-    jobsWrite: createJobWriteRepo(env.DB),
-    runs: createRunRepo(env.DB),
+    companies: createCompanyRepo(env.DB, metrics),
+    jobsRead: createJobReadRepo(env.DB, metrics),
+    jobsWrite: createJobWriteRepo(env.DB, metrics),
+    runs: createRunRepo(env.DB, metrics),
     rawStore: createRawPayloadStore(env.RAW_BUCKET),
     queues: createQueueProducers(env.SCRAPE_QUEUE, env.ENRICH_QUEUE),
     ats: createAtsClient(
@@ -46,16 +48,18 @@ export function createScrapeDeps(env: WorkerEnv, companySlug: string): ScrapeCom
     clock: systemClock,
     log: logger,
     runWithConcurrency: forEachWithConcurrency,
+    getD1Metrics: () => ({ rowsRead: metrics.rowsRead, rowsWritten: metrics.rowsWritten }),
   };
 }
 
 export function createTriggerDeps(env: WorkerEnv): TriggerScrapesDeps {
   const logger = createLogger({ component: "orchestrator" }, systemClock);
+  const metrics = createD1Metrics();
   return {
-    companies: createCompanyRepo(env.DB),
-    jobsRead: createJobReadRepo(env.DB),
-    jobsWrite: createJobWriteRepo(env.DB),
-    runs: createRunRepo(env.DB),
+    companies: createCompanyRepo(env.DB, metrics),
+    jobsRead: createJobReadRepo(env.DB, metrics),
+    jobsWrite: createJobWriteRepo(env.DB, metrics),
+    runs: createRunRepo(env.DB, metrics),
     rawStore: createRawPayloadStore(env.RAW_BUCKET),
     queues: createQueueProducers(env.SCRAPE_QUEUE, env.ENRICH_QUEUE),
     ats: createAtsClient(
@@ -68,6 +72,7 @@ export function createTriggerDeps(env: WorkerEnv): TriggerScrapesDeps {
     clock: systemClock,
     log: logger,
     runWithConcurrency: forEachWithConcurrency,
+    getD1Metrics: () => ({ rowsRead: metrics.rowsRead, rowsWritten: metrics.rowsWritten }),
   };
 }
 

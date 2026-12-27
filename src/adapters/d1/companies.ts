@@ -6,9 +6,11 @@ import type {
   CompanyConfig,
   CompanyDirectoryRow,
   CompanyLocationRow,
+  CompanySummary,
   SectorTag,
 } from "../../shared/types/company.ts";
 import type { CompanyRepo } from "../../shared/types/deps.ts";
+import { recordD1Meta, type D1MetricsAccumulator } from "./metrics.ts";
 
 function isAdapterConfig(value: unknown): value is AdapterConfig {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
@@ -70,13 +72,13 @@ const COMPANY_DIRECTORY_SELECT = `
     c.slug, c.name, c.enabled, c.paused_reason, c.website_url, c.careers_url,
     c.adapter_type, c.detail_mode, c.description,
     c.last_scraped_at, c.last_status, c.last_job_count, c.last_error,
-    COUNT(j.id) AS active_count,
-    COALESCE(SUM(CASE WHEN j.role_type IN ({ROLE_PLACEHOLDERS}) THEN 1 ELSE 0 END), 0) AS intern_count,
-    COALESCE(SUM(CASE WHEN j.has_ohio = 1 THEN 1 ELSE 0 END), 0) AS ohio_count,
-    COALESCE(SUM(CASE WHEN j.detail_pending = 1 THEN 1 ELSE 0 END), 0) AS pending_details_count,
-    (SELECT COUNT(*) FROM company_locations cl WHERE cl.company_slug = c.slug) AS office_count
+    COALESCE(cs.active_count, 0) AS active_count,
+    COALESCE(cs.intern_count, 0) AS intern_count,
+    COALESCE(cs.ohio_count, 0) AS ohio_count,
+    COALESCE(cs.pending_details_count, 0) AS pending_details_count,
+    COALESCE(cs.office_count, 0) AS office_count
   FROM companies c
-  LEFT JOIN jobs j ON j.company_slug = c.slug AND j.status = 'active'
+  LEFT JOIN company_stats cs ON cs.company_slug = c.slug
 `;
 
 async function hydrateCompanyMeta(
@@ -186,10 +188,10 @@ async function updateCompanyScrapeStatus(
   status: "complete" | "failed" | "skipped_sanity",
   jobCount: number | null,
   errorMessage: string | null,
-  nowIso: string
+  nowIso: string,
+  metrics?: D1MetricsAccumulator
 ): Promise<void> {
-  const now = nowIso;
-  await db
+  const res = await db
     .prepare(
       `UPDATE companies SET
         last_scraped_at = ?,
@@ -199,8 +201,16 @@ async function updateCompanyScrapeStatus(
         updated_at = ?
       WHERE slug = ?`
     )
-    .bind(now, status, jobCount, errorMessage, now, slug)
+    .bind(nowIso, status, jobCount, errorMessage, nowIso, slug)
     .run();
+  recordD1Meta(metrics, res.meta);
+}
+
+async function getCompanySummary(db: D1Database, slug: string): Promise<CompanySummary | null> {
+  return db
+    .prepare(`SELECT slug, name, enabled, careers_url FROM companies WHERE slug = ?`)
+    .bind(slug)
+    .first<CompanySummary>();
 }
 
 async function listCompaniesDirectory(
@@ -231,21 +241,17 @@ async function listCompaniesDirectory(
     params.push(query.sector.trim());
   }
 
-  const roleFilter = APP_CONFIG.ingest.defaultUiRoleFilter;
-  const rolePlaceholders = roleFilter.map(() => "?").join(", ");
   const whereSql = where.length > 0 ? `WHERE ${where.join(" AND ")}` : "";
-  const selectSql = COMPANY_DIRECTORY_SELECT.replace("{ROLE_PLACEHOLDERS}", rolePlaceholders);
 
   const sql = `
-    ${selectSql}
+    ${COMPANY_DIRECTORY_SELECT}
     ${whereSql}
-    GROUP BY c.slug
     ORDER BY c.enabled DESC, ohio_count DESC, intern_count DESC, c.name ASC
   `;
 
   const result = await db
     .prepare(sql)
-    .bind(...roleFilter, ...params)
+    .bind(...params)
     .all<Omit<CompanyDirectoryRow, "sectors" | "ohio_locations">>();
 
   const { sectorsBySlug, ohioLocsBySlug } = await hydrateCompanyMeta(
@@ -265,17 +271,12 @@ async function getCompanyDirectoryRow(
   db: D1Database,
   slug: string
 ): Promise<CompanyDirectoryRow | null> {
-  const roleFilter = APP_CONFIG.ingest.defaultUiRoleFilter;
-  const rolePlaceholders = roleFilter.map(() => "?").join(", ");
-  const selectSql = COMPANY_DIRECTORY_SELECT.replace("{ROLE_PLACEHOLDERS}", rolePlaceholders);
-
   const row = await db
     .prepare(
-      `${selectSql}
-       WHERE c.slug = ?
-       GROUP BY c.slug`
+      `${COMPANY_DIRECTORY_SELECT}
+       WHERE c.slug = ?`
     )
-    .bind(...roleFilter, slug)
+    .bind(slug)
     .first<Omit<CompanyDirectoryRow, "sectors" | "ohio_locations">>();
   if (!row) return null;
 
@@ -311,15 +312,16 @@ async function listAllCompanySectors(db: D1Database): Promise<string[]> {
   return res.results.map((r) => r.sector);
 }
 
-export function createCompanyRepo(db: D1Database): CompanyRepo {
+export function createCompanyRepo(db: D1Database, metrics?: D1MetricsAccumulator): CompanyRepo {
   return {
     getConfig: (slug) => getCompanyConfigFromDb(db, slug),
     listEnabledConfigs: () => listEnabledCompanyConfigsFromDb(db),
     listDirectory: (query) => listCompaniesDirectory(db, query),
     getDirectoryRow: (slug) => getCompanyDirectoryRow(db, slug),
+    getSummary: (slug) => getCompanySummary(db, slug),
     listAllSectors: () => listAllCompanySectors(db),
     listLocations: (slug) => listCompanyLocations(db, slug),
     updateScrapeStatus: (slug, status, jobCount, errorMessage, nowIso) =>
-      updateCompanyScrapeStatus(db, slug, status, jobCount, errorMessage, nowIso),
+      updateCompanyScrapeStatus(db, slug, status, jobCount, errorMessage, nowIso, metrics),
   };
 }

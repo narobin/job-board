@@ -28,6 +28,13 @@ interface AppConfig {
   readonly ui: {
     readonly detailDescriptionMaxChars: number;
   };
+  readonly cache: {
+    readonly versionTtlMs: number;
+    readonly feedControl: string;
+    readonly detailControl: string;
+    readonly statusControl: string;
+    readonly notFoundControl: string;
+  };
   readonly ai: {
     readonly enabled: boolean;
     readonly model: "@cf/cloudflare/clef-flash";
@@ -117,6 +124,14 @@ export const APP_CONFIG: AppConfig = {
 
   ui: {
     detailDescriptionMaxChars: 12_000,
+  },
+
+  cache: {
+    versionTtlMs: 60_000,
+    feedControl: "public, max-age=60, s-maxage=900, stale-while-revalidate=3600",
+    detailControl: "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400",
+    statusControl: "public, max-age=30, s-maxage=120, stale-while-revalidate=300",
+    notFoundControl: "public, max-age=30, s-maxage=60",
   },
 
   /**

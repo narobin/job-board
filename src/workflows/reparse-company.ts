@@ -17,7 +17,10 @@ import {
 
 export interface ReparseCompanyDeps {
   jobsRead: Pick<JobReadRepo, "listReparseCandidates">;
-  jobsWrite: Pick<JobWriteRepo, "upsertExtracted">;
+  jobsWrite: Pick<
+    JobWriteRepo,
+    "upsertExtracted" | "recordCompanyLocations" | "refreshCompanyRollups"
+  >;
   runs: Pick<RunRepo, "create" | "finish">;
   rawStore: Pick<RawPayloadStore, "get">;
   ats: AtsClient;
@@ -37,6 +40,7 @@ export async function reparseCompanyFromR2(
   let skipped = 0;
   let failed = 0;
   const locationIdCache = new Map<string, number>();
+  const seenLocationIds = new Set<number>();
 
   await deps.runWithConcurrency(candidates, APP_CONFIG.ingest.reparseConcurrency, async (row) => {
     try {
@@ -55,7 +59,7 @@ export async function reparseCompanyFromR2(
       const extracted = await extractJobDeterministically(detail);
       mergePreservedProvenance(extracted, row.extraction_meta_json);
 
-      await deps.jobsWrite.upsertExtracted({
+      const { locationIds } = await deps.jobsWrite.upsertExtracted({
         companySlug: company.slug,
         companyName: company.name,
         job: extracted,
@@ -64,11 +68,17 @@ export async function reparseCompanyFromR2(
         existingId: row.id,
         locationIdCache,
       });
+      for (const locId of locationIds) seenLocationIds.add(locId);
       reparsed++;
     } catch {
       failed++;
     }
   });
+
+  if (reparsed > 0) {
+    await deps.jobsWrite.recordCompanyLocations(company.slug, [...seenLocationIds], nowIso);
+    await deps.jobsWrite.refreshCompanyRollups(company.slug, nowIso);
+  }
 
   await deps.runs.finish(
     runId,

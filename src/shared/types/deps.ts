@@ -1,4 +1,9 @@
-import type { CompanyConfig, CompanyDirectoryRow, CompanyLocationRow } from "./company.ts";
+import type {
+  CompanyConfig,
+  CompanyDirectoryRow,
+  CompanyLocationRow,
+  CompanySummary,
+} from "./company.ts";
 import type {
   ClearanceLevel,
   ClefEnrichmentPatch,
@@ -40,6 +45,7 @@ export interface CompanyRepo {
     sector?: string | undefined;
   }): Promise<CompanyDirectoryRow[]>;
   getDirectoryRow(slug: string): Promise<CompanyDirectoryRow | null>;
+  getSummary(slug: string): Promise<CompanySummary | null>;
   listAllSectors(): Promise<string[]>;
   listLocations(slug: string): Promise<CompanyLocationRow[]>;
   updateScrapeStatus(
@@ -86,14 +92,27 @@ export interface EnrichmentDbPatch {
   provenance: Record<string, ExtractionProvenance>;
 }
 
+export interface UpsertJobResult {
+  jobId: number;
+  isNew: boolean;
+  locationIds: number[];
+}
+
 export interface JobWriteRepo {
-  upsertExtracted(input: UpsertJobInput): Promise<{ jobId: number; isNew: boolean }>;
+  upsertExtracted(input: UpsertJobInput): Promise<UpsertJobResult>;
   touchUnchanged(ids: number[], seenAt: string): Promise<number>;
+  touchDetailMetadata(id: number, extractionMeta: Record<string, unknown>): Promise<void>;
   markDetailFetchFailure(
     id: number,
     seenAt: string,
     extractionMeta: Record<string, unknown>
   ): Promise<void>;
+  recordCompanyLocations(
+    companySlug: string,
+    locationIds: number[],
+    seenAt: string
+  ): Promise<number>;
+  refreshCompanyRollups(companySlug: string, nowIso: string): Promise<{ changed: boolean }>;
   applyMissedRuns(
     companySlug: string,
     seenExternalIds: Set<string>,

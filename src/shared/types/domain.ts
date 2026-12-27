@@ -185,6 +185,8 @@ export interface JobDetailRecord extends JobListItem {
   expires_at: string | null;
   first_seen_at: string;
   r2_key: string | null;
+  missed_runs: number;
+  company_last_scraped_at: string | null;
   extraction_meta_json: string;
   locations: Array<{
     id: number;

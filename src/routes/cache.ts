@@ -1,7 +1,8 @@
-export const CACHE_CONTROL_FEED = "public, max-age=60, s-maxage=300, stale-while-revalidate=600";
-export const CACHE_CONTROL_DETAIL =
-  "public, max-age=300, s-maxage=1800, stale-while-revalidate=3600";
-export const CACHE_CONTROL_STATUS = "public, max-age=30, s-maxage=60";
+import { APP_CONFIG } from "../config/app.config.ts";
+
+export const CACHE_CONTROL_FEED = APP_CONFIG.cache.feedControl;
+export const CACHE_CONTROL_DETAIL = APP_CONFIG.cache.detailControl;
+export const CACHE_CONTROL_STATUS = APP_CONFIG.cache.statusControl;
 
 export function setCacheControl(
   c: { env: { ENVIRONMENT: string }; header: (name: string, value: string) => void },

@@ -173,7 +173,13 @@ export async function recordCompletedRun(
   company: CompanyConfig,
   runId: number,
   counters: ScrapeCounters,
-  stats: { touchBatches: number; locationCacheSize: number; durationMs: number }
+  stats: {
+    touchBatches: number;
+    locationCacheSize: number;
+    durationMs: number;
+    d1RowsRead?: number | undefined;
+    d1RowsWritten?: number | undefined;
+  }
 ): Promise<ScrapeCompanyResult> {
   const nowIso = deps.clock.nowIso();
   await deps.runs.finish(
@@ -193,6 +199,8 @@ export async function recordCompletedRun(
     touchBatches: stats.touchBatches,
     locationCacheSize: stats.locationCacheSize,
     durationMs: stats.durationMs,
+    ...(stats.d1RowsRead !== undefined ? { d1RowsRead: stats.d1RowsRead } : {}),
+    ...(stats.d1RowsWritten !== undefined ? { d1RowsWritten: stats.d1RowsWritten } : {}),
   });
   return baseResult(company.slug, runId, "complete", counters, stats.durationMs);
 }

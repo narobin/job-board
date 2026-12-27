@@ -21,7 +21,10 @@ import {
 } from "./candidates.ts";
 
 export interface HydrateCandidateDeps {
-  jobsWrite: Pick<JobWriteRepo, "upsertExtracted" | "markDetailFetchFailure">;
+  jobsWrite: Pick<
+    JobWriteRepo,
+    "upsertExtracted" | "touchDetailMetadata" | "markDetailFetchFailure"
+  >;
   rawStore: Pick<RawPayloadStore, "put">;
   queues: Pick<QueueProducers, "hasEnrichQueue" | "sendEnrich">;
   ats: AtsClient;
@@ -34,7 +37,8 @@ export interface HydrationState {
   hasDetailFetcher: boolean;
   nowIso: string;
   seenExternalIds: Set<string>;
-  unchangedIds: number[];
+  recoveryIds: number[];
+  seenLocationIds: Set<number>;
   locationIdCache: Map<string, number>;
 }
 
@@ -50,7 +54,8 @@ export function createHydrationState(
     hasDetailFetcher,
     nowIso,
     seenExternalIds: new Set<string>(),
-    unchangedIds: [],
+    recoveryIds: [],
+    seenLocationIds: new Set<number>(),
     locationIdCache: new Map<string, number>(),
   };
 }
@@ -97,7 +102,7 @@ export async function processCandidate(
 
   if (existing && existing.status === "active" && state.needsExternalDetail && need === "skip") {
     state.seenExternalIds.add(summary.externalId);
-    state.unchangedIds.push(existing.id);
+    if (existing.missed_runs > 0) state.recoveryIds.push(existing.id);
     counters.unchangedCount++;
     return;
   }
@@ -113,7 +118,7 @@ export async function processCandidate(
   ) {
     counters.usCount++;
     state.seenExternalIds.add(summary.externalId);
-    state.unchangedIds.push(existing.id);
+    if (existing.missed_runs > 0) state.recoveryIds.push(existing.id);
     counters.unchangedCount++;
     counters.rawSkippedCount++;
     return;
@@ -174,7 +179,9 @@ export async function processCandidate(
         detailPending = true;
       } else {
         state.seenExternalIds.add(summary.externalId);
-        if (existing) state.unchangedIds.push(existing.id);
+        if (existing && (existing.missed_runs > 0 || existing.status !== "active")) {
+          state.recoveryIds.push(existing.id);
+        }
         counters.unchangedCount++;
         return;
       }
@@ -220,10 +227,14 @@ export async function processCandidate(
     existing &&
     existing.status === "active" &&
     existing.content_hash === extracted.contentHash &&
-    existingMeta.detailPending === detailPending &&
-    !usedDetailFetch
+    existingMeta.detailPending === detailPending
   ) {
-    state.unchangedIds.push(existing.id);
+    if (usedDetailFetch) {
+      await deps.jobsWrite.touchDetailMetadata(existing.id, provenanceMeta);
+    }
+    if (existing.missed_runs > 0) {
+      state.recoveryIds.push(existing.id);
+    }
     counters.unchangedCount++;
     return;
   }
@@ -245,7 +256,7 @@ export async function processCandidate(
     });
   }
 
-  const { jobId, isNew } = await deps.jobsWrite.upsertExtracted({
+  const { jobId, isNew, locationIds } = await deps.jobsWrite.upsertExtracted({
     companySlug: company.slug,
     companyName: company.name,
     job: extracted,
@@ -254,6 +265,9 @@ export async function processCandidate(
     existingId: existing?.id,
     locationIdCache: state.locationIdCache,
   });
+  for (const locId of locationIds) {
+    state.seenLocationIds.add(locId);
+  }
 
   if (isNew) counters.insertedCount++;
   else if (existing && existing.content_hash === extracted.contentHash) counters.unchangedCount++;

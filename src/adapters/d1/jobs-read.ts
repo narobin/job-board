@@ -8,18 +8,108 @@ import type {
   SearchFacets,
   SearchFilters,
 } from "../../shared/types/domain.ts";
+import { recordD1BatchMeta, recordD1Meta, type D1MetricsAccumulator } from "./metrics.ts";
 
+const STUDENT_ROLE_SET = new Set<string>(APP_CONFIG.ingest.defaultUiRoleFilter);
+
+type RollupScope = "all" | "student";
+
+function resolveRollupScope(
+  filters?: Pick<SearchFilters, "roleTypes" | "allRoles" | "includeArchived">
+): RollupScope | null {
+  if (filters?.includeArchived) return null;
+  if (!filters || filters.allRoles || !filters.roleTypes || filters.roleTypes.length === 0) {
+    return "all";
+  }
+  if (filters.roleTypes.length !== STUDENT_ROLE_SET.size) return null;
+  const seen = new Set<string>(filters.roleTypes);
+  if (seen.size !== STUDENT_ROLE_SET.size) return null;
+  for (const r of STUDENT_ROLE_SET) {
+    if (!seen.has(r)) return null;
+  }
+  return "student";
+}
+
+function canUseRollupTotal(filters: SearchFilters): RollupScope | null {
+  const scope = resolveRollupScope(filters);
+  if (!scope) return null;
+  if (
+    filters.q?.trim() ||
+    filters.metro ||
+    filters.term ||
+    filters.degree ||
+    filters.major ||
+    filters.workMode ||
+    filters.clearance ||
+    filters.citizenship ||
+    filters.exportControl ||
+    filters.hasPay ||
+    (filters.postedDays && filters.postedDays > 0)
+  ) {
+    return null;
+  }
+  return scope;
+}
+
+function prepareRollupTotalQuery(
+  db: D1Database,
+  filters: SearchFilters,
+  scope: RollupScope
+): D1PreparedStatement {
+  if (filters.state) {
+    const state = filters.state.toUpperCase();
+    if (filters.company) {
+      if (state === "OH" && scope === "all") {
+        return db
+          .prepare(
+            `SELECT COALESCE(ohio_count, 0) AS cnt FROM company_stats WHERE company_slug = ?`
+          )
+          .bind(filters.company);
+      }
+      return db
+        .prepare(
+          `SELECT COALESCE(count, 0) AS cnt FROM company_facet_counts
+           WHERE company_slug = ? AND scope = ? AND dimension = 'state' AND key = ?`
+        )
+        .bind(filters.company, scope, state);
+    }
+    if (state === "OH" && scope === "all") {
+      return db.prepare(`SELECT COALESCE(SUM(ohio_count), 0) AS cnt FROM company_stats`);
+    }
+    return db
+      .prepare(
+        `SELECT COALESCE(SUM(count), 0) AS cnt FROM company_facet_counts
+         WHERE scope = ? AND dimension = 'state' AND key = ?`
+      )
+      .bind(scope, state);
+  }
+
+  const col = scope === "student" ? "intern_count" : "active_count";
+  if (filters.company) {
+    return db
+      .prepare(`SELECT COALESCE(${col}, 0) AS cnt FROM company_stats WHERE company_slug = ?`)
+      .bind(filters.company);
+  }
+  return db.prepare(`SELECT COALESCE(SUM(${col}), 0) AS cnt FROM company_stats`);
+}
+
+/**
+ * Loads active postings only. Previously archived postings that reappear are
+ * looked up and reactivated via UNIQUE(company_slug, external_id) on upsert.
+ */
 async function getCompanyJobsMap(
   db: D1Database,
-  companySlug: string
+  companySlug: string,
+  metrics?: D1MetricsAccumulator
 ): Promise<Map<string, ExistingJobState>> {
   const res = await db
     .prepare(
       `SELECT id, external_id, content_hash, status, r2_key, missed_runs, extraction_meta_json
-       FROM jobs WHERE company_slug = ?`
+       FROM jobs WHERE company_slug = ? AND status = 'active'`
     )
     .bind(companySlug)
     .all<ExistingJobState>();
+  recordD1Meta(metrics, res.meta);
 
   const map = new Map<string, ExistingJobState>();
   for (const row of res.results) {
@@ -30,7 +120,8 @@ async function getCompanyJobsMap(
 
 async function listReparseCandidates(
   db: D1Database,
-  companySlug: string
+  companySlug: string,
+  metrics?: D1MetricsAccumulator
 ): Promise<ReparseCandidateRow[]> {
   const rows = await db
     .prepare(
@@ -40,6 +131,7 @@ async function listReparseCandidates(
     )
     .bind(companySlug)
     .all<ReparseCandidateRow>();
+  recordD1Meta(metrics, rows.meta);
   return rows.results;
 }
 
@@ -101,22 +193,27 @@ async function searchJobs(
   }
 
   if (filters.state) {
-    where.push(
-      `EXISTS (
-        SELECT 1 FROM job_locations jl
-        JOIN locations l ON l.id = jl.location_id
-        WHERE jl.job_id = j.id AND l.state = ?
-      )`
-    );
-    params.push(filters.state.toUpperCase());
+    const stateUpper = filters.state.toUpperCase();
+    if (stateUpper === "OH") {
+      where.push("j.has_ohio = 1");
+    } else {
+      where.push(
+        `j.id IN (
+          SELECT jl.job_id FROM job_locations jl
+          JOIN locations l ON l.id = jl.location_id
+          WHERE l.state = ?
+        )`
+      );
+      params.push(stateUpper);
+    }
   }
 
   if (filters.metro) {
     where.push(
-      `EXISTS (
-        SELECT 1 FROM job_locations jl
+      `j.id IN (
+        SELECT jl.job_id FROM job_locations jl
         JOIN locations l ON l.id = jl.location_id
-        WHERE jl.job_id = j.id AND l.metro_area = ?
+        WHERE l.metro_area = ?
       )`
     );
     params.push(filters.metro);
@@ -188,8 +285,6 @@ async function searchJobs(
         ? "ORDER BY COALESCE(j.pay_max, j.pay_min, -1) DESC, COALESCE(j.posted_at, j.first_seen_at) DESC"
         : "ORDER BY COALESCE(j.posted_at, j.first_seen_at) DESC, j.id DESC";
 
-  const countSql = `SELECT COUNT(*) AS cnt ${fromSql} ${whereSql}`;
-
   const snippetSelect = usingFts
     ? "snippet(jobs_fts, 6, '<mark>', '</mark>', '…', 24) AS highlighted_snippet"
     : "NULL AS highlighted_snippet";
@@ -210,15 +305,51 @@ async function searchJobs(
     LIMIT ? OFFSET ?
   `;
 
+  const rollupScope = canUseRollupTotal(filters);
+  if (rollupScope) {
+    const [countRes, dataRes] = await db.batch<JobListItem & { cnt?: number }>([
+      prepareRollupTotalQuery(db, filters, rollupScope),
+      db.prepare(dataSql).bind(...params, pageSize, offset),
+    ]);
+    return {
+      items: dataRes?.results ?? [],
+      total: countRes?.results[0]?.cnt ?? 0,
+      page,
+      pageSize,
+    };
+  }
+
+  if (page === 1) {
+    const dataRes = await db
+      .prepare(dataSql)
+      .bind(...params, pageSize + 1, offset)
+      .all<JobListItem>();
+    if (dataRes.results.length <= pageSize) {
+      return { items: dataRes.results, total: dataRes.results.length, page, pageSize };
+    }
+    const countRow = await db
+      .prepare(`SELECT COUNT(*) AS cnt ${fromSql} ${whereSql}`)
+      .bind(...params)
+      .first<{ cnt: number }>();
+    return {
+      items: dataRes.results.slice(0, pageSize),
+      total: countRow?.cnt ?? dataRes.results.length,
+      page,
+      pageSize,
+    };
+  }
+
   const [countRes, dataRes] = await db.batch<JobListItem & { cnt?: number }>([
-    db.prepare(countSql).bind(...params),
+    db.prepare(`SELECT COUNT(*) AS cnt ${fromSql} ${whereSql}`).bind(...params),
     db.prepare(dataSql).bind(...params, pageSize, offset),
   ]);
 
-  const total = countRes?.results[0]?.cnt ?? 0;
-  const items: JobListItem[] = dataRes?.results ?? [];
-
-  return { items, total, page, pageSize };
+  return {
+    items: dataRes?.results ?? [],
+    total: countRes?.results[0]?.cnt ?? 0,
+    page,
+    pageSize,
+  };
 }
 
 function rowString(row: Record<string, unknown>, key: string): string {
@@ -236,6 +367,139 @@ function rowNumber(row: Record<string, unknown>, key: string): number {
   return typeof val === "number" ? val : 0;
 }
 
+async function getRollupFacets(
+  db: D1Database,
+  scope: RollupScope,
+  options?: {
+    mode?: "all" | "ui" | undefined;
+    includeOhioMetros?: boolean | undefined;
+  }
+): Promise<SearchFacets> {
+  const mode = options?.mode ?? "all";
+  const wantOhioMetros = mode === "all" || Boolean(options?.includeOhioMetros);
+  const companyCountCol = scope === "student" ? "intern_count" : "active_count";
+
+  const stmts: D1PreparedStatement[] = [
+    db
+      .prepare(
+        `SELECT key AS state, SUM(count) AS count
+         FROM company_facet_counts
+         WHERE scope = ? AND dimension = 'state'
+         GROUP BY key
+         ORDER BY CASE WHEN key = 'OH' THEN 0 ELSE 1 END, count DESC`
+      )
+      .bind(scope),
+    db.prepare(
+      `SELECT c.slug, c.name, COALESCE(cs.${companyCountCol}, 0) AS count
+       FROM companies c
+       LEFT JOIN company_stats cs ON cs.company_slug = c.slug
+       ORDER BY count DESC, c.name ASC`
+    ),
+  ];
+
+  let ohioMetrosIdx = -1;
+  if (wantOhioMetros) {
+    ohioMetrosIdx = stmts.length;
+    stmts.push(
+      db
+        .prepare(
+          `SELECT key AS metro_area, SUM(count) AS count
+           FROM company_facet_counts
+           WHERE scope = ? AND dimension = 'ohio_metro'
+           GROUP BY key
+           ORDER BY count DESC`
+        )
+        .bind(scope)
+    );
+  }
+
+  let termsIdx = -1;
+  let degreesIdx = -1;
+  let majorsIdx = -1;
+  let roleTypesIdx = -1;
+  if (mode === "all") {
+    termsIdx = stmts.length;
+    stmts.push(
+      db
+        .prepare(
+          `SELECT key AS term, SUM(count) AS count
+           FROM company_facet_counts
+           WHERE scope = ? AND dimension = 'term'
+           GROUP BY key
+           ORDER BY count DESC`
+        )
+        .bind(scope)
+    );
+    degreesIdx = stmts.length;
+    stmts.push(
+      db
+        .prepare(
+          `SELECT key AS degree_level, SUM(count) AS count
+           FROM company_facet_counts
+           WHERE scope = ? AND dimension = 'degree'
+           GROUP BY key
+           ORDER BY count DESC`
+        )
+        .bind(scope)
+    );
+    majorsIdx = stmts.length;
+    stmts.push(
+      db
+        .prepare(
+          `SELECT key AS major, SUM(count) AS count
+           FROM company_facet_counts
+           WHERE scope = ? AND dimension = 'major'
+           GROUP BY key
+           ORDER BY count DESC`
+        )
+        .bind(scope)
+    );
+    roleTypesIdx = stmts.length;
+    stmts.push(
+      db.prepare(
+        `SELECT key AS role_type, SUM(count) AS count
+         FROM company_facet_counts
+         WHERE scope = 'all' AND dimension = 'role_type'
+         GROUP BY key
+         ORDER BY count DESC`
+      )
+    );
+  }
+
+  const results = await db.batch<Record<string, unknown>>(stmts);
+  const rowsAt = (idx: number): Record<string, unknown>[] =>
+    idx >= 0 ? (results[idx]?.results ?? []) : [];
+
+  return {
+    states: rowsAt(0).map((r) => ({ state: rowString(r, "state"), count: rowNumber(r, "count") })),
+    companies: rowsAt(1).map((r) => ({
+      slug: rowString(r, "slug"),
+      name: rowString(r, "name"),
+      count: rowNumber(r, "count"),
+    })),
+    ohioMetros: rowsAt(ohioMetrosIdx).map((r) => ({
+      metro_area: rowString(r, "metro_area"),
+      count: rowNumber(r, "count"),
+    })),
+    terms: rowsAt(termsIdx).map((r) => ({
+      term: rowString(r, "term"),
+      count: rowNumber(r, "count"),
+    })),
+    degrees: rowsAt(degreesIdx).map((r) => ({
+      degree_level: rowString(r, "degree_level"),
+      count: rowNumber(r, "count"),
+    })),
+    majors: rowsAt(majorsIdx).map((r) => ({
+      major: rowString(r, "major"),
+      count: rowNumber(r, "count"),
+    })),
+    roleTypes: rowsAt(roleTypesIdx).map((r) => ({
+      role_type: rowString(r, "role_type"),
+      count: rowNumber(r, "count"),
+    })),
+  };
+}
+
 async function getSearchFacets(
   db: D1Database,
   filters?: Pick<SearchFilters, "roleTypes" | "allRoles" | "includeArchived">,
@@ -244,6 +508,11 @@ async function getSearchFacets(
     includeOhioMetros?: boolean | undefined;
   }
 ): Promise<SearchFacets> {
+  const rollupScope = resolveRollupScope(filters);
+  if (rollupScope) {
+    return getRollupFacets(db, rollupScope, options);
+  }
+
   const statusCond = filters?.includeArchived ? "1=1" : "j.status = 'active'";
   const roleCondParams: string[] = [];
   let roleCond = "";
@@ -388,7 +657,12 @@ async function getSearchFacets(
 
 async function getJobDetailById(db: D1Database, id: number): Promise<JobDetailRecord | null> {
   const row = await db
-    .prepare(`SELECT j.* FROM jobs j WHERE j.id = ?`)
+    .prepare(
+      `SELECT j.*, c.last_scraped_at AS company_last_scraped_at
+       FROM jobs j
+       LEFT JOIN companies c ON c.slug = j.company_slug
+       WHERE j.id = ?`
+    )
     .bind(id)
     .first<Omit<JobDetailRecord, "locations" | "terms" | "degrees" | "majors">>();
 
@@ -411,6 +685,7 @@ async function getJobDetailById(db: D1Database, id: number): Promise<JobDetailRe
     db.prepare(`SELECT degree_level FROM job_degree_levels WHERE job_id = ?`).bind(id),
     db.prepare(`SELECT major FROM job_majors WHERE job_id = ? ORDER BY major ASC`).bind(id),
   ]);
+  recordD1BatchMeta(undefined, [locsRes, termsRes, degreesRes, majorsRes]);
 
   return {
     ...row,
@@ -434,10 +709,10 @@ async function getJobDetailById(db: D1Database, id: number): Promise<JobDetailRe
   };
 }
 
-export function createJobReadRepo(db: D1Database): JobReadRepo {
+export function createJobReadRepo(db: D1Database, metrics?: D1MetricsAccumulator): JobReadRepo {
   return {
-    getCompanyJobsMap: (slug) => getCompanyJobsMap(db, slug),
-    listReparseCandidates: (slug) => listReparseCandidates(db, slug),
+    getCompanyJobsMap: (slug) => getCompanyJobsMap(db, slug, metrics),
+    listReparseCandidates: (slug) => listReparseCandidates(db, slug, metrics),
     search: (filters) => searchJobs(db, filters),
     getFacets: (filters, options) => getSearchFacets(db, filters, options),
     getDetailById: (id) => getJobDetailById(db, id),

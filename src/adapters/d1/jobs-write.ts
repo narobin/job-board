@@ -4,17 +4,26 @@ import type {
   ArchiveMissedResult,
   EnrichmentDbPatch,
   JobWriteRepo,
+  UpsertJobResult,
 } from "../../shared/types/deps.ts";
 import type {
   ExistingJobState,
   ExtractedJob,
   NormalizedLocation,
 } from "../../shared/types/domain.ts";
+import { recordD1BatchMeta, recordD1Meta, type D1MetricsAccumulator } from "./metrics.ts";
+import { refreshCompanyRollups } from "./rollups.ts";
 
+/**
+ * Only resets jobs that previously missed a run or were archived.
+ * Healthy active rows with `missed_runs = 0` are intentionally untouched to
+ * avoid rewriting the row and every status-bearing index on every scrape.
+ */
 async function touchUnchangedJobs(
   db: D1Database,
   jobIds: number[],
-  seenAt: string
+  seenAt: string,
+  metrics?: D1MetricsAccumulator
 ): Promise<number> {
   if (jobIds.length === 0) return 0;
   const stmts: D1PreparedStatement[] = [];
@@ -29,72 +38,390 @@ async function touchUnchangedJobs(
             missed_runs = 0,
             status = 'active',
             archived_at = NULL
-           WHERE id IN (${placeholders})`
+           WHERE id IN (${placeholders})
+             AND (missed_runs > 0 OR status != 'active')`
         )
         .bind(seenAt, ...chunk)
     );
   }
-  await db.batch(stmts);
+  const results = await db.batch(stmts);
+  recordD1BatchMeta(metrics, results);
   return stmts.length;
 }
 
+async function touchDetailMetadata(
+  db: D1Database,
+  jobId: number,
+  extractionMeta: Record<string, unknown>,
+  metrics?: D1MetricsAccumulator
+): Promise<void> {
+  const res = await db
+    .prepare(`UPDATE jobs SET extraction_meta_json = ? WHERE id = ?`)
+    .bind(JSON.stringify(extractionMeta), jobId)
+    .run();
+  recordD1Meta(metrics, res.meta);
+}
+
+interface ExistingLocationRow {
+  id: number;
+  canonical_key: string;
+  city: string | null;
+  state: string | null;
+  metro_area: string | null;
+}
+
+/**
+ * Read-first canonical location resolver: avoids unconditional ON CONFLICT DO UPDATE
+ * writes (table + secondary indexes) for cities that already exist unchanged.
+ */
 async function ensureCanonicalLocations(
   db: D1Database,
   locations: NormalizedLocation[],
-  cache?: Map<string, number>
+  cache?: Map<string, number>,
+  metrics?: D1MetricsAccumulator
 ): Promise<Map<string, number>> {
   const idMap = new Map<string, number>();
   if (locations.length === 0) return idMap;
 
-  const missing: NormalizedLocation[] = [];
+  const missingByKey = new Map<string, NormalizedLocation>();
   for (const loc of locations) {
     const cached = cache?.get(loc.canonicalKey);
     if (cached !== undefined) {
       idMap.set(loc.canonicalKey, cached);
-    } else {
-      missing.push(loc);
+    } else if (!missingByKey.has(loc.canonicalKey)) {
+      missingByKey.set(loc.canonicalKey, loc);
     }
   }
-  if (missing.length === 0) return idMap;
+  if (missingByKey.size === 0) return idMap;
 
-  const insertStmts = missing.map((loc) =>
-    db
-      .prepare(
-        `INSERT INTO locations (canonical_key, city, state, country, metro_area, display_name, is_us, is_remote)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-         ON CONFLICT(canonical_key) DO UPDATE SET
-           city = COALESCE(excluded.city, locations.city),
-           state = COALESCE(excluded.state, locations.state),
-           metro_area = COALESCE(excluded.metro_area, locations.metro_area),
-           display_name = excluded.display_name,
-           is_us = excluded.is_us,
-           is_remote = excluded.is_remote`
-      )
-      .bind(
-        loc.canonicalKey,
-        loc.city,
-        loc.state,
-        loc.country,
-        loc.metroArea,
-        loc.displayName,
-        loc.isUs ? 1 : 0,
-        loc.isRemote ? 1 : 0
-      )
-  );
-  await db.batch(insertStmts);
-
-  const keys = missing.map((l) => l.canonicalKey);
-  const placeholders = keys.map(() => "?").join(", ");
-  const fetched = await db
-    .prepare(`SELECT id, canonical_key FROM locations WHERE canonical_key IN (${placeholders})`)
-    .bind(...keys)
-    .all<{ id: number; canonical_key: string }>();
-
-  for (const row of fetched.results) {
-    idMap.set(row.canonical_key, row.id);
-    cache?.set(row.canonical_key, row.id);
+  const chunkSize = APP_CONFIG.db.inClauseChunkSize;
+  const missingKeys = [...missingByKey.keys()];
+  const selectStmts: D1PreparedStatement[] = [];
+  for (let i = 0; i < missingKeys.length; i += chunkSize) {
+    const chunk = missingKeys.slice(i, i + chunkSize);
+    const placeholders = chunk.map(() => "?").join(", ");
+    selectStmts.push(
+      db
+        .prepare(
+          `SELECT id, canonical_key, city, state, metro_area
+           FROM locations WHERE canonical_key IN (${placeholders})`
+        )
+        .bind(...chunk)
+    );
   }
+
+  const existingByKey = new Map<string, ExistingLocationRow>();
+  const selectResults = await db.batch<ExistingLocationRow>(selectStmts);
+  recordD1BatchMeta(metrics, selectResults);
+  for (const res of selectResults) {
+    for (const row of res.results) {
+      existingByKey.set(row.canonical_key, row);
+      idMap.set(row.canonical_key, row.id);
+      cache?.set(row.canonical_key, row.id);
+    }
+  }
+
+  const toInsert: NormalizedLocation[] = [];
+  const toEnrich: Array<{ id: number; loc: NormalizedLocation }> = [];
+  for (const [key, loc] of missingByKey) {
+    const existing = existingByKey.get(key);
+    if (!existing) {
+      toInsert.push(loc);
+    } else if (
+      (existing.city === null && loc.city !== null) ||
+      (existing.state === null && loc.state !== null) ||
+      (existing.metro_area === null && loc.metroArea !== null)
+    ) {
+      toEnrich.push({ id: existing.id, loc });
+    }
+  }
+
+  const writeStmts: D1PreparedStatement[] = [];
+  for (const loc of toInsert) {
+    writeStmts.push(
+      db
+        .prepare(
+          `INSERT INTO locations (canonical_key, city, state, country, metro_area, display_name, is_us, is_remote)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT(canonical_key) DO NOTHING`
+        )
+        .bind(
+          loc.canonicalKey,
+          loc.city,
+          loc.state,
+          loc.country,
+          loc.metroArea,
+          loc.displayName,
+          loc.isUs ? 1 : 0,
+          loc.isRemote ? 1 : 0
+        )
+    );
+  }
+  for (const { id, loc } of toEnrich) {
+    writeStmts.push(
+      db
+        .prepare(
+          `UPDATE locations SET
+             city = COALESCE(city, ?),
+             state = COALESCE(state, ?),
+             metro_area = COALESCE(metro_area, ?)
+           WHERE id = ?`
+        )
+        .bind(loc.city, loc.state, loc.metroArea, id)
+    );
+  }
+  if (writeStmts.length > 0) {
+    for (let i = 0; i < writeStmts.length; i += chunkSize) {
+      const writeRes = await db.batch(writeStmts.slice(i, i + chunkSize));
+      recordD1BatchMeta(metrics, writeRes);
+    }
+  }
+
+  if (toInsert.length > 0) {
+    const insertKeys = toInsert.map((l) => l.canonicalKey);
+    const refetchStmts: D1PreparedStatement[] = [];
+    for (let i = 0; i < insertKeys.length; i += chunkSize) {
+      const chunk = insertKeys.slice(i, i + chunkSize);
+      const placeholders = chunk.map(() => "?").join(", ");
+      refetchStmts.push(
+        db
+          .prepare(
+            `SELECT id, canonical_key FROM locations WHERE canonical_key IN (${placeholders})`
+          )
+          .bind(...chunk)
+      );
+    }
+    const fetched = await db.batch<{ id: number; canonical_key: string }>(refetchStmts);
+    recordD1BatchMeta(metrics, fetched);
+    for (const res of fetched) {
+      for (const row of res.results) {
+        idMap.set(row.canonical_key, row.id);
+        cache?.set(row.canonical_key, row.id);
+      }
+    }
+  }
+
   return idMap;
+}
+
+async function recordCompanyLocations(
+  db: D1Database,
+  companySlug: string,
+  locationIds: number[],
+  seenAt: string,
+  metrics?: D1MetricsAccumulator
+): Promise<number> {
+  const uniqueIds = [...new Set(locationIds)];
+  if (uniqueIds.length === 0) return 0;
+
+  const chunkSize = APP_CONFIG.db.inClauseChunkSize;
+  const selectStmts: D1PreparedStatement[] = [];
+  for (let i = 0; i < uniqueIds.length; i += chunkSize) {
+    const chunk = uniqueIds.slice(i, i + chunkSize);
+    const placeholders = chunk.map(() => "?").join(", ");
+    selectStmts.push(
+      db
+        .prepare(
+          `SELECT location_id, source FROM company_locations
+           WHERE company_slug = ? AND location_id IN (${placeholders})`
+        )
+        .bind(companySlug, ...chunk)
+    );
+  }
+
+  const existing = new Map<number, string>();
+  const selectResults = await db.batch<{ location_id: number; source: string }>(selectStmts);
+  recordD1BatchMeta(metrics, selectResults);
+  for (const res of selectResults) {
+    for (const row of res.results) {
+      existing.set(row.location_id, row.source);
+    }
+  }
+
+  const writeStmts: D1PreparedStatement[] = [];
+  for (const locId of uniqueIds) {
+    const source = existing.get(locId);
+    if (source === undefined) {
+      writeStmts.push(
+        db
+          .prepare(
+            `INSERT OR IGNORE INTO company_locations (company_slug, location_id, source, first_seen_at, last_seen_at)
+             VALUES (?, ?, 'scraped', ?, ?)`
+          )
+          .bind(companySlug, locId, seenAt, seenAt)
+      );
+    } else if (source === "seed") {
+      writeStmts.push(
+        db
+          .prepare(
+            `UPDATE company_locations SET source = 'both', last_seen_at = ?
+             WHERE company_slug = ? AND location_id = ? AND source = 'seed'`
+          )
+          .bind(seenAt, companySlug, locId)
+      );
+    }
+  }
+
+  if (writeStmts.length > 0) {
+    for (let i = 0; i < writeStmts.length; i += chunkSize) {
+      const writeRes = await db.batch(writeStmts.slice(i, i + chunkSize));
+      recordD1BatchMeta(metrics, writeRes);
+    }
+  }
+  return writeStmts.length;
+}
+
+function buildJoinDiffStatements(
+  db: D1Database,
+  jobId: number,
+  job: ExtractedJob,
+  locationEntries: Array<{ locId: number; raw: string }>,
+  existing?: {
+    locations: Map<number, string>;
+    terms: Set<string>;
+    degrees: Set<string>;
+    majors: Set<string>;
+  }
+): D1PreparedStatement[] {
+  const stmts: D1PreparedStatement[] = [];
+
+  const nextLocations = new Map<number, string>();
+  for (const entry of locationEntries) {
+    if (!nextLocations.has(entry.locId)) nextLocations.set(entry.locId, entry.raw);
+  }
+  if (existing) {
+    for (const locId of existing.locations.keys()) {
+      if (!nextLocations.has(locId)) {
+        stmts.push(
+          db
+            .prepare(`DELETE FROM job_locations WHERE job_id = ? AND location_id = ?`)
+            .bind(jobId, locId)
+        );
+      }
+    }
+    for (const [locId, raw] of nextLocations) {
+      const prevRaw = existing.locations.get(locId);
+      if (prevRaw === undefined) {
+        stmts.push(
+          db
+            .prepare(
+              `INSERT OR IGNORE INTO job_locations (job_id, location_id, location_raw) VALUES (?, ?, ?)`
+            )
+            .bind(jobId, locId, raw)
+        );
+      } else if (prevRaw !== raw) {
+        stmts.push(
+          db
+            .prepare(
+              `UPDATE job_locations SET location_raw = ? WHERE job_id = ? AND location_id = ?`
+            )
+            .bind(raw, jobId, locId)
+        );
+      }
+    }
+  } else {
+    for (const [locId, raw] of nextLocations) {
+      stmts.push(
+        db
+          .prepare(
+            `INSERT OR IGNORE INTO job_locations (job_id, location_id, location_raw) VALUES (?, ?, ?)`
+          )
+          .bind(jobId, locId, raw)
+      );
+    }
+  }
+
+  const nextTerms = new Map<string, { term: string; year: number }>();
+  for (const t of job.terms) {
+    nextTerms.set(`${t.term}\0${t.year}`, t);
+  }
+  if (existing) {
+    for (const key of existing.terms) {
+      if (!nextTerms.has(key)) {
+        const [term = "", yearStr = "0"] = key.split("\0");
+        stmts.push(
+          db
+            .prepare(`DELETE FROM job_terms WHERE job_id = ? AND term = ? AND year = ?`)
+            .bind(jobId, term, Number.parseInt(yearStr, 10))
+        );
+      }
+    }
+    for (const [key, t] of nextTerms) {
+      if (!existing.terms.has(key)) {
+        stmts.push(
+          db
+            .prepare(`INSERT OR IGNORE INTO job_terms (job_id, term, year) VALUES (?, ?, ?)`)
+            .bind(jobId, t.term, t.year)
+        );
+      }
+    }
+  } else {
+    for (const t of nextTerms.values()) {
+      stmts.push(
+        db
+          .prepare(`INSERT OR IGNORE INTO job_terms (job_id, term, year) VALUES (?, ?, ?)`)
+          .bind(jobId, t.term, t.year)
+      );
+    }
+  }
+
+  const nextDegrees = new Set<string>(job.degreeLevels);
+  if (existing) {
+    for (const d of existing.degrees) {
+      if (!nextDegrees.has(d)) {
+        stmts.push(
+          db
+            .prepare(`DELETE FROM job_degree_levels WHERE job_id = ? AND degree_level = ?`)
+            .bind(jobId, d)
+        );
+      }
+    }
+    for (const d of nextDegrees) {
+      if (!existing.degrees.has(d)) {
+        stmts.push(
+          db
+            .prepare(`INSERT OR IGNORE INTO job_degree_levels (job_id, degree_level) VALUES (?, ?)`)
+            .bind(jobId, d)
+        );
+      }
+    }
+  } else {
+    for (const d of nextDegrees) {
+      stmts.push(
+        db
+          .prepare(`INSERT OR IGNORE INTO job_degree_levels (job_id, degree_level) VALUES (?, ?)`)
+          .bind(jobId, d)
+      );
+    }
+  }
+
+  const nextMajors = new Set<string>(job.majors);
+  if (existing) {
+    for (const m of existing.majors) {
+      if (!nextMajors.has(m)) {
+        stmts.push(
+          db.prepare(`DELETE FROM job_majors WHERE job_id = ? AND major = ?`).bind(jobId, m)
+        );
+      }
+    }
+    for (const m of nextMajors) {
+      if (!existing.majors.has(m)) {
+        stmts.push(
+          db
+            .prepare(`INSERT OR IGNORE INTO job_majors (job_id, major) VALUES (?, ?)`)
+            .bind(jobId, m)
+        );
+      }
+    }
+  } else {
+    for (const m of nextMajors) {
+      stmts.push(
+        db.prepare(`INSERT OR IGNORE INTO job_majors (job_id, major) VALUES (?, ?)`).bind(jobId, m)
+      );
+    }
+  }
+
+  return stmts;
 }
 
 async function upsertExtractedJob(
@@ -107,8 +434,10 @@ async function upsertExtractedJob(
   options?: {
     existingId?: number | undefined;
     locationIdCache?: Map<string, number> | undefined;
+    metrics?: D1MetricsAccumulator | undefined;
   }
-): Promise<{ jobId: number; isNew: boolean }> {
+): Promise<UpsertJobResult> {
+  const metrics = options?.metrics;
   let existingId = options?.existingId;
   if (existingId === undefined) {
     const existing = await db
@@ -189,10 +518,11 @@ async function upsertExtractedJob(
         JSON.stringify(job.provenance)
       )
       .run();
+    recordD1Meta(metrics, res.meta);
     jobId = res.meta.last_row_id;
   } else {
     jobId = existingId;
-    await db
+    const res = await db
       .prepare(
         `UPDATE jobs SET
           company_name = ?,
@@ -268,71 +598,78 @@ async function upsertExtractedJob(
         jobId
       )
       .run();
+    recordD1Meta(metrics, res.meta);
   }
 
-  // Upsert canonical locations & refresh join tables cleanly
-  const locationIdMap = await ensureCanonicalLocations(db, job.locations, options?.locationIdCache);
-  const joinStmts: D1PreparedStatement[] = isNew
-    ? []
-    : [
-        db.prepare(`DELETE FROM job_locations WHERE job_id = ?`).bind(jobId),
-        db.prepare(`DELETE FROM job_terms WHERE job_id = ?`).bind(jobId),
-        db.prepare(`DELETE FROM job_degree_levels WHERE job_id = ?`).bind(jobId),
-        db.prepare(`DELETE FROM job_majors WHERE job_id = ?`).bind(jobId),
-      ];
-
+  const locationIdMap = await ensureCanonicalLocations(
+    db,
+    job.locations,
+    options?.locationIdCache,
+    metrics
+  );
+  const locationEntries: Array<{ locId: number; raw: string }> = [];
+  const locationIds: number[] = [];
   for (const loc of job.locations) {
     const locId = locationIdMap.get(loc.canonicalKey);
     if (locId !== undefined) {
-      joinStmts.push(
-        db
-          .prepare(
-            `INSERT OR IGNORE INTO job_locations (job_id, location_id, location_raw) VALUES (?, ?, ?)`
-          )
-          .bind(jobId, locId, loc.raw)
-      );
-      joinStmts.push(
-        db
-          .prepare(
-            `INSERT INTO company_locations (company_slug, location_id, source, first_seen_at, last_seen_at)
-             VALUES (?, ?, 'scraped', ?, ?)
-             ON CONFLICT(company_slug, location_id) DO UPDATE SET
-               source = CASE WHEN company_locations.source = 'seed' THEN 'both' ELSE company_locations.source END,
-               last_seen_at = excluded.last_seen_at`
-          )
-          .bind(companySlug, locId, seenAt, seenAt)
-      );
+      locationEntries.push({ locId, raw: loc.raw });
+      locationIds.push(locId);
     }
   }
 
-  for (const term of job.terms) {
-    joinStmts.push(
+  let existingJoins:
+    | {
+        locations: Map<number, string>;
+        terms: Set<string>;
+        degrees: Set<string>;
+        majors: Set<string>;
+      }
+    | undefined;
+  if (!isNew) {
+    const [locsRes, termsRes, degRes, majRes] = await db.batch<Record<string, unknown>>([
       db
-        .prepare(`INSERT OR IGNORE INTO job_terms (job_id, term, year) VALUES (?, ?, ?)`)
-        .bind(jobId, term.term, term.year)
-    );
+        .prepare(`SELECT location_id, location_raw FROM job_locations WHERE job_id = ?`)
+        .bind(jobId),
+      db.prepare(`SELECT term, year FROM job_terms WHERE job_id = ?`).bind(jobId),
+      db.prepare(`SELECT degree_level FROM job_degree_levels WHERE job_id = ?`).bind(jobId),
+      db.prepare(`SELECT major FROM job_majors WHERE job_id = ?`).bind(jobId),
+    ]);
+    recordD1BatchMeta(metrics, [locsRes, termsRes, degRes, majRes]);
+
+    const locations = new Map<number, string>();
+    for (const r of locsRes?.results ?? []) {
+      const id = r["location_id"];
+      const raw = r["location_raw"];
+      if (typeof id === "number" && typeof raw === "string") locations.set(id, raw);
+    }
+    const terms = new Set<string>();
+    for (const r of termsRes?.results ?? []) {
+      const term = r["term"];
+      const year = r["year"];
+      if (typeof term === "string" && typeof year === "number") terms.add(`${term}\0${year}`);
+    }
+    const degrees = new Set<string>();
+    for (const r of degRes?.results ?? []) {
+      const d = r["degree_level"];
+      if (typeof d === "string") degrees.add(d);
+    }
+    const majors = new Set<string>();
+    for (const r of majRes?.results ?? []) {
+      const m = r["major"];
+      if (typeof m === "string") majors.add(m);
+    }
+    existingJoins = { locations, terms, degrees, majors };
   }
 
-  for (const degree of job.degreeLevels) {
-    joinStmts.push(
-      db
-        .prepare(`INSERT OR IGNORE INTO job_degree_levels (job_id, degree_level) VALUES (?, ?)`)
-        .bind(jobId, degree)
-    );
-  }
-
-  for (const major of job.majors) {
-    joinStmts.push(
-      db
-        .prepare(`INSERT OR IGNORE INTO job_majors (job_id, major) VALUES (?, ?)`)
-        .bind(jobId, major)
-    );
-  }
-
+  const joinStmts = buildJoinDiffStatements(db, jobId, job, locationEntries, existingJoins);
   if (joinStmts.length > 0) {
-    await db.batch(joinStmts);
+    const chunkSize = APP_CONFIG.db.inClauseChunkSize;
+    for (let i = 0; i < joinStmts.length; i += chunkSize) {
+      const joinRes = await db.batch(joinStmts.slice(i, i + chunkSize));
+      recordD1BatchMeta(metrics, joinRes);
+    }
   }
-  return { jobId, isNew };
+  return { jobId, isNew, locationIds };
 }
 
 /**
@@ -345,7 +682,8 @@ async function applyMissedRunsAndArchive(
   seenExternalIds: Set<string>,
   threshold: number,
   nowIso: string,
-  existingJobs?: ExistingJobState[]
+  existingJobs?: ExistingJobState[],
+  metrics?: D1MetricsAccumulator
 ): Promise<ArchiveMissedResult> {
   const activeRows = existingJobs
     ? existingJobs.filter((r) => r.status === "active")
@@ -359,7 +697,6 @@ async function applyMissedRunsAndArchive(
           .all<{ id: number; external_id: string; r2_key: string | null; missed_runs: number }>()
       ).results;
 
-  const now = nowIso;
   const updateStmts: D1PreparedStatement[] = [];
   const r2KeysToDelete: string[] = [];
   let archivedCount = 0;
@@ -380,7 +717,7 @@ async function applyMissedRunsAndArchive(
               r2_key = NULL
              WHERE id = ?`
           )
-          .bind(nextMissed, now, row.id)
+          .bind(nextMissed, nowIso, row.id)
       );
     } else {
       updateStmts.push(
@@ -390,34 +727,34 @@ async function applyMissedRunsAndArchive(
   }
 
   for (let i = 0; i < updateStmts.length; i += 100) {
-    await db.batch(updateStmts.slice(i, i + 100));
+    const res = await db.batch(updateStmts.slice(i, i + 100));
+    recordD1BatchMeta(metrics, res);
   }
 
   return { archivedCount, r2KeysToDelete };
 }
 
-/**
- * Sanitizes user search text into a safe FTS5 MATCH query.
- */
-
 async function markJobDetailFetchFailure(
   db: D1Database,
   jobId: number,
   seenAt: string,
-  extractionMeta: Record<string, unknown>
+  extractionMeta: Record<string, unknown>,
+  metrics?: D1MetricsAccumulator
 ): Promise<void> {
-  await db
+  const res = await db
     .prepare(
       `UPDATE jobs SET last_seen_at = ?, missed_runs = 0, extraction_meta_json = ? WHERE id = ?`
     )
     .bind(seenAt, JSON.stringify(extractionMeta), jobId)
     .run();
+  recordD1Meta(metrics, res.meta);
 }
 
 async function applyJobEnrichmentPatch(
   db: D1Database,
   jobId: number,
-  patch: EnrichmentDbPatch
+  patch: EnrichmentDbPatch,
+  metrics?: D1MetricsAccumulator
 ): Promise<void> {
   const updates: string[] = [];
   const params: unknown[] = [];
@@ -449,13 +786,14 @@ async function applyJobEnrichmentPatch(
   params.push(JSON.stringify(patch.provenance));
   params.push(jobId);
 
-  await db
+  const res = await db
     .prepare(`UPDATE jobs SET ${updates.join(", ")} WHERE id = ?`)
     .bind(...params)
     .run();
+  recordD1Meta(metrics, res.meta);
 }
 
-export function createJobWriteRepo(db: D1Database): JobWriteRepo {
+export function createJobWriteRepo(db: D1Database, metrics?: D1MetricsAccumulator): JobWriteRepo {
   return {
     upsertExtracted: (input) =>
       upsertExtractedJob(
@@ -468,13 +806,27 @@ export function createJobWriteRepo(db: D1Database): JobWriteRepo {
         {
           existingId: input.existingId,
           locationIdCache: input.locationIdCache,
+          metrics,
         }
       ),
-    touchUnchanged: (ids, seenAt) => touchUnchangedJobs(db, ids, seenAt),
+    touchUnchanged: (ids, seenAt) => touchUnchangedJobs(db, ids, seenAt, metrics),
+    touchDetailMetadata: (id, extractionMeta) =>
+      touchDetailMetadata(db, id, extractionMeta, metrics),
     markDetailFetchFailure: (id, seenAt, extractionMeta) =>
-      markJobDetailFetchFailure(db, id, seenAt, extractionMeta),
+      markJobDetailFetchFailure(db, id, seenAt, extractionMeta, metrics),
+    recordCompanyLocations: (slug, locationIds, seenAt) =>
+      recordCompanyLocations(db, slug, locationIds, seenAt, metrics),
+    refreshCompanyRollups: (slug, nowIso) => refreshCompanyRollups(db, slug, nowIso, metrics),
     applyMissedRuns: (slug, seenExternalIds, threshold, nowIso, existingJobs) =>
-      applyMissedRunsAndArchive(db, slug, seenExternalIds, threshold, nowIso, existingJobs),
-    applyEnrichmentPatch: (jobId, patch) => applyJobEnrichmentPatch(db, jobId, patch),
+      applyMissedRunsAndArchive(
+        db,
+        slug,
+        seenExternalIds,
+        threshold,
+        nowIso,
+        existingJobs,
+        metrics
+      ),
+    applyEnrichmentPatch: (jobId, patch) => applyJobEnrichmentPatch(db, jobId, patch, metrics),
   };
 }

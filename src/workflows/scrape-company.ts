@@ -37,7 +37,13 @@ export interface ScrapeCompanyDeps {
   jobsRead: Pick<JobReadRepo, "getCompanyJobsMap">;
   jobsWrite: Pick<
     JobWriteRepo,
-    "upsertExtracted" | "touchUnchanged" | "markDetailFetchFailure" | "applyMissedRuns"
+    | "upsertExtracted"
+    | "touchUnchanged"
+    | "touchDetailMetadata"
+    | "markDetailFetchFailure"
+    | "recordCompanyLocations"
+    | "refreshCompanyRollups"
+    | "applyMissedRuns"
   >;
   runs: Pick<RunRepo, "create" | "finish">;
   rawStore: Pick<RawPayloadStore, "put" | "deleteMany">;
@@ -46,6 +52,7 @@ export interface ScrapeCompanyDeps {
   clock: Clock;
   log: Logger;
   runWithConcurrency: ConcurrencyRunner;
+  getD1Metrics?: () => { rowsRead: number; rowsWritten: number };
 }
 
 export async function scrapeCompany(
@@ -87,7 +94,12 @@ export async function scrapeCompany(
       (candidate) => processCandidate(deps, company, candidate, state, counters)
     );
 
-    const touchBatches = await deps.jobsWrite.touchUnchanged(state.unchangedIds, nowIso);
+    const touchBatches = await deps.jobsWrite.touchUnchanged(state.recoveryIds, nowIso);
+    const companyLocationWrites = await deps.jobsWrite.recordCompanyLocations(
+      company.slug,
+      [...state.seenLocationIds],
+      nowIso
+    );
     const existingRows = [...existingMap.values()];
     const durationMs = deps.clock.nowMs() - startedMs;
 
@@ -98,6 +110,9 @@ export async function scrapeCompany(
       state.seenExternalIds.size
     );
     if (sanity.skipArchive) {
+      if (counters.insertedCount > 0 || counters.updatedCount > 0 || companyLocationWrites > 0) {
+        await deps.jobsWrite.refreshCompanyRollups(company.slug, nowIso);
+      }
       return await recordSkippedSanity(
         deps,
         company,
@@ -116,10 +131,22 @@ export async function scrapeCompany(
       existingRows
     );
 
+    if (
+      counters.insertedCount > 0 ||
+      counters.updatedCount > 0 ||
+      counters.archivedCount > 0 ||
+      companyLocationWrites > 0
+    ) {
+      await deps.jobsWrite.refreshCompanyRollups(company.slug, nowIso);
+    }
+
+    const d1 = deps.getD1Metrics?.();
     return await recordCompletedRun(deps, company, runId, counters, {
       touchBatches,
       locationCacheSize: state.locationIdCache.size,
       durationMs,
+      d1RowsRead: d1?.rowsRead,
+      d1RowsWritten: d1?.rowsWritten,
     });
   } catch (err) {
     return recordFailedRun(

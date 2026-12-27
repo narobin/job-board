@@ -90,7 +90,15 @@ describe("reparseCompanyFromR2 safety", () => {
             },
           ]),
       },
-      jobsWrite: { upsertExtracted },
+      jobsWrite: {
+        upsertExtracted,
+        recordCompanyLocations: vi.fn<ReparseCompanyDeps["jobsWrite"]["recordCompanyLocations"]>(
+          () => Promise.resolve(0)
+        ),
+        refreshCompanyRollups: vi.fn<ReparseCompanyDeps["jobsWrite"]["refreshCompanyRollups"]>(() =>
+          Promise.resolve({ changed: false })
+        ),
+      },
       runs: {
         create: () => Promise.resolve(1),
         finish,

@@ -308,7 +308,11 @@ export const JobDetailPage: FC<JobDetailProps> = ({ job }) => {
             </a>
           </span>
           <span class="mono">
-            seen {job.first_seen_at.slice(0, 10)} → {job.last_seen_at.slice(0, 10)}
+            seen {job.first_seen_at.slice(0, 10)} →{" "}
+            {(job.status === "active" && job.missed_runs === 0 && job.company_last_scraped_at
+              ? job.company_last_scraped_at
+              : job.last_seen_at
+            ).slice(0, 10)}
           </span>
         </footer>
       </article>

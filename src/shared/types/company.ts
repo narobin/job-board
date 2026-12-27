@@ -125,6 +125,13 @@ export interface CompanyConfig {
   adapter: AdapterConfig;
 }
 
+export interface CompanySummary {
+  slug: string;
+  name: string;
+  enabled: number;
+  careers_url: string;
+}
+
 export interface CompanyDirectoryRow {
   slug: string;
   name: string;

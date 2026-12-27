@@ -67,6 +67,9 @@ function createMockDb(options?: {
     },
     all() {
       recordedSql.push({ sql, params });
+      if (sql.includes("j.first_seen_at")) {
+        return Promise.resolve({ results: jobs });
+      }
       return Promise.resolve({ results: [] });
     },
   });
@@ -78,7 +81,7 @@ function createMockDb(options?: {
     batch(stmts: Array<{ sql: string; params: unknown[] }>) {
       for (const s of stmts) recordedSql.push({ sql: s.sql, params: s.params });
       // Detect searchJobs count+data batch vs hydrateCompanyMeta batch.
-      if (stmts.some((s) => s.sql.includes("COUNT(*) AS cnt"))) {
+      if (stmts.some((s) => s.sql.includes("AS cnt"))) {
         return Promise.resolve([{ results: [{ cnt: jobs.length }] }, { results: jobs }]);
       }
       return Promise.resolve(stmts.map(() => ({ results: [] })));
@@ -242,7 +245,7 @@ describe("feed HTTP routes", () => {
     expect(body).toContain("<link>https://aero.example/?state=OH&amp;q=turbine</link>");
     const dataQuery = recordedSql.find((q) => q.sql.includes("j.first_seen_at"));
     expect(dataQuery).toBeDefined();
-    expect(dataQuery?.params).toContain("OH");
+    expect(dataQuery?.sql).toContain("j.has_ohio = 1");
     expect(dataQuery?.params).toContain("turbine*");
   });
 
