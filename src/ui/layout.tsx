@@ -1,6 +1,7 @@
 import type { FC, PropsWithChildren } from "hono/jsx";
 import type { SiteMeta } from "../shared/config.ts";
 import { formatCronUtcSummary } from "./format.ts";
+import { DEFAULT_THEME_COLOR, type SocialMeta } from "./social-meta.ts";
 
 // Verified against public/styles.css by test/config.test.ts
 const STYLES_VERSION = "1rexttj";
@@ -17,6 +18,7 @@ interface LayoutProps {
   activeNav?: "jobs" | "companies" | "status";
   width?: "feed" | "read" | "wide";
   alternateFeeds?: AlternateFeedLink[];
+  meta?: SocialMeta | undefined;
 }
 
 export const Layout: FC<PropsWithChildren<LayoutProps>> = ({
@@ -25,6 +27,7 @@ export const Layout: FC<PropsWithChildren<LayoutProps>> = ({
   activeNav,
   width = "feed",
   alternateFeeds,
+  meta,
   children,
 }) => {
   const appNameParts = site.appName.split(" ");
@@ -43,8 +46,31 @@ export const Layout: FC<PropsWithChildren<LayoutProps>> = ({
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="color-scheme" content="light dark" />
+        <meta name="theme-color" content={DEFAULT_THEME_COLOR} />
         <title>{`${title} · ${site.appName}`}</title>
+        <meta name="description" content={meta?.description ?? site.appTagline} />
+        {meta && (
+          <>
+            <link rel="canonical" href={meta.canonicalUrl} />
+            <meta property="og:type" content={meta.type} />
+            <meta property="og:site_name" content={site.appName} />
+            <meta property="og:title" content={meta.title} />
+            <meta property="og:description" content={meta.description} />
+            <meta property="og:url" content={meta.canonicalUrl} />
+            <meta property="og:image" content={meta.imageUrl} />
+            <meta property="og:image:type" content="image/png" />
+            <meta property="og:image:width" content={String(meta.imageWidth)} />
+            <meta property="og:image:height" content={String(meta.imageHeight)} />
+            <meta property="og:image:alt" content={meta.imageAlt} />
+            <meta name="twitter:card" content="summary_large_image" />
+            <meta name="twitter:title" content={meta.title} />
+            <meta name="twitter:description" content={meta.description} />
+            <meta name="twitter:image" content={meta.imageUrl} />
+            <meta name="twitter:image:alt" content={meta.imageAlt} />
+          </>
+        )}
         <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+        <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
         <link
           rel="preload"
           href="/fonts/instrument-sans-latin-wght.woff2"

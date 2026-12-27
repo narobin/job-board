@@ -4,9 +4,11 @@ import type { CompanyDirectoryRow } from "../../shared/types/company.ts";
 import type { ScrapeRunRow } from "../../shared/types/runs.ts";
 import { formatRelativeDate } from "../format.ts";
 import { Layout } from "../layout.tsx";
+import { buildStatusSocialMeta } from "../social-meta.ts";
 
 interface StatusPageProps {
   site: SiteMeta;
+  url: URL;
   companies: Array<CompanyDirectoryRow & { detail_mode?: "full" | "teaser" }>;
   runs: ScrapeRunRow[];
 }
@@ -33,7 +35,7 @@ function formatDuration(ms: number | null | undefined): string {
   return `${mins}m ${String(rem).padStart(2, "0")}s`;
 }
 
-export const StatusPage: FC<StatusPageProps> = ({ site, companies, runs }) => {
+export const StatusPage: FC<StatusPageProps> = ({ site, url, companies, runs }) => {
   const nameBySlug = new Map(companies.map((c) => [c.slug, c.name]));
   const failedCompanies = companies.filter((c) => c.enabled && c.last_status === "failed").length;
   const skippedCompanies = companies.filter(
@@ -43,7 +45,18 @@ export const StatusPage: FC<StatusPageProps> = ({ site, companies, runs }) => {
   const totalPendingDetails = companies.reduce((sum, c) => sum + c.pending_details_count, 0);
 
   return (
-    <Layout site={site} title="Scrape Status" activeNav="status" width="wide">
+    <Layout
+      site={site}
+      title="Scrape Status"
+      activeNav="status"
+      width="wide"
+      meta={buildStatusSocialMeta(url, site, {
+        total: companies.length,
+        failed: failedCompanies,
+        skipped: skippedCompanies,
+        pendingDetails: totalPendingDetails,
+      })}
+    >
       <div class="page-head">
         <h1>Scrape Status</h1>
         <p class="page-kicker">

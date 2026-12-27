@@ -6,9 +6,11 @@ import { buildFeedTitle } from "../../shared/feeds.ts";
 import { JobRow } from "../components/job-row.tsx";
 import { RssIcon } from "../components/rss-icon.tsx";
 import { Layout } from "../layout.tsx";
+import { buildCompaniesSocialMeta, buildCompanyProfileSocialMeta } from "../social-meta.ts";
 
 interface CompaniesPageProps {
   site: SiteMeta;
+  url: URL;
   companies: CompanyDirectoryRow[];
   allSectors: string[];
   q?: string | undefined;
@@ -17,13 +19,20 @@ interface CompaniesPageProps {
 
 export const CompaniesDirectoryPage: FC<CompaniesPageProps> = ({
   site,
+  url,
   companies,
   allSectors,
   q,
   sector,
 }) => {
   return (
-    <Layout site={site} title="Companies" activeNav="companies" width="feed">
+    <Layout
+      site={site}
+      title="Companies"
+      activeNav="companies"
+      width="feed"
+      meta={buildCompaniesSocialMeta(url, site, companies.length, q, sector)}
+    >
       <div class="page-head">
         <h1>Companies</h1>
         <p class="page-kicker">
@@ -116,6 +125,7 @@ export const CompaniesDirectoryPage: FC<CompaniesPageProps> = ({
 
 interface CompanyProfileProps {
   site: SiteMeta;
+  url: URL;
   defaultUiRoleFilter: readonly string[];
   company: CompanyDirectoryRow;
   jobs: JobListItem[];
@@ -125,6 +135,7 @@ interface CompanyProfileProps {
 
 export const CompanyProfilePage: FC<CompanyProfileProps> = ({
   site,
+  url,
   defaultUiRoleFilter,
   company,
   jobs,
@@ -149,6 +160,7 @@ export const CompanyProfilePage: FC<CompanyProfileProps> = ({
       title={company.name}
       activeNav="companies"
       width="feed"
+      meta={buildCompanyProfileSocialMeta(url, site, company, tab)}
       alternateFeeds={[
         { title: companyFeedTitle, href: companyFeedHref, type: "application/atom+xml" },
       ]}

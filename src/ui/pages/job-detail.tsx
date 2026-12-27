@@ -19,14 +19,21 @@ import {
 import { parseJsonStringArray } from "../../shared/json.ts";
 import { LocationStateGroups } from "../components/location-list.tsx";
 import { Layout } from "../layout.tsx";
+import { buildJobSocialMeta } from "../social-meta.ts";
 
 interface JobDetailProps {
   site: SiteMeta;
+  url: URL;
   detailDescriptionMaxChars: number;
   job: JobDetailRecord;
 }
 
-export const JobDetailPage: FC<JobDetailProps> = ({ site, detailDescriptionMaxChars, job }) => {
+export const JobDetailPage: FC<JobDetailProps> = ({
+  site,
+  url,
+  detailDescriptionMaxChars,
+  job,
+}) => {
   const payStr = formatPay(job.pay_min, job.pay_max, job.pay_currency, job.pay_period);
   const skills = parseJsonStringArray(job.skills_json);
   const classYears = parseJsonStringArray(job.class_years_json);
@@ -97,7 +104,13 @@ export const JobDetailPage: FC<JobDetailProps> = ({ site, detailDescriptionMaxCh
   const detailInlineLocations = (ohLocations.length > 0 ? ohLocations : job.locations).slice(0, 3);
 
   return (
-    <Layout site={site} title={`${job.title} — ${job.company_name}`} activeNav="jobs" width="read">
+    <Layout
+      site={site}
+      title={`${job.title} — ${job.company_name}`}
+      activeNav="jobs"
+      width="read"
+      meta={buildJobSocialMeta(url, site, job)}
+    >
       <nav class="breadcrumb" aria-label="Breadcrumb">
         <a href="/">← Jobs</a>
         <span class="meta-sep">·</span>

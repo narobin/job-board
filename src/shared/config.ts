@@ -65,6 +65,7 @@ export interface AppConfig {
 
 export interface SiteMeta {
   readonly appName: string;
+  readonly appTagline: string;
   readonly scrapeCron: string;
 }
 

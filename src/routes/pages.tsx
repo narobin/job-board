@@ -45,6 +45,7 @@ pageRoutes.get("/jobs/:id", async (c) => {
   return c.html(
     <JobDetailPage
       site={deps.config}
+      url={new URL(c.req.url)}
       detailDescriptionMaxChars={deps.config.ui.detailDescriptionMaxChars}
       job={outcome.value}
     />
@@ -60,6 +61,7 @@ pageRoutes.get("/companies", async (c) => {
   return c.html(
     <CompaniesDirectoryPage
       site={deps.config}
+      url={new URL(c.req.url)}
       companies={companies}
       allSectors={allSectors}
       q={q}
@@ -78,6 +80,7 @@ pageRoutes.get("/companies/:slug", async (c) => {
   return c.html(
     <CompanyProfilePage
       site={deps.config}
+      url={new URL(c.req.url)}
       defaultUiRoleFilter={deps.config.ingest.defaultUiRoleFilter}
       company={company}
       jobs={jobs}
@@ -91,5 +94,7 @@ pageRoutes.get("/status", async (c) => {
   const deps = createQueryDeps(c.env);
   const { companies, runs } = await getSystemStatus(deps);
   setCacheControl(c, deps.config.cache.statusControl);
-  return c.html(<StatusPage site={deps.config} companies={companies} runs={runs} />);
+  return c.html(
+    <StatusPage site={deps.config} url={new URL(c.req.url)} companies={companies} runs={runs} />
+  );
 });
