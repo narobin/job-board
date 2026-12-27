@@ -30,37 +30,36 @@ Node.js `22.24.0` LTS, `npm`, `gitleaks`, `jq`, `python3`, `actionlint`, and pre
 
 ```bash
 direnv allow                         # or prefix commands with: devenv shell -- <cmd>
-npm install
-npm run dev                          # starts `cf dev` (usually http://localhost:5173)
+devenv up                            # syncs deps/types/D1 (when initialized) & starts cf dev on :5173
+helpers                              # list all devenv processes, tasks, and helper commands
 ```
 
-On first run (and after pulling new migrations or editing `data/companies.json`), initialize local D1 and seed companies:
-
-```bash
-node .agents/skills/local-d1-dev/scripts/apply-local-migrations.mjs
-npm run db:seed -- --local           # validates data/companies.json & upserts into local D1
-```
+On a brand-new clone, once `devenv up` finishes its first boot and creates the local D1 SQLite file, run `db-sync` once to apply migrations and seed `data/companies.json`. On subsequent runs, `devenv up` runs `db:migrate` and `db:seed` automatically before starting `cf dev` (and `devenv down` stops it).
 
 ### Dev-Only Triggers (`ENVIRONMENT=development`)
 
 ```bash
-xh POST localhost:5173/__dev/scrape                        # all enabled companies inline
-xh POST "localhost:5173/__dev/scrape?mode=queue"           # fan out via SCRAPE_QUEUE
-xh POST "localhost:5173/__dev/scrape/anduril?maxDetails=25"
-xh POST localhost:5173/__dev/reparse/pivot-robotics        # re-parse from R2 without HTTP
-xh POST localhost:5173/__dev/enrich/123                    # single-job Clef test
+scrape                               # all enabled companies inline
+scrape --queue                       # fan out via SCRAPE_QUEUE
+scrape anduril 25                    # single company with maxDetails=25
+reparse pivot-robotics               # re-parse from R2 without HTTP
+enrich 123                           # single-job Clef test
 ```
 
 ## Verification & Operations
 
 ```bash
-npm run check                        # typegen, fmt:check, typecheck, lint, arch, knip, test:migrations, test, build
-npm run typegen                      # regenerate .cloudflare/types/index.d.ts via cf workers types
-npm run db:seed -- --dry-run         # validate companies.json + research-backlog.json & print diff
-npm run fmt                          # format with oxfmt
-npm run lint:fix                     # auto-fix oxlint issues
-npm run test:coverage                # vitest coverage
+check                                # CI check: typegen, fmt, tsc, lint, arch, knip, migrations, tests, build
+devenv test                          # git hooks + full check
+typegen                              # regenerate .cloudflare/types/index.d.ts via cf workers types
+db-seed --dry-run                    # validate companies.json + research-backlog.json & print diff
+db-shell                             # open local D1 SQLite in sqlite3 (accepts optional SQL arg)
+format                               # format with oxfmt
+lint-fix                             # auto-fix oxlint issues
+test-coverage                        # vitest coverage
 ```
+
+All underlying `npm run ...` scripts remain in [`package.json`](package.json) for CI and non-`devenv` environments.
 
 - **[AGENTS.md](AGENTS.md)** — architecture, coding conventions, invariants, and maintenance rules
 - **[`.agents/skills/local-d1-dev/SKILL.md`](.agents/skills/local-d1-dev/SKILL.md)** — local D1 migrations, seeding, R2 lifecycle rules, USAJobs secrets, and troubleshooting

@@ -7,32 +7,31 @@ description: Use when starting cf dev, applying local D1 SQLite migrations, seed
 
 ## Steps
 
-1. **Initialize local D1 state** by running `cf dev` in an interactive terminal once:
+1. **Start the dev server & auto-sync** with `devenv up` (runs `app:install`, `app:typegen`, and—once local D1 exists—`db:migrate` and `db:seed` before starting `cf dev` on `http://127.0.0.1:5173`, health-checked at `/health`). Run `helpers` inside the dev shell to list all commands, or `devenv down` to stop.
+   On a fresh clone, wait until Miniflare creates `.cloudflare/state/v3/d1/miniflare-D1DatabaseObject/<hash>.sqlite`, then run `db-sync` once.
+2. **Generate Worker `Env` types** (automatic in `devenv up` and `check`, or standalone after changing `cloudflare.config.ts`):
    ```bash
-   devenv shell -- npm run dev
+   devenv shell -- typegen            # or: devenv shell -- npm run typegen
    ```
-   Wait until Miniflare creates `.cloudflare/state/v3/d1/miniflare-D1DatabaseObject/<hash>.sqlite`.
-2. **Generate Worker `Env` types** (automatic in `npm run check`, or run standalone after changing `cloudflare.config.ts`):
+3. **Apply unapplied SQL migrations** cleanly inside transactions (automatic on `devenv up` once initialized):
    ```bash
-   devenv shell -- npm run typegen
-   ```
-3. **Apply unapplied SQL migrations** cleanly inside transactions:
-   ```bash
-   devenv shell -- node .agents/skills/local-d1-dev/scripts/apply-local-migrations.mjs
+   devenv shell -- db-migrate         # or: node .agents/skills/local-d1-dev/scripts/apply-local-migrations.mjs
    ```
    This applies sorted `*.sql` files from `migrations/` (with foreign keys toggled off during table rebuilds) and records each filename in `d1_migrations`.
-4. **Seed `data/companies.json` into D1** (validates against `CompanyConfigSchema` and `data/research-backlog.json` disjointness; never overwrites scrape status columns):
+4. **Seed `data/companies.json` into D1** (automatic on `devenv up` once initialized; validates against `CompanyConfigSchema` and `data/research-backlog.json` disjointness; never overwrites scrape status columns):
    ```bash
-   devenv shell -- npm run db:seed -- --dry-run   # validate & preview diff
-   devenv shell -- npm run db:seed -- --local     # apply to local Miniflare SQLite
-   devenv shell -- npm run db:seed -- --remote    # print/apply SQL via `cf d1 execute`
+   devenv shell -- db-seed --dry-run  # validate & preview diff
+   devenv shell -- db-seed            # apply to local Miniflare SQLite (--local default)
+   devenv shell -- db-seed --sql      # emit SQL transaction
+   devenv shell -- db-sync            # run db-migrate then db-seed
+   devenv shell -- db-shell           # open local D1 SQLite in sqlite3 (optional SQL arg)
    ```
-5. **Use `/__dev/*` trigger endpoints** (default port `5173`, `ENVIRONMENT === "development"` only):
-   - `POST /__dev/scrape` — scrape all enabled companies inline
-   - `POST /__dev/scrape?mode=queue` — enqueue all enabled companies onto `SCRAPE_QUEUE`
-   - `POST /__dev/scrape/<slug>?maxDetails=5` — scrape a single company with bounded detail fetches
-   - `POST /__dev/reparse/<slug>` — re-run deterministic extraction from R2 payloads without HTTP
-   - `POST /__dev/enrich/<jobId>` — test Clef AI enrichment on a single job
+5. **Use `/__dev/*` trigger endpoints** (default `http://127.0.0.1:5173`, `ENVIRONMENT === "development"` only):
+   - `scrape` / `POST /__dev/scrape` — scrape all enabled companies inline
+   - `scrape --queue` / `POST /__dev/scrape?mode=queue` — enqueue all enabled companies onto `SCRAPE_QUEUE`
+   - `scrape <slug> [maxDetails]` / `POST /__dev/scrape/<slug>?maxDetails=5` — scrape a single company with bounded detail fetches
+   - `reparse <slug>` / `POST /__dev/reparse/<slug>` — re-run deterministic extraction from R2 payloads without HTTP
+   - `enrich <jobId>` / `POST /__dev/enrich/<jobId>` — test Clef AI enrichment on a single job
 6. **Automated Worker bundle verification** (when not testing interactively):
    ```bash
    devenv shell -- npm run build
@@ -62,7 +61,7 @@ Configure once in the Cloudflare dashboard or via `cf`:
 ### CI & Pre-Commit Hooks
 
 - `.github/workflows/ci.yml` runs `npm run check` (`typegen`, `fmt:check`, `typecheck`, `lint`, `arch`, `knip`, `test:migrations`, `test`, `build`), `npm audit --omit=dev --audit-level=high`, and `gitleaks`.
-- `devenv.nix` installs `end-of-file-fixer`, `trim-trailing-whitespace`, `gitleaks`, `oxfmt --check`, `oxlint`, and `actionlint`.
+- `devenv.nix` defines `processes.dev` (`devenv up`), lifecycle tasks (`app:install`, `app:typegen`, `db:migrate`, `db:seed`, `app:check`), helper scripts (`helpers` lists all of them), `enterTest` (`devenv test`), and git hooks (`end-of-file-fixer`, `trim-trailing-whitespace`, `gitleaks`, `oxfmt --check`, `oxlint`, `actionlint`).
 
 ## Gotchas & Troubleshooting
 
