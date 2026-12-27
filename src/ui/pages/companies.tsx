@@ -67,7 +67,7 @@ export const CompaniesDirectoryPage: FC<CompaniesPageProps> = ({
               <div class="company-row-main">
                 <div class="company-row-title">
                   <a href={`/companies/${c.slug}`}>{c.name}</a>
-                  <span class="company-sites">{c.ohio_locations.join(" · ")}</span>
+                  <span class="company-sites">{c.locations.join(" · ")}</span>
                 </div>
                 {c.description && <p class="company-desc">{c.description}</p>}
               </div>
@@ -131,9 +131,9 @@ export const CompanyProfilePage: FC<CompanyProfileProps> = ({
   locations,
   tab,
 }) => {
-  const ohioLocs =
-    company.ohio_locations.length > 0
-      ? company.ohio_locations
+  const displayLocs =
+    company.locations.length > 0
+      ? company.locations
       : locations.filter((l) => l.state === "OH").map((l) => l.display_name);
 
   const companyFeedHref =
@@ -161,8 +161,8 @@ export const CompanyProfilePage: FC<CompanyProfileProps> = ({
         <div>
           <h1>{company.name}</h1>
           <div class="company-sites">
-            {ohioLocs.join(" · ")}
-            {locations.length > ohioLocs.length && (
+            {displayLocs.join(" · ")}
+            {locations.length > displayLocs.length && (
               <span class="muted"> · {locations.length} known offices total</span>
             )}
           </div>

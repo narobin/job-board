@@ -148,7 +148,7 @@ export const CompanyConfigSchema = z
     pausedReason: z.string().min(1).optional(),
     websiteUrl: z.url(),
     careersUrl: z.url(),
-    ohioLocations: z.array(z.string().min(1)).min(1),
+    locations: z.array(z.string().min(1)).min(1),
     sectors: z.array(SectorTagSchema).min(1),
     description: z.string().optional(),
     missedRunsToArchive: z.number().int().min(1).max(30).optional(),
@@ -198,7 +198,7 @@ export const ResearchBacklogSchema = z.object({
         "deduplicated",
       ]),
       suspectedAts: z.string().min(1).optional(),
-      ohioLocations: z.array(z.string().min(1)).optional(),
+      locations: z.array(z.string().min(1)).optional(),
       careersUrl: z.url().optional(),
       notes: z.string().min(1).optional(),
     })

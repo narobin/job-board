@@ -27,7 +27,7 @@ function makeTestCompany(
     enabled: true,
     websiteUrl: "https://example.com",
     careersUrl: "https://example.com/careers",
-    ohioLocations: [],
+    locations: [],
     sectors: ["defense"],
     fetchMode: "http",
     adapter:
@@ -142,7 +142,7 @@ describe("D1 quota error handling", () => {
         enabled: true,
         websiteUrl: "https://example.com",
         careersUrl: "https://example.com/careers",
-        ohioLocations: [],
+        locations: [],
         sectors: ["defense"],
         fetchMode: "http",
         adapter: { type: "greenhouse", boardToken: "test", includeContent: true },
@@ -243,7 +243,7 @@ describe("D1 quota error handling", () => {
       enabled: true,
       websiteUrl: "https://example.com",
       careersUrl: "https://example.com/careers",
-      ohioLocations: ["Beachwood, OH"],
+      locations: ["Beachwood, OH"],
       sectors: ["systems"],
       fetchMode: "http",
       adapter: {

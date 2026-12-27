@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-26",
+  "updatedAt": "2026-12-27",
   "candidates": [
     {
       "slug": "riverside-research",
       "name": "Riverside Research",
       "status": "dns_unreachable",
       "suspectedAts": "icims",
-      "ohioLocations": ["Beavercreek, OH", "Dayton, OH"],
+      "locations": ["Beavercreek, OH", "Dayton, OH"],
       "careersUrl": "https://riversideresearch.icims.com",
       "notes": "Not-for-profit defense R&D near WPAFB; DNS Errno 8 on *.icims.com in this environment."
     },
@@ -16,7 +16,7 @@
       "name": "Joby Aviation",
       "status": "dns_unreachable",
       "suspectedAts": "icims",
-      "ohioLocations": ["Dayton, OH", "Vandalia, OH"],
+      "locations": ["Dayton, OH", "Vandalia, OH"],
       "careersUrl": "https://careers-jobyaviation.icims.com/jobs",
       "notes": "Previous HTTP probe timed out (504); DNS Errno 8 on *.icims.com in this environment."
     },
@@ -116,7 +116,7 @@
       "name": "Nordson Corporation",
       "status": "blocked",
       "suspectedAts": "workday",
-      "ohioLocations": ["Westlake, OH", "Amherst, OH"],
+      "locations": ["Westlake, OH", "Amherst, OH"],
       "notes": "nordsonhcm.wd5.myworkdayjobs.com/nordsoncareers returns HTTP 422 on CXS API and 500 on GET (nordson.wd5/Nordson_Careers also 422)."
     },
     {
@@ -124,7 +124,7 @@
       "name": "Modern Technology Solutions, Inc. (MTSI)",
       "status": "blocked",
       "suspectedAts": "eightfold",
-      "ohioLocations": ["Beavercreek, OH", "Dayton, OH"],
+      "locations": ["Beavercreek, OH", "Dayton, OH"],
       "notes": "Eightfold /api/pcsx/search returns 404 HTML; /api/apply/v2 returns HTML."
     },
     {
@@ -132,7 +132,7 @@
       "name": "SAIC",
       "status": "blocked",
       "suspectedAts": "talemetry",
-      "ohioLocations": ["Dayton, OH"],
+      "locations": ["Dayton, OH"],
       "careersUrl": "https://jobs.saic.com",
       "notes": "Talemetry front-end returns HTTP 403; likely bot-protected."
     },
@@ -148,7 +148,7 @@
       "name": "General Dynamics Land Systems",
       "status": "needs_adapter",
       "suspectedAts": "ttc_portals",
-      "ohioLocations": ["Lima, OH"],
+      "locations": ["Lima, OH"],
       "careersUrl": "https://www.gdls.com/careers/",
       "notes": "Uses TTC Portals (generaldynamics-us-careers.ttcportals.com), not iCIMS. Structured 10-12 wk internships and co-ops."
     },
@@ -157,7 +157,7 @@
       "name": "Parker Hannifin",
       "status": "needs_adapter",
       "suspectedAts": "peoplesoft",
-      "ohioLocations": ["Mayfield Heights, OH", "Cleveland, OH", "Akron, OH"],
+      "locations": ["Mayfield Heights, OH", "Cleveland, OH", "Akron, OH"],
       "notes": "Oracle PeopleSoft; phmi.fa.us2.oraclecloud.com belongs to unrelated Parker Health Group."
     },
     {
@@ -165,7 +165,7 @@
       "name": "PCC Airfoils (Precision Castparts Corp.)",
       "status": "needs_adapter",
       "suspectedAts": "oleeo",
-      "ohioLocations": ["Mentor, OH", "Wickliffe, OH", "Eastlake, OH", "Minerva, OH"],
+      "locations": ["Mentor, OH", "Wickliffe, OH", "Eastlake, OH", "Minerva, OH"],
       "notes": "Oleeo (careers.precast.com)."
     },
     {
@@ -173,7 +173,7 @@
       "name": "Lockheed Martin",
       "status": "needs_adapter",
       "suspectedAts": "brassring",
-      "ohioLocations": ["Dayton, OH", "Fairborn, OH", "Wright-Patterson AFB, OH", "Akron, OH"],
+      "locations": ["Dayton, OH", "Fairborn, OH", "Wright-Patterson AFB, OH", "Akron, OH"],
       "careersUrl": "https://lockheedmartin.com/jobs",
       "notes": "sjobs.brassring.com"
     },
@@ -182,7 +182,7 @@
       "name": "HX5, LLC",
       "status": "needs_adapter",
       "suspectedAts": "taleo",
-      "ohioLocations": ["Brook Park, OH", "Cleveland, OH"],
+      "locations": ["Brook Park, OH", "Cleveland, OH"],
       "careersUrl": "https://www.hxfive.com",
       "notes": "NASA Glenn GEARS/TFOME contractor."
     },
@@ -191,7 +191,7 @@
       "name": "DCS Corporation",
       "status": "needs_adapter",
       "suspectedAts": "taleo",
-      "ohioLocations": ["Dayton, OH", "Beavercreek, OH"],
+      "locations": ["Dayton, OH", "Beavercreek, OH"],
       "careersUrl": "https://www.dcscorp.com/careers/",
       "notes": "Includes merged Infoscitex (AFRL/WPAFB)."
     },
@@ -200,7 +200,7 @@
       "name": "NASA Glenn Research Center (OSTEM Internships)",
       "status": "needs_adapter",
       "suspectedAts": "custom",
-      "ohioLocations": ["Cleveland, OH", "Sandusky, OH"],
+      "locations": ["Cleveland, OH", "Sandusky, OH"],
       "careersUrl": "https://stemgateway.nasa.gov/",
       "notes": "Separate portal from USAJobs Pathways."
     },
@@ -323,7 +323,7 @@
       "name": "Babcock & Wilcox",
       "status": "needs_adapter",
       "suspectedAts": "adp_workforce_now",
-      "ohioLocations": ["Akron, OH"]
+      "locations": ["Akron, OH"]
     },
     {
       "slug": "gw-products",
@@ -336,7 +336,7 @@
       "name": "Cornerstone Research Group (CRG Defense)",
       "status": "needs_adapter",
       "suspectedAts": "workable",
-      "ohioLocations": ["Miamisburg, OH"]
+      "locations": ["Miamisburg, OH"]
     },
     {
       "slug": "galois",
@@ -398,7 +398,7 @@
       "name": "University of Dayton Research Institute (UDRI)",
       "status": "needs_adapter",
       "suspectedAts": "pageup",
-      "ohioLocations": ["Dayton, OH"],
+      "locations": ["Dayton, OH"],
       "notes": "Inspect udayton.edu/careers/search.php."
     },
     {
@@ -406,28 +406,28 @@
       "name": "Transportation Research Center Inc. (TRC)",
       "status": "needs_adapter",
       "suspectedAts": "centric_hc_talent",
-      "ohioLocations": ["East Liberty, OH"]
+      "locations": ["East Liberty, OH"]
     },
     {
       "slug": "parallax-research",
       "name": "Parallax Advanced Research",
       "status": "needs_adapter",
       "suspectedAts": "paycor",
-      "ohioLocations": ["Beavercreek, OH", "Dayton, OH"]
+      "locations": ["Beavercreek, OH", "Dayton, OH"]
     },
     {
       "slug": "oai",
       "name": "Ohio Aerospace Institute (OAI)",
       "status": "unprobed",
       "suspectedAts": "paycor",
-      "ohioLocations": ["Cleveland, OH", "Beavercreek, OH"],
+      "locations": ["Cleveland, OH", "Beavercreek, OH"],
       "notes": "Check if shared with Parallax."
     },
     {
       "slug": "safran",
       "name": "Safran",
       "status": "unprobed",
-      "ohioLocations": ["Cincinnati, OH"],
+      "locations": ["Cincinnati, OH"],
       "notes": "Inspect safran-group.com/jobs ATS."
     },
     {
@@ -453,6 +453,167 @@
       "name": "Cenovus Energy",
       "status": "disqualified",
       "notes": "Workday HTTP 200 (35 jobs, 12 OH in Lima/Toledo/Dublin) skipped as large oil & gas rather than smaller aerospace/R&D focus."
+    },
+    {
+      "slug": "redwire-space",
+      "name": "Redwire Space",
+      "status": "blocked",
+      "suspectedAts": "clinchtalent",
+      "careersUrl": "https://careers.rdw.com/jobs/search",
+      "notes": "96 URLs in sitemap.xml; detail pages and search pages hit HTTP 202 AWS WAF JS challenge (x-amzn-waf-action: challenge)."
+    },
+    {
+      "slug": "general-dynamics",
+      "name": "General Dynamics Corporation",
+      "status": "blocked",
+      "careersUrl": "https://www.gd.com/careers",
+      "notes": "Decentralized across operating units (GDIT shipped as gdit; GDLS in backlog as gdls; Electric Boat/GD-OTS *.icims.com DNS unreachable; BIW/GDMS/Gulfstream 403; GD NASSCO live on SuccessFactors with 56 CA/VA/WA jobs)."
+    },
+    {
+      "slug": "gulfstream",
+      "name": "Gulfstream Aerospace",
+      "status": "blocked",
+      "suspectedAts": "happydance",
+      "careersUrl": "https://careers.gulfstream.com/",
+      "notes": "General Dynamics subsidiary; CloudFront/Cloudflare WAF 403 on careers.gulfstream.com and gulfstream-careers-cdn.happydance.website."
+    },
+    {
+      "slug": "garmin",
+      "name": "Garmin",
+      "status": "blocked",
+      "careersUrl": "https://www.garmin.com/en-US/careers/job-listings/",
+      "notes": "Online application system experiencing recruiting-provider service disruption as of 2026-12-26; no live ATS listings exposed."
+    },
+    {
+      "slug": "jhu-apl",
+      "name": "Johns Hopkins Applied Physics Laboratory",
+      "status": "blocked",
+      "suspectedAts": "icims",
+      "careersUrl": "https://www.jhuapl.edu/careers/search-jobs-and-internships",
+      "notes": "careers.jhuapl.edu CNAMEs to jibeapply.com which timed out during reported late-Dec 2026 outage; careers-jhuapl.icims.com DNS unreachable."
+    },
+    {
+      "slug": "v2x",
+      "name": "V2X",
+      "status": "dns_unreachable",
+      "suspectedAts": "icims",
+      "careersUrl": "https://gov2x.com/careers/",
+      "notes": "Embeds careers-gov2x.icims.com (DNS unreachable) and careers.gov2x.com (jibeapply timeout)."
+    },
+    {
+      "slug": "boom-supersonic",
+      "name": "Boom Supersonic",
+      "status": "needs_adapter",
+      "suspectedAts": "rippling",
+      "careersUrl": "https://boomsupersonic.com/careers",
+      "notes": "Rippling public API api.rippling.com/platform/api/ats/v1/board/boom-supersonic/jobs returns HTTP 200 with 37 jobs (same Rippling gap as beehive-industries)."
+    },
+    {
+      "slug": "textron",
+      "name": "Textron Inc. (incl. Bell Textron)",
+      "status": "needs_adapter",
+      "suspectedAts": "taleo",
+      "careersUrl": "https://careers.textron.com",
+      "notes": "Oracle Taleo (textron.taleo.net/careersection/bell/jobsearch.ftl?lang=en) fronted by Nuxt/Google Talent proxy."
+    },
+    {
+      "slug": "general-atomics",
+      "name": "General Atomics",
+      "status": "needs_adapter",
+      "suspectedAts": "brassring",
+      "locations": ["Beavercreek, OH", "Dayton, OH"],
+      "careersUrl": "https://www.ga.com/careers",
+      "notes": "IBM Kenexa BrassRing (sjobs.brassring.com partnerid=25539&siteid=5313 US Jobs; siteid=5310 Summer Internships). Same BrassRing gap as lockheed-martin."
+    },
+    {
+      "slug": "kratos-defense",
+      "name": "Kratos Defense & Security Solutions",
+      "status": "needs_adapter",
+      "suspectedAts": "pereless_submit4jobs",
+      "careersUrl": "https://www.kratosdefense.com/careers/open-roles/",
+      "notes": "Embeds Pereless Systems / Submit4Jobs iframe (kratosdefense.submit4jobs.com, cid=85347)."
+    },
+    {
+      "slug": "mercury-systems",
+      "name": "Mercury Systems",
+      "status": "needs_adapter",
+      "suspectedAts": "adp_workforce_now",
+      "careersUrl": "https://www.mrcy.com/careers",
+      "notes": "ADP Workforce Now (myjobs.adp.com/mercurysystemscareers/cx). Note boards.greenhouse.io/mercury is unrelated fintech."
+    },
+    {
+      "slug": "heico",
+      "name": "HEICO",
+      "status": "needs_adapter",
+      "suspectedAts": "adp_workforce_now",
+      "locations": ["Highland Heights, OH"],
+      "careersUrl": "https://careers.heico.com/",
+      "notes": "ADP Recruiting Management (recruiting.adp.com c=1215401&d=ExternalCareerSite)."
+    },
+    {
+      "slug": "triumph-group",
+      "name": "Triumph Group",
+      "status": "needs_adapter",
+      "suspectedAts": "successfactors_tiles",
+      "locations": ["Forest, OH"],
+      "careersUrl": "https://careers.triumphgroup.com/search/",
+      "notes": "HTTP 200 with 75 jobs (incl. 3 in Forest, OH), but uses SuccessFactors tileSearch (<li class=\"job-tile\">) rather than <tr class=\"data-row\">."
+    },
+    {
+      "slug": "elbit-america",
+      "name": "Elbit Systems of America (Twenty-Six Defense)",
+      "status": "needs_adapter",
+      "suspectedAts": "dayforce",
+      "careersUrl": "https://jobs.dayforcehcm.com/en-US/twentysixd/ESACAREERSITE",
+      "notes": "Rebranded Twenty-Six Defense; Dayforce HCM Next.js SPA (search API returned HTTP 403)."
+    },
+    {
+      "slug": "llnl",
+      "name": "Lawrence Livermore National Laboratory",
+      "status": "needs_adapter",
+      "suspectedAts": "smartrecruiters",
+      "careersUrl": "https://www.llnl.gov/join-our-team/careers/find-your-job",
+      "notes": "SmartRecruiters API returns HTTP 200 with 209 jobs (same SmartRecruiters gap as oi-glass)."
+    },
+    {
+      "slug": "swri",
+      "name": "Southwest Research Institute",
+      "status": "needs_adapter",
+      "suspectedAts": "aspnet_webforms",
+      "locations": ["Dayton, OH", "Beavercreek, OH"],
+      "careersUrl": "https://www.swri.org/careers",
+      "notes": "Custom ASP.NET WebForms portal (resapp.swri.org/ResApp/Job_Search.aspx) requiring __VIEWSTATE POSTback; confirms Dayton/Beavercreek OH office."
+    },
+    {
+      "slug": "sandia-national-labs",
+      "name": "Sandia National Laboratories",
+      "status": "needs_adapter",
+      "suspectedAts": "peoplesoft",
+      "careersUrl": "https://www.sandia.gov/careers/",
+      "notes": "Oracle PeopleSoft (cg.sandia.gov) + secondary JobSyn/DirectEmployers SPA (sandia.jobs)."
+    },
+    {
+      "slug": "wisk-aero",
+      "name": "Wisk Aero",
+      "status": "disqualified",
+      "suspectedAts": "workday",
+      "careersUrl": "https://wisk.wd108.myworkdayjobs.com/Wisk_Careers",
+      "notes": "Separate Workday board returns HTTP 200 with 0 postings following Boeing's Dec 2026 transfer of Wisk Aero to Archer Aviation."
+    },
+    {
+      "slug": "spirit-aerosystems",
+      "name": "Spirit AeroSystems",
+      "status": "disqualified",
+      "careersUrl": "https://careers.spiritaero.com",
+      "notes": "Acquired by Boeing Dec 8, 2025; hiring consolidated into Boeing (already in catalog as boeing)."
+    },
+    {
+      "slug": "transdigm",
+      "name": "TransDigm",
+      "status": "disqualified",
+      "locations": ["Cleveland, OH"],
+      "careersUrl": "https://www.transdigm.com/careers/",
+      "notes": "Decentralized holding company with 50+ autonomous subsidiaries and no unified corporate ATS."
     }
   ],
   "companyResearch": {
@@ -483,7 +644,9 @@
       "lastProbeCount": 1517,
       "notes": "Eightfold PCSX rate-limits aggressively; use polite pageDelayMs. Reprobed 2026-12-26 at count=1,512 (maxPages=160)."
     },
-    "boeing": { "lastProbeCount": 890 },
+    "boeing": {
+      "lastProbeCount": 890
+    },
     "howmet": {
       "lastProbeCount": 839,
       "notes": "CX_1001 returned 31 jobs in Pass 1 and empty list on 2026-12-26 reprobe."
@@ -496,11 +659,23 @@
       "internProgramUrl": "https://aerospace.org/careers/students-and-recent-graduates",
       "lastProbeCount": 490
     },
-    "swagelok": { "lastProbeCount": 358 },
-    "honda-america": { "parent": "Honda Motor Co., Ltd.", "lastProbeCount": 319 },
-    "crane-ae": { "parent": "Crane Co.", "lastProbeCount": 311 },
-    "standardaero": { "lastProbeCount": 284 },
-    "materion": { "lastProbeCount": 148 },
+    "swagelok": {
+      "lastProbeCount": 358
+    },
+    "honda-america": {
+      "parent": "Honda Motor Co., Ltd.",
+      "lastProbeCount": 319
+    },
+    "crane-ae": {
+      "parent": "Crane Co.",
+      "lastProbeCount": 311
+    },
+    "standardaero": {
+      "lastProbeCount": 284
+    },
+    "materion": {
+      "lastProbeCount": 148
+    },
     "radiance-tech": {
       "internProgramUrl": "https://radiancetech.wd12.myworkdayjobs.com/Radiance_External",
       "lastProbeCount": 121
@@ -522,53 +697,152 @@
       "lastProbeCount": 2217,
       "notes": "AJAX endpoint returns 2,217 jobs (23 pages at 100/pg)."
     },
-    "owens-corning": { "lastProbeCount": 214, "notes": "pageSize=20 returns 214 jobs." },
-    "lincoln-electric": { "lastProbeCount": 242, "notes": "pageSize=50 returns 242 jobs." },
-    "str": { "lastProbeCount": 156, "ohioHits": 13 },
-    "aevex-aerospace": { "lastProbeCount": 42, "ohioHits": 1 },
-    "tenet3": { "lastProbeCount": 5, "ohioHits": 4 },
-    "accredited-labs": { "lastProbeCount": 38, "ohioHits": 5 },
-    "woolpert": { "lastProbeCount": 90, "ohioHits": 10 },
-    "makai-defense": { "lastProbeCount": 12, "ohioHits": 2 },
-    "aerovironment": { "lastProbeCount": 361, "ohioHits": 16 },
-    "torch-technologies": { "lastProbeCount": 168, "ohioHits": 20 },
-    "lta-research": { "lastProbeCount": 10, "ohioHits": 3 },
-    "ursa-major": { "lastProbeCount": 121, "ohioHits": 3 },
-    "electra-aero": { "lastProbeCount": 27, "ohioHits": 2 },
-    "beta-technologies": { "lastProbeCount": 126, "ohioHits": 1 },
-    "voyager-technologies": { "lastProbeCount": 230, "ohioHits": 1 },
+    "owens-corning": {
+      "lastProbeCount": 214,
+      "notes": "pageSize=20 returns 214 jobs."
+    },
+    "lincoln-electric": {
+      "lastProbeCount": 242,
+      "notes": "pageSize=50 returns 242 jobs."
+    },
+    "str": {
+      "lastProbeCount": 156,
+      "ohioHits": 13
+    },
+    "aevex-aerospace": {
+      "lastProbeCount": 42,
+      "ohioHits": 1
+    },
+    "tenet3": {
+      "lastProbeCount": 5,
+      "ohioHits": 4
+    },
+    "accredited-labs": {
+      "lastProbeCount": 38,
+      "ohioHits": 5
+    },
+    "woolpert": {
+      "lastProbeCount": 90,
+      "ohioHits": 10
+    },
+    "makai-defense": {
+      "lastProbeCount": 12,
+      "ohioHits": 2
+    },
+    "aerovironment": {
+      "lastProbeCount": 361,
+      "ohioHits": 16
+    },
+    "torch-technologies": {
+      "lastProbeCount": 168,
+      "ohioHits": 20
+    },
+    "lta-research": {
+      "lastProbeCount": 10,
+      "ohioHits": 3
+    },
+    "ursa-major": {
+      "lastProbeCount": 121,
+      "ohioHits": 3
+    },
+    "electra-aero": {
+      "lastProbeCount": 27,
+      "ohioHits": 2
+    },
+    "beta-technologies": {
+      "lastProbeCount": 126,
+      "ohioHits": 1
+    },
+    "voyager-technologies": {
+      "lastProbeCount": 230,
+      "ohioHits": 1
+    },
     "shield-ai": {
       "lastProbeCount": 726,
       "ohioHits": 1,
       "notes": "Ashby includeCompensation: false keeps JSON at 10.47 MB under the 12 MB HTTP cap. Legacy Lever board returned 0 postings."
     },
-    "addtronics-bow-robotics": { "lastProbeCount": 6, "ohioHits": 1 },
-    "jbt-marel": { "lastProbeCount": 291, "ohioHits": 46 },
-    "bendix-cvs": { "lastProbeCount": 364, "ohioHits": 68 },
-    "rebuild-manufacturing": { "lastProbeCount": 125, "ohioHits": 22 },
-    "quest-defense": { "lastProbeCount": 1, "ohioHits": 1 },
-    "formlabs": { "lastProbeCount": 302, "ohioHits": 14 },
-    "atricure": { "lastProbeCount": 52, "ohioHits": 24 },
+    "addtronics-bow-robotics": {
+      "lastProbeCount": 6,
+      "ohioHits": 1
+    },
+    "jbt-marel": {
+      "lastProbeCount": 291,
+      "ohioHits": 46
+    },
+    "bendix-cvs": {
+      "lastProbeCount": 364,
+      "ohioHits": 68
+    },
+    "rebuild-manufacturing": {
+      "lastProbeCount": 125,
+      "ohioHits": 22
+    },
+    "quest-defense": {
+      "lastProbeCount": 1,
+      "ohioHits": 1
+    },
+    "formlabs": {
+      "lastProbeCount": 302,
+      "ohioHits": 14
+    },
+    "atricure": {
+      "lastProbeCount": 52,
+      "ohioHits": 24
+    },
     "oklo": {
       "lastProbeCount": 63,
       "ohioHits": 0,
       "notes": "Piketon OH campus under development."
     },
-    "momentive-technologies": { "lastProbeCount": 45, "ohioHits": 33 },
-    "stoneridge": { "lastProbeCount": 11, "ohioHits": 1 },
-    "curtiss-wright": { "lastProbeCount": 364, "ohioHits": 37 },
-    "flowserve": { "lastProbeCount": 317, "ohioHits": 1 },
-    "copeland": { "lastProbeCount": 424, "ohioHits": 12 },
-    "nvent": { "lastProbeCount": 556, "ohioHits": 57 },
-    "regal-rexnord": { "lastProbeCount": 669, "ohioHits": 66 },
-    "rockwell-automation": { "lastProbeCount": 427, "ohioHits": 53 },
-    "centrus-energy": { "lastProbeCount": 78, "ohioHits": 37 },
+    "momentive-technologies": {
+      "lastProbeCount": 45,
+      "ohioHits": 33
+    },
+    "stoneridge": {
+      "lastProbeCount": 11,
+      "ohioHits": 1
+    },
+    "curtiss-wright": {
+      "lastProbeCount": 364,
+      "ohioHits": 37
+    },
+    "flowserve": {
+      "lastProbeCount": 317,
+      "ohioHits": 1
+    },
+    "copeland": {
+      "lastProbeCount": 424,
+      "ohioHits": 12
+    },
+    "nvent": {
+      "lastProbeCount": 556,
+      "ohioHits": 57
+    },
+    "regal-rexnord": {
+      "lastProbeCount": 669,
+      "ohioHits": 66
+    },
+    "rockwell-automation": {
+      "lastProbeCount": 427,
+      "ohioHits": 53
+    },
+    "centrus-energy": {
+      "lastProbeCount": 78,
+      "ohioHits": 37
+    },
     "worthington-enterprises": {
       "lastProbeCount": 36,
       "notes": "CX_2001 returns identical 36 requisition IDs; deduplicated into one entry."
     },
-    "avient": { "lastProbeCount": 209, "ohioHits": 43 },
-    "first-solar": { "lastProbeCount": 301, "ohioHits": 102 },
+    "avient": {
+      "lastProbeCount": 209,
+      "ohioHits": 43
+    },
+    "first-solar": {
+      "lastProbeCount": 301,
+      "ohioHits": 102
+    },
     "vertiv": {
       "lastProbeCount": 2411,
       "ohioHits": 19,
@@ -576,6 +850,226 @@
     },
     "peraton": {
       "notes": "Structured 10-week summer engineering internship program; paused in production pending Algolia/Browser Rendering."
+    },
+    "spacex": {
+      "lastProbeCount": 3634,
+      "ohioHits": 7,
+      "notes": "3.42 MB without content; keep includeContent: false. 7 Ohio Starlink field sales postings."
+    },
+    "blue-origin": {
+      "lastProbeCount": 1802,
+      "ohioHits": 0,
+      "notes": "Workday CXS rate-limits rapid consecutive POSTs; keep maxDetailFetches conservative."
+    },
+    "rocket-lab": {
+      "lastProbeCount": 583,
+      "ohioHits": 0,
+      "notes": "rocketlabusa.com/careers 403s Cloudflare; use job-boards.greenhouse.io/rocketlab with includeContent: false."
+    },
+    "relativity-space": {
+      "lastProbeCount": 342,
+      "ohioHits": 0,
+      "notes": "Greenhouse token is 'relativity' (not 'relativityspace')."
+    },
+    "firefly-aerospace": {
+      "lastProbeCount": 216,
+      "ohioHits": 0
+    },
+    "stoke-space": {
+      "lastProbeCount": 79,
+      "ohioHits": 0
+    },
+    "impulse-space": {
+      "lastProbeCount": 205,
+      "ohioHits": 0,
+      "notes": "json_ld_html parses Pinpoint posting links embedded on impulsespace.com/careers."
+    },
+    "ula": {
+      "lastProbeCount": 172,
+      "ohioHits": 0,
+      "notes": "SuccessFactors RMK on jobs.ulalaunch.com (careers.ulalaunch.com fails DNS)."
+    },
+    "axiom-space": {
+      "lastProbeCount": 235,
+      "ohioHits": 0
+    },
+    "vast": {
+      "lastProbeCount": 205,
+      "ohioHits": 0
+    },
+    "sierra-space": {
+      "lastProbeCount": 204,
+      "ohioHits": 0,
+      "notes": "Separate Workday board from SNC (snc.wd1)."
+    },
+    "astranis": {
+      "lastProbeCount": 143,
+      "ohioHits": 0
+    },
+    "k2-space": {
+      "lastProbeCount": 250,
+      "ohioHits": 0
+    },
+    "true-anomaly": {
+      "lastProbeCount": 194,
+      "ohioHits": 0
+    },
+    "planet-labs": {
+      "lastProbeCount": 122,
+      "ohioHits": 0
+    },
+    "spire-global": {
+      "lastProbeCount": 13,
+      "ohioHits": 0
+    },
+    "varda-space": {
+      "lastProbeCount": 110,
+      "ohioHits": 0
+    },
+    "lanteris-space": {
+      "parent": "Intuitive Machines",
+      "lastProbeCount": 94,
+      "ohioHits": 0,
+      "notes": "Formerly Maxar Space Systems; acquired by Intuitive Machines."
+    },
+    "vantor": {
+      "lastProbeCount": 152,
+      "notes": "Formerly Maxar Intelligence."
+    },
+    "gdit": {
+      "parent": "General Dynamics",
+      "lastProbeCount": 1294
+    },
+    "hii": {
+      "lastProbeCount": 664,
+      "ohioHits": 64,
+      "notes": "HII Mission Technologies SuccessFactors portal; 64 Ohio WPAFB/Dayton hits."
+    },
+    "hii-shipbuilding": {
+      "parent": "HII",
+      "lastProbeCount": 319,
+      "ohioHits": 0
+    },
+    "amentum": {
+      "lastProbeCount": 2960,
+      "ohioHits": 9,
+      "notes": "PAE-inherited Workday CXS; marketing ClinchTalent portal is behind AWS WAF."
+    },
+    "kbr": {
+      "lastProbeCount": 936,
+      "notes": "Workday CXS HTTP 200 when paced; jobs.kbr.com/data/kbr-jobs.json also exposes 517 summary rows."
+    },
+    "leonardo-drs": {
+      "lastProbeCount": 436,
+      "ohioHits": 25,
+      "notes": "SuccessFactors RMK; 25 postings in Beavercreek, OH."
+    },
+    "parsons": {
+      "lastProbeCount": 1844,
+      "notes": "Workday CXS verified HTTP 200 when paced."
+    },
+    "palantir": {
+      "lastProbeCount": 315,
+      "ohioHits": 0,
+      "notes": "Lever JSON is 6.24 MB (under 12 MB HTTP cap)."
+    },
+    "saronic": {
+      "lastProbeCount": 347,
+      "ohioHits": 0,
+      "notes": "Ashby JSON with compensation is 5.81 MB (under 12 MB HTTP cap)."
+    },
+    "castelion": {
+      "lastProbeCount": 267,
+      "ohioHits": 0,
+      "notes": "Greenhouse token is 'castelioncorporation'."
+    },
+    "chaos-industries": {
+      "lastProbeCount": 180,
+      "ohioHits": 0
+    },
+    "archer-aviation": {
+      "lastProbeCount": 68,
+      "ohioHits": 0,
+      "notes": "Greenhouse token is 'archer56' ('archer' is unrelated veterinary clinic)."
+    },
+    "hermeus": {
+      "lastProbeCount": 80,
+      "ohioHits": 0
+    },
+    "skydio": {
+      "lastProbeCount": 197,
+      "ohioHits": 0
+    },
+    "zipline": {
+      "lastProbeCount": 251,
+      "ohioHits": 0
+    },
+    "applied-intuition": {
+      "lastProbeCount": 239,
+      "ohioHits": 0,
+      "notes": "Ashby boardName is 'applied'."
+    },
+    "epirus": {
+      "lastProbeCount": 44,
+      "ohioHits": 0
+    },
+    "mach-industries": {
+      "lastProbeCount": 202,
+      "ohioHits": 0
+    },
+    "reliable-robotics": {
+      "lastProbeCount": 61,
+      "ohioHits": 0
+    },
+    "woodward": {
+      "lastProbeCount": 185,
+      "notes": "Workday CXS verified HTTP 200 when paced."
+    },
+    "teledyne": {
+      "lastProbeCount": 830,
+      "notes": "Consolidated onto FLIR Workday (flir.wd1/flircareers); teledyne.wd1 returns HTTP 500."
+    },
+    "hexcel": {
+      "lastProbeCount": 156,
+      "notes": "Workday CXS verified HTTP 200 when paced."
+    },
+    "mit-lincoln-lab": {
+      "lastProbeCount": 269,
+      "ohioHits": 0
+    },
+    "mitre": {
+      "lastProbeCount": 356,
+      "ohioHits": 11,
+      "notes": "Phenom POST /widgets requires repo User-Agent (bare curl UA gets CloudFront 403)."
+    },
+    "draper": {
+      "lastProbeCount": 234,
+      "ohioHits": 0,
+      "notes": "Workday CXS verified HTTP 200 when paced."
+    },
+    "nasa-jpl": {
+      "lastProbeCount": 162,
+      "ohioHits": 0,
+      "notes": "Phenom POST /widgets requires repo User-Agent; detail path prefix is /job/."
+    },
+    "lanl": {
+      "lastProbeCount": 540,
+      "ohioHits": 0,
+      "notes": "json_ld_html sitemap capped at maxDetailPages=500. Detail pages HTML-encode '+' as '&#x2B;' in application/ld+json, so parser currently uses h1/htmlToText fallback."
+    },
+    "figure-ai": {
+      "lastProbeCount": 116,
+      "ohioHits": 0,
+      "notes": "Greenhouse token is 'figureai' ('figure' is unrelated Figure Lending)."
+    },
+    "boston-dynamics": {
+      "lastProbeCount": 92,
+      "ohioHits": 0,
+      "notes": "Workday CXS verified HTTP 200 when paced."
+    },
+    "venus-aerospace": {
+      "lastProbeCount": 24,
+      "ohioHits": 0
     }
   }
 }

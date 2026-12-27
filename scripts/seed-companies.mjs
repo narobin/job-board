@@ -133,7 +133,7 @@ function buildSqlStatements(companies, now) {
       );
     }
 
-    const locs = normalizeLocations(c.ohioLocations);
+    const locs = normalizeLocations(c.locations);
     for (const loc of locs) {
       stmts.push(
         `INSERT INTO locations (canonical_key, city, state, country, metro_area, display_name, is_us, is_remote)

@@ -114,7 +114,7 @@ export interface CompanyConfig {
   pausedReason?: string | undefined;
   websiteUrl: string;
   careersUrl: string;
-  ohioLocations: string[];
+  locations: string[];
   sectors: SectorTag[];
   description?: string | undefined;
   missedRunsToArchive?: number | undefined;
@@ -152,7 +152,7 @@ export interface CompanyDirectoryRow {
   pending_details_count: number;
   office_count: number;
   sectors: string[];
-  ohio_locations: string[];
+  locations: string[];
 }
 
 export interface CompanyLocationRow {

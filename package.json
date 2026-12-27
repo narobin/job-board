@@ -16,6 +16,7 @@
     "arch": "depcruise --config .dependency-cruiser.cjs src cloudflare.config.ts",
     "knip": "knip",
     "db:seed": "node scripts/seed-companies.mjs",
+    "docs:sync": "node scripts/sync-readme.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
