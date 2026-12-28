@@ -53,7 +53,7 @@ const SHARED_PROD_RESOURCES = {
 
 const ENV_PROFILES: Record<EnvironmentName, EnvironmentProfile> = {
   production: {
-    aiEnabled: false,
+    aiEnabled: true,
     aiMaxJobsPerRun: 100,
     aiBackfillPerTick: 250,
     maxJobsPerCompany: 5000,
