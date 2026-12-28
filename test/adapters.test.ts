@@ -43,7 +43,7 @@ function makeCompany(adapter: CompanyConfig["adapter"]): CompanyConfig {
     enabled: true,
     websiteUrl: "https://example.com",
     careersUrl: "https://example.com/careers",
-    ohioLocations: ["Dayton, OH"],
+    locations: ["Dayton, OH"],
     sectors: ["defense"],
     fetchMode: "http",
     adapter,
@@ -106,26 +106,13 @@ describe("company catalog integrity", () => {
     }
   });
 
-  it("keeps README headline company counts aligned with COMPANIES", () => {
-    const readme = fs.readFileSync(path.resolve("README.md"), "utf8");
-    const match = readme.match(
-      /\*\*(\d+)\s+curated companies\*\*\s*\(`(\d+)`\s+enabled,\s*`(\d+)`\s+paused\)/
-    );
-    expect(match).not.toBeNull();
-    const enabledCount = COMPANIES.filter((c) => c.enabled).length;
-    const pausedCount = COMPANIES.length - enabledCount;
-    expect(Number(match?.[1])).toBe(COMPANIES.length);
-    expect(Number(match?.[2])).toBe(enabledCount);
-    expect(Number(match?.[3])).toBe(pausedCount);
-  });
-
   it("enforces pausedReason parity and Workday tenant/host prefix in schema", () => {
     const base = {
       slug: "demo-co",
       name: "Demo Co",
       websiteUrl: "https://example.com",
       careersUrl: "https://example.com/careers",
-      ohioLocations: ["Dayton, OH"],
+      locations: ["Dayton, OH"],
       sectors: ["defense"],
       fetchMode: "http" as const,
       adapter: { type: "greenhouse" as const, boardToken: "demo", includeContent: true },

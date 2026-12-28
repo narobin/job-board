@@ -6,3 +6,9 @@
 
 /favicon.svg
   Cache-Control: public, max-age=86400
+
+/apple-touch-icon.png
+  Cache-Control: public, max-age=86400
+
+/og-default.png
+  Cache-Control: public, max-age=86400

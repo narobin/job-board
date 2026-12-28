@@ -41,7 +41,7 @@ interface RawCompanyDbRow {
 function rowToCompanyConfig(
   row: RawCompanyDbRow,
   sectors: SectorTag[],
-  ohioLocations: string[]
+  locations: string[]
 ): CompanyConfig | null {
   const parsedAdapter = parseJsonUnknown(row.adapter_config_json);
   if (!isAdapterConfig(parsedAdapter)) return null;
@@ -54,7 +54,7 @@ function rowToCompanyConfig(
     pausedReason: row.paused_reason ?? undefined,
     websiteUrl: row.website_url,
     careersUrl: row.careers_url,
-    ohioLocations,
+    locations,
     sectors,
     description: row.description ?? undefined,
     missedRunsToArchive: row.missed_runs_to_archive ?? undefined,
@@ -84,10 +84,10 @@ async function hydrateCompanyMeta(
   db: D1Database,
   slugs: string[],
   inClauseChunkSize: number
-): Promise<{ sectorsBySlug: Map<string, SectorTag[]>; ohioLocsBySlug: Map<string, string[]> }> {
+): Promise<{ sectorsBySlug: Map<string, SectorTag[]>; locsBySlug: Map<string, string[]> }> {
   const sectorsBySlug = new Map<string, SectorTag[]>();
-  const ohioLocsBySlug = new Map<string, string[]>();
-  if (slugs.length === 0) return { sectorsBySlug, ohioLocsBySlug };
+  const locsBySlug = new Map<string, string[]>();
+  if (slugs.length === 0) return { sectorsBySlug, locsBySlug };
 
   const chunkSize = inClauseChunkSize;
   const sectorStmts: D1PreparedStatement[] = [];
@@ -108,7 +108,7 @@ async function hydrateCompanyMeta(
           `SELECT cl.company_slug, l.display_name
            FROM company_locations cl
            JOIN locations l ON l.id = cl.location_id
-           WHERE cl.company_slug IN (${placeholders}) AND l.state = 'OH'
+           WHERE cl.company_slug IN (${placeholders}) AND cl.source IN ('seed', 'both')
            ORDER BY l.display_name ASC`
         )
         .bind(...chunk)
@@ -128,13 +128,13 @@ async function hydrateCompanyMeta(
   const locResults = await db.batch<{ company_slug: string; display_name: string }>(locStmts);
   for (const res of locResults) {
     for (const row of res.results) {
-      const list = ohioLocsBySlug.get(row.company_slug) ?? [];
+      const list = locsBySlug.get(row.company_slug) ?? [];
       list.push(row.display_name);
-      ohioLocsBySlug.set(row.company_slug, list);
+      locsBySlug.set(row.company_slug, list);
     }
   }
 
-  return { sectorsBySlug, ohioLocsBySlug };
+  return { sectorsBySlug, locsBySlug };
 }
 
 async function getCompanyConfigFromDb(
@@ -154,8 +154,8 @@ async function getCompanyConfigFromDb(
     .first<RawCompanyDbRow>();
   if (!row) return null;
 
-  const { sectorsBySlug, ohioLocsBySlug } = await hydrateCompanyMeta(db, [slug], inClauseChunkSize);
-  return rowToCompanyConfig(row, sectorsBySlug.get(slug) ?? [], ohioLocsBySlug.get(slug) ?? []);
+  const { sectorsBySlug, locsBySlug } = await hydrateCompanyMeta(db, [slug], inClauseChunkSize);
+  return rowToCompanyConfig(row, sectorsBySlug.get(slug) ?? [], locsBySlug.get(slug) ?? []);
 }
 
 async function listEnabledCompanyConfigsFromDb(
@@ -173,7 +173,7 @@ async function listEnabledCompanyConfigsFromDb(
     .all<RawCompanyDbRow>();
   if (res.results.length === 0) return [];
 
-  const { sectorsBySlug, ohioLocsBySlug } = await hydrateCompanyMeta(
+  const { sectorsBySlug, locsBySlug } = await hydrateCompanyMeta(
     db,
     res.results.map((r) => r.slug),
     inClauseChunkSize
@@ -183,7 +183,7 @@ async function listEnabledCompanyConfigsFromDb(
     const cfg = rowToCompanyConfig(
       row,
       sectorsBySlug.get(row.slug) ?? [],
-      ohioLocsBySlug.get(row.slug) ?? []
+      locsBySlug.get(row.slug) ?? []
     );
     if (cfg) out.push(cfg);
   }
@@ -261,9 +261,9 @@ async function listCompaniesDirectory(
   const result = await db
     .prepare(sql)
     .bind(...params)
-    .all<Omit<CompanyDirectoryRow, "sectors" | "ohio_locations">>();
+    .all<Omit<CompanyDirectoryRow, "sectors" | "locations">>();
 
-  const { sectorsBySlug, ohioLocsBySlug } = await hydrateCompanyMeta(
+  const { sectorsBySlug, locsBySlug } = await hydrateCompanyMeta(
     db,
     result.results.map((r) => r.slug),
     inClauseChunkSize
@@ -272,7 +272,7 @@ async function listCompaniesDirectory(
     Object.assign(row, {
       detail_mode: row.detail_mode === "teaser" ? ("teaser" as const) : ("full" as const),
       sectors: sectorsBySlug.get(row.slug) ?? [],
-      ohio_locations: ohioLocsBySlug.get(row.slug) ?? [],
+      locations: locsBySlug.get(row.slug) ?? [],
     })
   );
 }
@@ -288,15 +288,15 @@ async function getCompanyDirectoryRow(
        WHERE c.slug = ?`
     )
     .bind(slug)
-    .first<Omit<CompanyDirectoryRow, "sectors" | "ohio_locations">>();
+    .first<Omit<CompanyDirectoryRow, "sectors" | "locations">>();
   if (!row) return null;
 
-  const { sectorsBySlug, ohioLocsBySlug } = await hydrateCompanyMeta(db, [slug], inClauseChunkSize);
+  const { sectorsBySlug, locsBySlug } = await hydrateCompanyMeta(db, [slug], inClauseChunkSize);
   return {
     ...row,
     detail_mode: row.detail_mode === "teaser" ? "teaser" : "full",
     sectors: sectorsBySlug.get(slug) ?? [],
-    ohio_locations: ohioLocsBySlug.get(slug) ?? [],
+    locations: locsBySlug.get(slug) ?? [],
   };
 }
 

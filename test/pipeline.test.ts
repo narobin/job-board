@@ -144,7 +144,7 @@ describe("reparseCompanyFromR2 safety", () => {
       enabled: true,
       websiteUrl: "https://example.com",
       careersUrl: "https://example.com/careers",
-      ohioLocations: ["Dayton, OH"],
+      locations: ["Dayton, OH"],
       sectors: ["defense"],
       fetchMode: "http",
       adapter: { type: "greenhouse", boardToken: "test", includeContent: true },

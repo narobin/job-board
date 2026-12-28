@@ -19,14 +19,22 @@ import {
 import { parseJsonStringArray } from "../../shared/json.ts";
 import { LocationStateGroups } from "../components/location-list.tsx";
 import { Layout } from "../layout.tsx";
+import { renderJsonLd } from "../safe-html.ts";
+import { buildJobSocialMeta } from "../social-meta.ts";
 
 interface JobDetailProps {
   site: SiteMeta;
+  url: URL;
   detailDescriptionMaxChars: number;
   job: JobDetailRecord;
 }
 
-export const JobDetailPage: FC<JobDetailProps> = ({ site, detailDescriptionMaxChars, job }) => {
+export const JobDetailPage: FC<JobDetailProps> = ({
+  site,
+  url,
+  detailDescriptionMaxChars,
+  job,
+}) => {
   const payStr = formatPay(job.pay_min, job.pay_max, job.pay_currency, job.pay_period);
   const skills = parseJsonStringArray(job.skills_json);
   const classYears = parseJsonStringArray(job.class_years_json);
@@ -96,8 +104,48 @@ export const JobDetailPage: FC<JobDetailProps> = ({ site, detailDescriptionMaxCh
   const ohLocations = job.locations.filter((loc) => loc.state === "OH");
   const detailInlineLocations = (ohLocations.length > 0 ? ohLocations : job.locations).slice(0, 3);
 
+  const jobPostingJsonLd =
+    job.status === "active"
+      ? {
+          "@context": "https://schema.org",
+          "@type": "JobPosting",
+          title: job.title,
+          description: body?.text ?? job.summary_snippet,
+          url: `${url.origin}/jobs/${job.id}`,
+          hiringOrganization: {
+            "@type": "Organization",
+            name: job.company_name,
+          },
+          ...(job.posted_at ? { datePosted: job.posted_at } : {}),
+          ...(job.expires_at ? { validThrough: job.expires_at } : {}),
+          ...(job.work_mode === "remote" ? { jobLocationType: "TELECOMMUTE" } : {}),
+          ...(job.locations.length > 0
+            ? {
+                jobLocation: job.locations.map((loc) => ({
+                  "@type": "Place",
+                  address: {
+                    "@type": "PostalAddress",
+                    ...(loc.city ? { addressLocality: loc.city } : {}),
+                    ...(loc.state ? { addressRegion: loc.state } : {}),
+                    addressCountry: loc.country,
+                  },
+                })),
+              }
+            : {}),
+        }
+      : null;
+
   return (
-    <Layout site={site} title={`${job.title} — ${job.company_name}`} activeNav="jobs" width="read">
+    <Layout
+      site={site}
+      title={`${job.title} — ${job.company_name}`}
+      activeNav="jobs"
+      width="read"
+      meta={buildJobSocialMeta(url, site, job)}
+    >
+      {jobPostingJsonLd && (
+        <script type="application/ld+json">{renderJsonLd(jobPostingJsonLd)}</script>
+      )}
       <nav class="breadcrumb" aria-label="Breadcrumb">
         <a href="/">← Jobs</a>
         <span class="meta-sep">·</span>

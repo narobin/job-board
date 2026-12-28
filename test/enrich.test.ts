@@ -450,7 +450,7 @@ describe("scrapeCompany AI dispatch", () => {
     enabled: true,
     websiteUrl: "https://example.com",
     careersUrl: "https://example.com/careers",
-    ohioLocations: ["Dayton, OH"],
+    locations: ["Dayton, OH"],
     sectors: ["defense" as const],
     fetchMode: "http" as const,
     adapter: { type: "greenhouse" as const, boardToken: "test", includeContent: true },

@@ -14,7 +14,7 @@ description: Use when adding, pausing, removing, or updating companies in data/c
    - `maxDetailFetches`: set `60`–`100` on large boards that require per-job detail requests (`workday`, `json_ld_html`, `successfactors`, `radancy`, `icims`, `greenhouse` with `includeContent: false`, or `fetchDetails: true`).
 3. **Keep research backlog disjoint and README counts accurate**:
    - Remove any newly added company's slug from `data/research-backlog.json`'s `candidates` array (optionally add research-only notes under `companyResearch[slug]` without duplicating seed fields).
-   - Update headline counts in `README.md` if total, enabled, or paused counts changed (`test/adapters.test.ts` enforces exact parity).
+   - Optionally run `devenv shell -- npm run docs:sync` to refresh headline counts in `README.md`.
 4. **Validate and seed into D1**:
    ```bash
    devenv shell -- npm run db:seed -- --dry-run

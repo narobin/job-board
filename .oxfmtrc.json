@@ -13,6 +13,7 @@
     "dist/**",
     "build/**",
     "package-lock.json",
-    "devenv.lock"
+    "devenv.lock",
+    "public/openapi.json"
   ]
 }

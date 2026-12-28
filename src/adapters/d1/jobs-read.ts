@@ -191,6 +191,9 @@ async function listBackfillCandidates(
   return rows.results;
 }
 
+const PLAIN_FTS_TOKEN_RE = /^[\p{L}\p{N}_]+$/u;
+const HAS_ALNUM_RE = /[\p{L}\p{N}]/u;
+
 export function buildFtsQuery(raw: string): string | null {
   const trimmed = raw.trim();
   if (!trimmed) return null;
@@ -202,10 +205,11 @@ export function buildFtsQuery(raw: string): string | null {
     const word = m[2];
     if (phrase) {
       const safe = phrase.replace(/["*^():]/g, " ").trim();
-      if (safe) tokens.push(`"${safe}"`);
+      if (safe && HAS_ALNUM_RE.test(safe)) tokens.push(`"${safe}"`);
     } else if (word) {
       const safe = word.replace(/["*^():]/g, "").trim();
-      if (safe) tokens.push(`${safe}*`);
+      if (!safe || !HAS_ALNUM_RE.test(safe)) continue;
+      tokens.push(PLAIN_FTS_TOKEN_RE.test(safe) ? `${safe}*` : `"${safe}"`);
     }
   }
   return tokens.length > 0 ? tokens.join(" ") : null;

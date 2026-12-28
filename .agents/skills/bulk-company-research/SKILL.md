@@ -16,7 +16,9 @@ _(Use `invoke_subagent` by default; only use native `/swarm` when explicitly inv
 1. Confirm scope with any constraints given (target count, region, sector focus, whether to include paused/blocked entries).
 2. Read current slugs and adapter coverage in `data/companies.json` and unshipped candidates in `data/research-backlog.json` to prevent duplicates.
 3. Partition candidate employers (or discovery slices by sub-region/sector) into disjoint batches of roughly `5–10` companies each.
-4. Require every candidate to satisfy the qualification criteria (Ohio location, documented intern/co-op program, publicly accessible job board, and roles applicable to an aerospace engineering degree — broadly including propulsion, defense, space, UAS, robotics, materials, thermal/fluids, and R&D mobility/energy).
+4. Require every candidate to satisfy the qualification criteria for the requested scope (publicly accessible job board, documented intern/co-op/early-career hiring, and roles applicable to aerospace engineering — broadly including propulsion, defense, space, UAS, robotics, materials, thermal/fluids, and R&D mobility/energy). The board defaults to **All US / All roles**, so major US employers without an Ohio office are eligible when requested (note `CompanyConfigSchema` requires at least one `"City, ST"` entry in `locations`, which seeds `company_locations` for any US site).
+
+> **Scope invariant:** Keep bulk-research catalog edits strictly scoped to `data/` (`data/companies.json` and `data/research-backlog.json`). Do **not** modify `src/`, `test/`, config files, or unrelated docs during a bulk-research pass. Run `devenv shell -- npm run docs:sync` only if the user wants `README.md` headline counts updated afterward.
 
 ### 2. Parallel Research Fan-Out (Cheap Subagents, Read-Only)
 
@@ -25,8 +27,8 @@ Launch one `flash` / `flash_lite` subagent per batch in parallel. Instruct resea
 - Verify the company meets the qualification criteria.
 - Probe candidate ATS endpoints read-only using [the probe checklist](../add-company/references/probe-checklist.md) (never guess board tokens, Workday sites, or slugs).
 - Return one structured entry per company:
-  - `slug` (lowercase kebab-case), `name`, `targetModule` (`primes.ts` / `dayton-defense.ts` / `supply-chain.ts` / `autonomy-adjacent.ts`)
-  - `ohioLocations`, `sectors`, `websiteUrl`, `careersUrl`
+  - `slug` (lowercase kebab-case), `name`
+  - `locations` (Ohio site(s) if present, otherwise primary US `"City, ST"` HQ/engineering sites), `sectors`, `websiteUrl`, `careersUrl`
   - `adapter` (exact verified config fields, or `null` if unsupported/blocked)
   - `status`: `ready` | `needs_adapter` | `blocked` | `disqualified`
   - `estimatedJobCount` and recommended `maxDetailFetches` (for detail-per-job boards)
@@ -42,7 +44,7 @@ Launch one `flash` / `flash_lite` subagent per batch in parallel. Instruct resea
 ### 4. Apply Seed Updates & Verify (Primary Agent)
 
 1. Apply all verified entries once into `data/companies.json` (never let parallel subagents edit the same JSON file concurrently).
-2. Update `data/research-backlog.json` (remove shipped slugs from `candidates`, record unshipped candidates and optional `companyResearch` notes) and `README.md` headline counts.
+2. Update `data/research-backlog.json` (remove shipped slugs from `candidates`, record unshipped candidates and optional `companyResearch` notes). Keep all catalog edits scoped to `data/` (do not edit `README.md` unless requested; `npm run docs:sync` updates headline counts on demand).
 3. Run `devenv shell -- npm run db:seed -- --dry-run` (and `--local` if local D1 is initialized), then `devenv shell -- npm run check`.
 
 ### 5. Report Formatted Summary to the User
@@ -56,9 +58,9 @@ Finish with a crisp, scannable report using these sections:
 
 ### Added & Enabled
 
-| Company      | Slug           | Module            | Ohio Site(s) | Adapter   | Est. Jobs | `maxDetailFetches` |
-| ------------ | -------------- | ----------------- | ------------ | --------- | --------: | -----------------: |
-| Example Aero | `example-aero` | `supply-chain.ts` | Cleveland    | `workday` |       140 |                 80 |
+| Company      | Slug           | Location(s) | Adapter   | Est. Jobs | `maxDetailFetches` |
+| ------------ | -------------- | ----------- | --------- | --------: | -----------------: |
+| Example Aero | `example-aero` | Cleveland   | `workday` |       140 |                 80 |
 
 ### Paused / Blocked / Deferred
 
@@ -81,7 +83,8 @@ Finish with a crisp, scannable report using these sections:
 
 ## Gotchas
 
-- **Never let parallel subagents edit the same file:** Shard implementation strictly by sector module and keep shared files (`data/research-backlog.json`, `README.md`) exclusively on the primary agent.
+- **Never let parallel subagents edit the same file:** Keep research subagents read-only and apply all writes to `data/companies.json` and `data/research-backlog.json` once on the primary agent.
+- **Keep edits scoped to `data/`:** Never touch `src/`, `test/`, config files, or docs unrelated to the seed catalog during a bulk-research pass.
 - **Keep research subagents read-only:** Mixing web probing and code edits in the same batch risks partial/unverified catalog mutations.
 - **Avoid rate-limiting ATS platforms:** When probing multiple companies on the same shared ATS host or rate-limited provider (e.g., Eightfold), keep probes small and sequential per host.
 - **Parent-company shared gateways:** Check whether a candidate division routes through an already-cataloged parent board before adding a duplicate scraper.

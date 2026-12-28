@@ -46,6 +46,7 @@ export function buildCanonicalCacheUrl(requestUrl: string, dataVersion: number):
 export function isCacheablePath(pathname: string): boolean {
   if (pathname === "/health") return false;
   if (pathname.startsWith("/__dev")) return false;
+  if (pathname.startsWith("/mcp")) return false;
   return true;
 }
 

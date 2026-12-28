@@ -6,9 +6,11 @@ import { buildFeedTitle } from "../../shared/feeds.ts";
 import { JobRow } from "../components/job-row.tsx";
 import { RssIcon } from "../components/rss-icon.tsx";
 import { Layout } from "../layout.tsx";
+import { buildCompaniesSocialMeta, buildCompanyProfileSocialMeta } from "../social-meta.ts";
 
 interface CompaniesPageProps {
   site: SiteMeta;
+  url: URL;
   companies: CompanyDirectoryRow[];
   allSectors: string[];
   q?: string | undefined;
@@ -17,13 +19,20 @@ interface CompaniesPageProps {
 
 export const CompaniesDirectoryPage: FC<CompaniesPageProps> = ({
   site,
+  url,
   companies,
   allSectors,
   q,
   sector,
 }) => {
   return (
-    <Layout site={site} title="Companies" activeNav="companies" width="feed">
+    <Layout
+      site={site}
+      title="Companies"
+      activeNav="companies"
+      width="feed"
+      meta={buildCompaniesSocialMeta(url, site, companies.length, q, sector)}
+    >
       <div class="page-head">
         <h1>Companies</h1>
         <p class="page-kicker">
@@ -67,7 +76,7 @@ export const CompaniesDirectoryPage: FC<CompaniesPageProps> = ({
               <div class="company-row-main">
                 <div class="company-row-title">
                   <a href={`/companies/${c.slug}`}>{c.name}</a>
-                  <span class="company-sites">{c.ohio_locations.join(" · ")}</span>
+                  <span class="company-sites">{c.locations.join(" · ")}</span>
                 </div>
                 {c.description && <p class="company-desc">{c.description}</p>}
               </div>
@@ -116,6 +125,7 @@ export const CompaniesDirectoryPage: FC<CompaniesPageProps> = ({
 
 interface CompanyProfileProps {
   site: SiteMeta;
+  url: URL;
   defaultUiRoleFilter: readonly string[];
   company: CompanyDirectoryRow;
   jobs: JobListItem[];
@@ -125,15 +135,16 @@ interface CompanyProfileProps {
 
 export const CompanyProfilePage: FC<CompanyProfileProps> = ({
   site,
+  url,
   defaultUiRoleFilter,
   company,
   jobs,
   locations,
   tab,
 }) => {
-  const ohioLocs =
-    company.ohio_locations.length > 0
-      ? company.ohio_locations
+  const displayLocs =
+    company.locations.length > 0
+      ? company.locations
       : locations.filter((l) => l.state === "OH").map((l) => l.display_name);
 
   const companyFeedHref =
@@ -149,6 +160,7 @@ export const CompanyProfilePage: FC<CompanyProfileProps> = ({
       title={company.name}
       activeNav="companies"
       width="feed"
+      meta={buildCompanyProfileSocialMeta(url, site, company, tab)}
       alternateFeeds={[
         { title: companyFeedTitle, href: companyFeedHref, type: "application/atom+xml" },
       ]}
@@ -161,8 +173,8 @@ export const CompanyProfilePage: FC<CompanyProfileProps> = ({
         <div>
           <h1>{company.name}</h1>
           <div class="company-sites">
-            {ohioLocs.join(" · ")}
-            {locations.length > ohioLocs.length && (
+            {displayLocs.join(" · ")}
+            {locations.length > displayLocs.length && (
               <span class="muted"> · {locations.length} known offices total</span>
             )}
           </div>

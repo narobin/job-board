@@ -4,6 +4,17 @@ import { describe, expect, it } from "vitest";
 import { resolveAppConfig } from "../src/shared/config.ts";
 import { TEST_CONFIG_ENV } from "./helpers/config.ts";
 
+function readPngDimensions(relPath: string): { width: number; height: number } {
+  const buf = fs.readFileSync(path.resolve(relPath));
+  // PNG signature (8 bytes) + IHDR length/type (8 bytes) + width/height (uint32 BE)
+  expect(buf.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
+  expect(buf.subarray(12, 16).toString("ascii")).toBe("IHDR");
+  return {
+    width: buf.readUInt32BE(16),
+    height: buf.readUInt32BE(20),
+  };
+}
+
 describe("config & asset parity", () => {
   it("reuses SCRAPE_CRON and SCRAPE_DLQ_NAME constants across triggers and env in cloudflare.config.ts", () => {
     const cfConfig = fs.readFileSync(path.resolve("cloudflare.config.ts"), "utf8");
@@ -60,5 +71,10 @@ describe("config & asset parity", () => {
     const layout = fs.readFileSync(path.resolve("src/ui/layout.tsx"), "utf8");
     const match = layout.match(/STYLES_VERSION\s*=\s*["']([^"']+)["']/);
     expect(match?.[1]).toBe(expectedVersion);
+  });
+
+  it("ships valid PNG dimensions for social preview and Apple touch icon assets", () => {
+    expect(readPngDimensions("public/og-default.png")).toEqual({ width: 1200, height: 630 });
+    expect(readPngDimensions("public/apple-touch-icon.png")).toEqual({ width: 180, height: 180 });
   });
 });

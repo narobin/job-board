@@ -20,6 +20,7 @@ import {
 import { JobRow } from "../components/job-row.tsx";
 import { RssIcon } from "../components/rss-icon.tsx";
 import { Layout } from "../layout.tsx";
+import { buildSearchSocialMeta } from "../social-meta.ts";
 
 interface SearchPageProps {
   site: SiteMeta;
@@ -100,6 +101,7 @@ export const SearchPage: FC<SearchPageProps> = ({
       title="Search Internships & Jobs"
       activeNav="jobs"
       width="feed"
+      meta={buildSearchSocialMeta(url, site, filters, total, ohCount)}
       alternateFeeds={[
         { title: feedTitle, href: atomHref, type: "application/atom+xml" },
         { title: `${feedTitle} (RSS)`, href: rssHref, type: "application/rss+xml" },
