@@ -58,7 +58,7 @@ export const JobDetailPage: FC<JobDetailProps> = ({ site, detailDescriptionMaxCh
     job.us_citizenship_required === 1
       ? "Required"
       : job.us_citizenship_required === 0
-        ? "Sponsorship available"
+        ? "Not required"
         : null;
 
   const exportStr =

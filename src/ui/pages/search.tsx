@@ -382,7 +382,7 @@ export const SearchPage: FC<SearchPageProps> = ({
                     Required
                   </option>
                   <option value="not_required" selected={filters.citizenship === "not_required"}>
-                    Sponsorship available
+                    Not required
                   </option>
                 </select>
               </label>

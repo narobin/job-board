@@ -89,7 +89,7 @@ function buildItemHtmlContent(job: FeedJobItem, internalUrl: string, appName: st
   if (job.us_citizenship_required === 1) {
     metaItems.push(`<li><strong>Citizenship:</strong> US citizenship required</li>`);
   } else if (job.us_citizenship_required === 0) {
-    metaItems.push(`<li><strong>Citizenship:</strong> Sponsorship available</li>`);
+    metaItems.push(`<li><strong>Citizenship:</strong> Not required</li>`);
   }
   if (job.export_control !== "unspecified" && job.export_control !== "none") {
     metaItems.push(

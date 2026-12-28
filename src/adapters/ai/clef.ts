@@ -137,8 +137,9 @@ async function runClefEnrichment(
       type: "noul",
       instructions: "Does this role explicitly require U.S. citizenship?",
       criteria: {
-        true: "Explicitly requires U.S. citizenship (not just U.S. Person/green card).",
-        false: "Does not require U.S. citizenship or explicitly offers visa sponsorship.",
+        true: "Explicitly requires U.S. citizenship (e.g., citizen-only contract or security clearance; not satisfied by green card/U.S. Person).",
+        false:
+          "Does not strictly require U.S. citizenship (e.g., U.S. Person / permanent resident eligible, or no citizenship restriction).",
       },
     };
   }
