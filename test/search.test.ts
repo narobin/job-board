@@ -17,6 +17,12 @@ describe("search & formatting helpers", () => {
     expect(buildFtsQuery('propulsion "flight test"')).toBe('propulsion* "flight test"');
     expect(buildFtsQuery("   ")).toBeNull();
     expect(buildFtsQuery("CAD:FEA*")).toBe("CADFEA*");
+    expect(buildFtsQuery("Lean / Six Sigma")).toBe("Lean* Six* Sigma*");
+    expect(buildFtsQuery("C++")).toBe('"C++"');
+    expect(buildFtsQuery("R&D")).toBe('"R&D"');
+    expect(buildFtsQuery("178C:foo")).toBe("178Cfoo*");
+    expect(buildFtsQuery("/// &&&")).toBeNull();
+    expect(buildFtsQuery('"///"')).toBeNull();
   });
 
   it("sanitizes FTS snippets while preserving <mark> tags", () => {

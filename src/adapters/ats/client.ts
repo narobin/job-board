@@ -11,26 +11,32 @@ function normalizeListResult(raw: RawJobSummary[] | ListJobsResult): ListJobsRes
   return raw;
 }
 
+const sharedThrottles = new Map<string, HostThrottle>();
+
+export function resolveThrottleKey(company: Pick<CompanyConfig, "slug" | "adapter">): string {
+  return company.adapter.type === "workday" ? "workday" : company.slug;
+}
+
+export function getSharedThrottle(key: string): HostThrottle {
+  let throttle = sharedThrottles.get(key);
+  if (!throttle) {
+    throttle = createHostThrottle();
+    sharedThrottles.set(key, throttle);
+  }
+  return throttle;
+}
+
 export function createAtsClient(
   credentials: ScrapeCredentials,
   options: { http: AppConfig["http"]; logger?: Logger | undefined; clock?: Clock | undefined }
 ): AtsClient {
-  const throttles = new Map<string, HostThrottle>();
-  const throttleFor = (slug: string): HostThrottle => {
-    let throttle = throttles.get(slug);
-    if (!throttle) {
-      throttle = createHostThrottle();
-      throttles.set(slug, throttle);
-    }
-    return throttle;
-  };
   const ctxFor = (company: CompanyConfig) =>
     createScrapeContext(credentials, company.slug, {
       http: options.http,
       timeoutMs: company.timeoutMs,
       logger: options.logger,
       clock: options.clock,
-      throttle: throttleFor(company.slug),
+      throttle: getSharedThrottle(resolveThrottleKey(company)),
     });
 
   return {
