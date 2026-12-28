@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { getDataVersion } from "../src/adapters/d1/cache-meta.ts";
 import { refreshCompanyRollups } from "../src/adapters/d1/rollups.ts";
+import { getSharedThrottle, resolveThrottleKey } from "../src/adapters/ats/client.ts";
 import { createHostThrottle, createScrapeContext, HttpError } from "../src/adapters/http/client.ts";
 import {
   isD1QuotaError,
@@ -580,5 +581,42 @@ describe("D1 quota error handling", () => {
       fetchSpy.mockRestore();
       vi.useRealTimers();
     }
+  });
+
+  it("shares a single module-level throttle across Workday companies while isolating other adapters", () => {
+    const wdA = resolveThrottleKey({
+      slug: "snc",
+      adapter: {
+        type: "workday",
+        host: "snc.wd1.myworkdayjobs.com",
+        tenant: "snc",
+        site: "SNC",
+        pageSize: 20,
+        maxPages: 5,
+        fetchDetails: true,
+      },
+    });
+    const wdB = resolveThrottleKey({
+      slug: "vantor",
+      adapter: {
+        type: "workday",
+        host: "maxar.wd1.myworkdayjobs.com",
+        tenant: "maxar",
+        site: "Vantor",
+        pageSize: 20,
+        maxPages: 5,
+        fetchDetails: true,
+      },
+    });
+    const gh = resolveThrottleKey({
+      slug: "spacex",
+      adapter: { type: "greenhouse", boardToken: "spacex", includeContent: true },
+    });
+
+    expect(wdA).toBe("workday");
+    expect(wdB).toBe("workday");
+    expect(getSharedThrottle(wdA)).toBe(getSharedThrottle(wdB));
+    expect(gh).toBe("spacex");
+    expect(getSharedThrottle(gh)).not.toBe(getSharedThrottle(wdA));
   });
 });
