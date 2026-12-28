@@ -59,13 +59,20 @@ previewRoutes.post("/scrape/:slug", async (c) => {
   const maxDetailsRaw = c.req.query("maxDetails");
   const maxDetails = maxDetailsRaw ? Number.parseInt(maxDetailsRaw, 10) : undefined;
   const enrichDeps = createEnrichDeps(c.env);
-  const enrichResults: Array<{ jobId: number; result: EnrichJobResult }> = [];
+  const enrichResults: Array<{ jobId: number; result?: EnrichJobResult; error?: string }> = [];
 
   const result = await scrapeCompany(createScrapeDeps(c.env, slug), company, "dev", {
     maxDetails: maxDetails && Number.isFinite(maxDetails) ? maxDetails : undefined,
     enrichInline: async (jobId, contentHash) => {
-      const enrichRes = await enrichJobById(enrichDeps, jobId, contentHash);
-      enrichResults.push({ jobId, result: enrichRes });
+      try {
+        const enrichRes = await enrichJobById(enrichDeps, jobId, contentHash);
+        enrichResults.push({ jobId, result: enrichRes });
+      } catch (err) {
+        enrichResults.push({
+          jobId,
+          error: err instanceof Error ? err.message : String(err),
+        });
+      }
     },
   });
 

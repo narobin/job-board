@@ -133,22 +133,41 @@ describe("needsClefEnrichment & version marker", () => {
 });
 
 describe("createAiEnricher", () => {
-  it("sends role_type choice with unspecified abstention options and parses live value/confidence", async () => {
+  it("sends official model + choice criteria schema and parses choice/noul outputs", async () => {
     let capturedInput: unknown;
     const fakeAi = {
       run: (_model: string, input: unknown) => {
         capturedInput = input;
         return Promise.resolve({
+          model: "clef-flash",
           answers: {
-            role_type: { value: "coop", confidence: 0.91 },
-            work_mode: { value: "unspecified", confidence: 0.95 },
-            clearance_level: {
-              value: "secret",
-              probabilities: { secret: 0.84, unspecified: 0.16 },
+            role_type: {
+              type: "choice",
+              choice: "coop",
+              probabilities: { coop: 0.91, internship: 0.09 },
+              confidence: 0.85,
             },
-            export_control: { value: "itar", confidence: 0.88 },
-            us_citizenship_required: { value: false, probability: 0.12 },
+            work_mode: {
+              type: "choice",
+              choice: "unspecified",
+              probabilities: { unspecified: 0.95, onsite: 0.05 },
+              confidence: 0.9,
+            },
+            clearance_level: {
+              type: "choice",
+              choice: "secret",
+              probabilities: { secret: 0.84, unspecified: 0.16 },
+              confidence: 0.72,
+            },
+            export_control: {
+              type: "choice",
+              choice: "itar",
+              probabilities: { itar: 0.88, unspecified: 0.12 },
+              confidence: 0.8,
+            },
+            us_citizenship_required: { type: "noul", noul: 0.12 },
           },
+          usage: { input_tokens: 500, output_tokens: 0 },
         });
       },
     } as unknown as Ai;
@@ -160,11 +179,14 @@ describe("createAiEnricher", () => {
     const patch = await enricher.enrich(makeExtractedJob());
 
     const body = capturedInput as {
-      questions: Record<string, { type: string; options?: string[] }>;
+      model: string;
+      questions: Record<string, { type: string; criteria?: Record<string, string> }>;
     };
+    expect(body.model).toBe("clef-flash");
     expect(body.questions["role_type"]?.type).toBe("choice");
-    expect(body.questions["role_type"]?.options).toContain("coop");
-    expect(body.questions["work_mode"]?.options).toContain("unspecified");
+    expect(body.questions["role_type"]?.criteria).toHaveProperty("coop");
+    expect(body.questions["work_mode"]?.criteria).toHaveProperty("unspecified");
+    expect(body.questions["us_citizenship_required"]?.type).toBe("noul");
 
     expect(patch.roleType).toBe("coop");
     expect(patch.workMode).toBeUndefined();
