@@ -61,6 +61,7 @@ const SAMPLE_JOB: JobDetailRecord = {
   class_years_json: "[]",
   description_text: "Work on turbine tests.",
   qualifications_text: "",
+  content_hash: "hash-42",
   locations_text: "Seattle, WA • Evendale, OH • Lynn, MA",
   majors_text: "Aerospace Engineering",
   terms_text: "summer 2027",

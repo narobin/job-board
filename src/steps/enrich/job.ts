@@ -51,15 +51,23 @@ export function needsClefEnrichment(job: ExtractedJob): boolean {
   return (
     job.workMode === "unspecified" ||
     job.clearanceLevel === "unspecified" ||
+    job.exportControl === "unspecified" ||
     job.usCitizenshipRequired === null ||
     job.roleType === "other"
   );
 }
 
-export function reconstructExtractedJob(
-  record: JobDetailRecord,
-  expectedContentHash?: string
-): ExtractedJob {
+export function isClefAttemptedForVersion(
+  metaJson: string,
+  contentHash: string,
+  promptVersion: number
+): boolean {
+  if (!contentHash) return false;
+  const meta = parseJsonRecord(metaJson);
+  return meta["clefAttemptedHash"] === contentHash && meta["clefVersion"] === promptVersion;
+}
+
+export function reconstructExtractedJob(record: JobDetailRecord): ExtractedJob {
   return {
     externalId: record.external_id,
     title: record.title,
@@ -108,51 +116,79 @@ export function reconstructExtractedJob(
     summarySnippet: record.summary_snippet,
     postedAt: record.posted_at,
     expiresAt: record.expires_at,
-    contentHash: expectedContentHash ?? "",
+    contentHash: record.content_hash,
     provenance: parseProvenance(record.extraction_meta_json),
   };
 }
 
+export interface BuiltEnrichmentPatch {
+  dbPatch: EnrichmentDbPatch;
+  updatedFields: string[];
+}
+
 export function buildEnrichmentDbPatch(
   job: ExtractedJob,
+  previousMetaJson: string,
   patch: ClefEnrichmentPatch,
-  minConfidence: number
-): EnrichmentDbPatch | null {
-  const provenance = { ...job.provenance };
-  const result: EnrichmentDbPatch = { provenance };
-  let changed = false;
+  options: {
+    minConfidence: number;
+    promptVersion: number;
+    companySlug: string;
+    updatedAt: string;
+  }
+): BuiltEnrichmentPatch {
+  const extractionMeta: Record<string, unknown> = {
+    ...parseJsonRecord(previousMetaJson),
+    clefAttemptedHash: job.contentHash,
+    clefVersion: options.promptVersion,
+  };
+  const dbPatch: EnrichmentDbPatch = {
+    extractionMeta,
+    companySlug: options.companySlug,
+    updatedAt: options.updatedAt,
+  };
+  const updatedFields: string[] = [];
 
-  if (patch.isInternshipOrCoop && job.roleType === "other") {
-    result.roleType = "internship";
-    provenance["roleType"] = { source: "clef-flash", confidence: minConfidence };
-    changed = true;
-  }
-  if (patch.workMode) {
-    result.workMode = patch.workMode;
-    provenance["workMode"] = { source: "clef-flash", confidence: minConfidence };
-    changed = true;
-  }
-  if (patch.clearanceLevel) {
-    result.clearanceLevel = patch.clearanceLevel;
-    provenance["clearanceLevel"] = {
+  if (patch.roleType && job.roleType === "other") {
+    dbPatch.roleType = patch.roleType;
+    extractionMeta["roleType"] = {
       source: "clef-flash",
-      confidence: minConfidence,
+      confidence: patch.confidence?.roleType ?? options.minConfidence,
     };
-    changed = true;
+    updatedFields.push("roleType");
   }
-  if (patch.exportControl) {
-    result.exportControl = patch.exportControl;
-    provenance["exportControl"] = { source: "clef-flash", confidence: minConfidence };
-    changed = true;
-  }
-  if (typeof patch.usCitizenshipRequired === "boolean") {
-    result.usCitizenshipRequired = patch.usCitizenshipRequired;
-    provenance["usCitizenshipRequired"] = {
+  if (patch.workMode && job.workMode === "unspecified") {
+    dbPatch.workMode = patch.workMode;
+    extractionMeta["workMode"] = {
       source: "clef-flash",
-      confidence: minConfidence,
+      confidence: patch.confidence?.workMode ?? options.minConfidence,
     };
-    changed = true;
+    updatedFields.push("workMode");
+  }
+  if (patch.clearanceLevel && job.clearanceLevel === "unspecified") {
+    dbPatch.clearanceLevel = patch.clearanceLevel;
+    extractionMeta["clearanceLevel"] = {
+      source: "clef-flash",
+      confidence: patch.confidence?.clearanceLevel ?? options.minConfidence,
+    };
+    updatedFields.push("clearanceLevel");
+  }
+  if (patch.exportControl && job.exportControl === "unspecified") {
+    dbPatch.exportControl = patch.exportControl;
+    extractionMeta["exportControl"] = {
+      source: "clef-flash",
+      confidence: patch.confidence?.exportControl ?? options.minConfidence,
+    };
+    updatedFields.push("exportControl");
+  }
+  if (typeof patch.usCitizenshipRequired === "boolean" && job.usCitizenshipRequired === null) {
+    dbPatch.usCitizenshipRequired = patch.usCitizenshipRequired;
+    extractionMeta["usCitizenshipRequired"] = {
+      source: "clef-flash",
+      confidence: patch.confidence?.usCitizenshipRequired ?? options.minConfidence,
+    };
+    updatedFields.push("usCitizenshipRequired");
   }
 
-  return changed ? result : null;
+  return { dbPatch, updatedFields };
 }

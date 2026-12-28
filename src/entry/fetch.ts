@@ -6,6 +6,7 @@ import { devRoutes } from "../routes/dev.ts";
 import { feedRoutes } from "../routes/feeds.ts";
 import { mcpRoutes } from "../routes/mcp.ts";
 import { pageRoutes } from "../routes/pages.tsx";
+import { previewRoutes } from "../routes/preview.ts";
 import { resolveAppConfig } from "../shared/config.ts";
 import { isD1QuotaError, secondsUntilNextUtcMidnight } from "../shared/errors.ts";
 import { CONTENT_SIGNAL_POLICY, POLICY_LINK_HEADER } from "../shared/schemas/api.ts";
@@ -69,6 +70,7 @@ app.get("/health", (c) => c.json({ ok: true, env: c.env.ENVIRONMENT }));
 app.route("/api", apiRoutes);
 app.route("/mcp", mcpRoutes);
 app.route("/__dev", devRoutes);
+app.route("/__preview", previewRoutes);
 app.route("/", feedRoutes);
 app.route("/", pageRoutes);
 

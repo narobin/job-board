@@ -19,7 +19,7 @@ export interface TriggerScrapesDeps extends ScrapeCompanyDeps {
   runs: Pick<RunRepo, "reapStale" | "create" | "finish">;
   queues: Pick<
     QueueProducers,
-    "hasScrapeQueue" | "hasEnrichQueue" | "sendScrapeBatch" | "sendEnrich"
+    "hasScrapeQueue" | "hasEnrichQueue" | "sendScrapeBatch" | "sendEnrichBatch"
   >;
   clock: Clock;
 }

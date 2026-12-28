@@ -283,7 +283,7 @@ describe("D1 quota error handling", () => {
       rawStore: { put: rawPut },
       queues: {
         hasEnrichQueue: false,
-        sendEnrich: vi.fn<() => Promise<void>>(() => Promise.resolve()),
+        sendEnrichBatch: vi.fn<() => Promise<void>>(() => Promise.resolve()),
       },
       ats: {
         listJobs: () => Promise.resolve({ jobs: [] }),
@@ -436,7 +436,7 @@ describe("D1 quota error handling", () => {
           hasScrapeQueue: true,
           hasEnrichQueue: false,
           sendScrapeBatch,
-          sendEnrich: () => Promise.resolve(),
+          sendEnrichBatch: () => Promise.resolve(),
         },
         ats: {
           listJobs: () => Promise.resolve({ jobs: [] }),
@@ -498,7 +498,7 @@ describe("D1 quota error handling", () => {
       rawStore: { put: vi.fn<() => Promise<string | null>>(() => Promise.resolve(null)) },
       queues: {
         hasEnrichQueue: false,
-        sendEnrich: vi.fn<() => Promise<void>>(() => Promise.resolve()),
+        sendEnrichBatch: vi.fn<() => Promise<void>>(() => Promise.resolve()),
       },
       ats: {
         listJobs: () => Promise.resolve({ jobs: [] }),

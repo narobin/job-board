@@ -40,6 +40,8 @@ export interface AppConfig {
     readonly model: string;
     readonly minConfidence: number;
     readonly maxJobsPerRun: number;
+    readonly backfillPerTick: number;
+    readonly promptVersion: number;
   };
   readonly ingest: {
     readonly defaultUiRoleFilter: readonly RoleType[];
@@ -121,6 +123,8 @@ export interface ConfigEnv {
   readonly AI_MODEL: string;
   readonly AI_MIN_CONFIDENCE: number | string;
   readonly AI_MAX_JOBS_PER_RUN: number | string;
+  readonly AI_BACKFILL_PER_TICK: number | string;
+  readonly AI_PROMPT_VERSION: number | string;
   readonly INGEST_DEFAULT_UI_ROLE_FILTER: readonly string[] | string;
   readonly INGEST_MAX_JOBS_PER_COMPANY: number | string;
   readonly INGEST_MAX_DETAIL_FETCHES_PER_COMPANY: number | string;
@@ -217,6 +221,8 @@ const envSchema = z.object({
   AI_MODEL: nonEmptyString,
   AI_MIN_CONFIDENCE: unitFraction,
   AI_MAX_JOBS_PER_RUN: nonNegativeInt,
+  AI_BACKFILL_PER_TICK: nonNegativeInt,
+  AI_PROMPT_VERSION: positiveInt,
   INGEST_DEFAULT_UI_ROLE_FILTER: roleFilterValue,
   INGEST_MAX_JOBS_PER_COMPANY: positiveInt,
   INGEST_MAX_DETAIL_FETCHES_PER_COMPANY: positiveInt,
@@ -277,6 +283,8 @@ export function resolveAppConfig(env: ConfigEnv): AppConfig {
       model: parsed.AI_MODEL,
       minConfidence: parsed.AI_MIN_CONFIDENCE,
       maxJobsPerRun: parsed.AI_MAX_JOBS_PER_RUN,
+      backfillPerTick: parsed.AI_BACKFILL_PER_TICK,
+      promptVersion: parsed.AI_PROMPT_VERSION,
     },
     ingest: {
       defaultUiRoleFilter: parsed.INGEST_DEFAULT_UI_ROLE_FILTER,

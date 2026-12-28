@@ -1,6 +1,7 @@
 import type { AppConfig } from "../../shared/config.ts";
 import type { JobReadRepo } from "../../shared/types/deps.ts";
 import type {
+  BackfillCandidateRow,
   ExistingJobState,
   JobDetailRecord,
   JobListItem,
@@ -134,11 +135,58 @@ async function listReparseCandidates(
   const rows = await db
     .prepare(
       `SELECT id, external_id, title, department, source_url, apply_url, locations_text,
+              role_type, work_mode, clearance_level, export_control, us_citizenship_required,
               r2_key, posted_at, expires_at, extraction_meta_json
        FROM jobs WHERE company_slug = ? AND status = 'active' AND r2_key IS NOT NULL`
     )
     .bind(companySlug)
     .all<ReparseCandidateRow>();
+  recordD1Meta(metrics, rows.meta);
+  return rows.results;
+}
+
+async function listBackfillCandidates(
+  db: D1Database,
+  limit: number,
+  promptVersion: number,
+  defaultUiRoleFilter: AppConfig["ingest"]["defaultUiRoleFilter"],
+  metrics?: D1MetricsAccumulator
+): Promise<BackfillCandidateRow[]> {
+  if (limit <= 0) return [];
+  const rolePlaceholders = defaultUiRoleFilter.map(() => "?").join(", ");
+  const rows = await db
+    .prepare(
+      `SELECT id, company_slug, content_hash
+       FROM jobs
+       WHERE status = 'active'
+         AND detail_pending = 0
+         AND (
+           work_mode = 'unspecified'
+           OR clearance_level = 'unspecified'
+           OR export_control = 'unspecified'
+           OR us_citizenship_required IS NULL
+           OR role_type = 'other'
+         )
+         AND (
+           CASE
+             WHEN json_valid(extraction_meta_json) THEN
+               CASE
+                 WHEN json_extract(extraction_meta_json, '$.clefVersion') IS ?
+                   AND json_extract(extraction_meta_json, '$.clefAttemptedHash') IS content_hash
+                 THEN 0
+                 ELSE 1
+               END
+             ELSE 1
+           END
+         ) = 1
+       ORDER BY has_ohio DESC,
+                CASE WHEN role_type IN (${rolePlaceholders}) THEN 0 ELSE 1 END,
+                posted_at DESC,
+                id DESC
+       LIMIT ?`
+    )
+    .bind(promptVersion, ...defaultUiRoleFilter, limit)
+    .all<BackfillCandidateRow>();
   recordD1Meta(metrics, rows.meta);
   return rows.results;
 }
@@ -733,6 +781,8 @@ export function createJobReadRepo(
   return {
     getCompanyJobsMap: (slug) => getCompanyJobsMap(db, slug, metrics),
     listReparseCandidates: (slug) => listReparseCandidates(db, slug, metrics),
+    listBackfillCandidates: (limit, promptVersion) =>
+      listBackfillCandidates(db, limit, promptVersion, config.defaultUiRoleFilter, metrics),
     search: (filters) => searchJobs(db, filters, config, studentRoleSet),
     getFacets: (filters, options) => getSearchFacets(db, studentRoleSet, filters, options),
     getDetailById: (id) => getJobDetailById(db, id),

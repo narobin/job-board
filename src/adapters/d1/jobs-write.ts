@@ -12,6 +12,7 @@ import type {
   ExtractedJob,
   NormalizedLocation,
 } from "../../shared/types/domain.ts";
+import { prepareBumpDataVersion } from "./cache-meta.ts";
 import { recordD1BatchMeta, recordD1Meta, type D1MetricsAccumulator } from "./metrics.ts";
 import { refreshCompanyRollups } from "./rollups.ts";
 
@@ -964,6 +965,7 @@ async function applyJobEnrichmentPatch(
   db: D1Database,
   jobId: number,
   patch: EnrichmentDbPatch,
+  config: JobWriteConfig,
   metrics?: D1MetricsAccumulator
 ): Promise<void> {
   const updates: string[] = [];
@@ -990,10 +992,9 @@ async function applyJobEnrichmentPatch(
     params.push(patch.usCitizenshipRequired ? 1 : 0);
   }
 
-  if (updates.length === 0) return;
-
+  const fieldsChanged = updates.length > 0;
   updates.push("extraction_meta_json = ?");
-  params.push(JSON.stringify(patch.provenance));
+  params.push(JSON.stringify(patch.extractionMeta));
   params.push(jobId);
 
   const res = await db
@@ -1001,6 +1002,13 @@ async function applyJobEnrichmentPatch(
     .bind(...params)
     .run();
   recordD1Meta(metrics, res.meta);
+
+  if (patch.roleType !== undefined && patch.companySlug && patch.updatedAt) {
+    await refreshCompanyRollups(db, patch.companySlug, patch.updatedAt, config, metrics);
+  } else if (fieldsChanged && patch.updatedAt) {
+    const bumpRes = await prepareBumpDataVersion(db, patch.updatedAt).run();
+    recordD1Meta(metrics, bumpRes.meta);
+  }
 }
 
 export function createJobWriteRepo(
@@ -1049,6 +1057,7 @@ export function createJobWriteRepo(
         existingJobs,
         metrics
       ),
-    applyEnrichmentPatch: (jobId, patch) => applyJobEnrichmentPatch(db, jobId, patch, metrics),
+    applyEnrichmentPatch: (jobId, patch) =>
+      applyJobEnrichmentPatch(db, jobId, patch, config, metrics),
   };
 }
