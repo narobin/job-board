@@ -26,9 +26,12 @@ export function createQueueProducers(
         await scrapeQueue.sendBatch(wrapped.slice(i, i + config.maxBatchSend));
       }
     },
-    async sendEnrich(message: EnrichQueueMessage): Promise<void> {
-      if (!enrichQueue) return;
-      await enrichQueue.send(message);
+    async sendEnrichBatch(messages: EnrichQueueMessage[]): Promise<void> {
+      if (!enrichQueue || messages.length === 0) return;
+      const wrapped: MessageSendRequest<EnrichQueueMessage>[] = messages.map((body) => ({ body }));
+      for (let i = 0; i < wrapped.length; i += config.maxBatchSend) {
+        await enrichQueue.sendBatch(wrapped.slice(i, i + config.maxBatchSend));
+      }
     },
   };
 }

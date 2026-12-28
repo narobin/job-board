@@ -5,6 +5,7 @@ import { apiRoutes } from "../routes/api.ts";
 import { devRoutes } from "../routes/dev.ts";
 import { feedRoutes } from "../routes/feeds.ts";
 import { pageRoutes } from "../routes/pages.tsx";
+import { previewRoutes } from "../routes/preview.ts";
 import { resolveAppConfig } from "../shared/config.ts";
 import { isD1QuotaError, secondsUntilNextUtcMidnight } from "../shared/errors.ts";
 import type { WorkerEnv } from "./deps.ts";
@@ -59,6 +60,7 @@ app.get("/health", (c) => c.json({ ok: true, env: c.env.ENVIRONMENT }));
 
 app.route("/api", apiRoutes);
 app.route("/__dev", devRoutes);
+app.route("/__preview", previewRoutes);
 app.route("/", feedRoutes);
 app.route("/", pageRoutes);
 

@@ -12,6 +12,7 @@ import type {
   RawPayloadStore,
   RunRepo,
 } from "../shared/types/deps.ts";
+import type { EnrichQueueMessage } from "../shared/types/queues.ts";
 import type { ScrapeTrigger } from "../shared/types/runs.ts";
 import { needsClefEnrichment } from "../steps/enrich/job.ts";
 import {
@@ -50,7 +51,7 @@ export interface ScrapeCompanyDeps {
   >;
   runs: Pick<RunRepo, "create" | "finish">;
   rawStore: Pick<RawPayloadStore, "put" | "deleteMany">;
-  queues: Pick<QueueProducers, "hasEnrichQueue" | "sendEnrich">;
+  queues: Pick<QueueProducers, "hasEnrichQueue" | "sendEnrichBatch">;
   ats: AtsClient;
   clock: Clock;
   log: Logger;
@@ -62,7 +63,10 @@ export async function scrapeCompany(
   deps: ScrapeCompanyDeps,
   company: CompanyConfig,
   trigger: ScrapeTrigger,
-  options?: { maxDetails?: number | undefined }
+  options?: {
+    maxDetails?: number | undefined;
+    enrichInline?: ((jobId: number, contentHash: string) => Promise<void>) | undefined;
+  }
 ): Promise<ScrapeCompanyResult> {
   const startedMs = deps.clock.nowMs();
   const nowIso = deps.clock.nowIso();
@@ -118,6 +122,7 @@ export async function scrapeCompany(
         state.pendingUpserts.map((p) => p.input),
         state.locationIdCache
       );
+      const enrichBatch: EnrichQueueMessage[] = [];
       for (let i = 0; i < batchResults.length; i++) {
         const res = batchResults[i];
         const pending = state.pendingUpserts[i];
@@ -133,19 +138,26 @@ export async function scrapeCompany(
           !pending.detailPending &&
           !state.subrequestLimitHit &&
           deps.config.ai.enabled &&
-          deps.queues.hasEnrichQueue &&
           state.budget.aiEnrichBudget > 0 &&
           needsClefEnrichment(pending.extracted)
         ) {
-          state.budget.aiEnrichBudget--;
-          await deps.queues.sendEnrich({
-            kind: "enrich_job",
-            jobId: res.jobId,
-            companySlug: company.slug,
-            contentHash: pending.extracted.contentHash,
-            enqueuedAt: nowIso,
-          });
+          if (options?.enrichInline) {
+            state.budget.aiEnrichBudget--;
+            await options.enrichInline(res.jobId, pending.extracted.contentHash);
+          } else if (deps.queues.hasEnrichQueue) {
+            state.budget.aiEnrichBudget--;
+            enrichBatch.push({
+              kind: "enrich_job",
+              jobId: res.jobId,
+              companySlug: company.slug,
+              contentHash: pending.extracted.contentHash,
+              enqueuedAt: nowIso,
+            });
+          }
         }
+      }
+      if (enrichBatch.length > 0) {
+        await deps.queues.sendEnrichBatch(enrichBatch);
       }
     }
 

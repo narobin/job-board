@@ -28,6 +28,8 @@ export const TEST_CONFIG_ENV: ConfigEnv = {
   AI_MODEL: "@cf/cloudflare/clef-flash",
   AI_MIN_CONFIDENCE: 0.7,
   AI_MAX_JOBS_PER_RUN: 100,
+  AI_BACKFILL_PER_TICK: 250,
+  AI_PROMPT_VERSION: 1,
   INGEST_DEFAULT_UI_ROLE_FILTER: ["internship", "coop", "fellowship"],
   INGEST_MAX_JOBS_PER_COMPANY: 5000,
   INGEST_MAX_DETAIL_FETCHES_PER_COMPANY: 200,

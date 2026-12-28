@@ -1,8 +1,12 @@
 import type { AppConfig } from "../../shared/config.ts";
 import { asRecord, isOneOf, isRecord } from "../../shared/json.ts";
-import { CLEARANCE_LEVELS, EXPORT_CONTROLS, WORK_MODES } from "../../shared/enums.ts";
+import { CLEARANCE_LEVELS, EXPORT_CONTROLS, ROLE_TYPES, WORK_MODES } from "../../shared/enums.ts";
 import type { AiEnricher } from "../../shared/types/deps.ts";
-import type { ClefEnrichmentPatch, ExtractedJob } from "../../shared/types/domain.ts";
+import type {
+  ClefEnrichmentPatch,
+  ClefFieldConfidence,
+  ExtractedJob,
+} from "../../shared/types/domain.ts";
 
 function extractAnswers(raw: unknown): Record<string, unknown> {
   if (!isRecord(raw)) return {};
@@ -16,14 +20,21 @@ function extractAnswers(raw: unknown): Record<string, unknown> {
 function choiceProb(raw: unknown): { val: string | null; prob: number } {
   if (!isRecord(raw)) return { val: null, prob: 0 };
   const val =
-    typeof raw["choice"] === "string"
-      ? raw["choice"]
-      : typeof raw["selected"] === "string"
-        ? raw["selected"]
-        : null;
+    typeof raw["value"] === "string"
+      ? raw["value"]
+      : typeof raw["choice"] === "string"
+        ? raw["choice"]
+        : typeof raw["selected"] === "string"
+          ? raw["selected"]
+          : null;
   if (!val) return { val: null, prob: 0 };
   const probs = asRecord(raw["probabilities"]);
-  const prob = typeof probs[val] === "number" ? probs[val] : 0;
+  const prob =
+    typeof raw["confidence"] === "number"
+      ? raw["confidence"]
+      : typeof probs[val] === "number"
+        ? probs[val]
+        : 0;
   return { val, prob };
 }
 
@@ -50,9 +61,10 @@ async function runClefEnrichment(
 
   const questions: Record<string, unknown> = {};
   if (job.roleType === "other") {
-    questions["is_internship_or_coop"] = {
-      type: "noul",
-      instructions: "Is this posting an internship, co-op, fellowship, or student trainee role?",
+    questions["role_type"] = {
+      type: "choice",
+      instructions: "What employment/role category best describes this posting?",
+      options: ROLE_TYPES,
     };
   }
   if (job.workMode === "unspecified") {
@@ -87,39 +99,53 @@ async function runClefEnrichment(
     return { rawAnswers: {} };
   }
 
-  // Workers AI Clef model signature uses { state, questions }.
+  // `@cf/cloudflare/clef-flash` is not yet in workerd's generated `AiModels` type.
   const runModel: (model: string, input: unknown) => Promise<unknown> = (model, input) =>
     (ai.run as unknown as (m: string, body: unknown) => Promise<unknown>)(model, input);
   const response = await runModel(config.model, { state, questions });
 
   const answers = extractAnswers(response);
   const minConf = config.minConfidence;
+  const confidence: ClefFieldConfidence = {};
   const patch: ClefEnrichmentPatch = { rawAnswers: answers };
+
+  const rt = choiceProb(answers["role_type"]);
+  if (isOneOf(ROLE_TYPES, rt.val) && rt.val !== "other" && rt.prob >= minConf) {
+    patch.roleType = rt.val;
+    confidence.roleType = rt.prob;
+  }
 
   const wm = choiceProb(answers["work_mode"]);
   if (isOneOf(WORK_MODES, wm.val) && wm.val !== "unspecified" && wm.prob >= minConf) {
     patch.workMode = wm.val;
+    confidence.workMode = wm.prob;
   }
 
   const cl = choiceProb(answers["clearance_level"]);
   if (isOneOf(CLEARANCE_LEVELS, cl.val) && cl.val !== "unspecified" && cl.prob >= minConf) {
     patch.clearanceLevel = cl.val;
+    confidence.clearanceLevel = cl.prob;
   }
 
   const ec = choiceProb(answers["export_control"]);
   if (isOneOf(EXPORT_CONTROLS, ec.val) && ec.val !== "unspecified" && ec.prob >= minConf) {
     patch.exportControl = ec.val;
+    confidence.exportControl = ec.prob;
   }
 
   const cit = noulProb(answers["us_citizenship_required"]);
   if (cit !== null) {
-    if (cit >= minConf) patch.usCitizenshipRequired = true;
-    else if (cit <= 1 - minConf) patch.usCitizenshipRequired = false;
+    if (cit >= minConf) {
+      patch.usCitizenshipRequired = true;
+      confidence.usCitizenshipRequired = cit;
+    } else if (cit <= 1 - minConf) {
+      patch.usCitizenshipRequired = false;
+      confidence.usCitizenshipRequired = 1 - cit;
+    }
   }
 
-  const intern = noulProb(answers["is_internship_or_coop"]);
-  if (intern !== null && intern >= minConf) {
-    patch.isInternshipOrCoop = true;
+  if (Object.keys(confidence).length > 0) {
+    patch.confidence = confidence;
   }
 
   return patch;

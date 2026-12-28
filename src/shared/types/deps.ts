@@ -5,12 +5,12 @@ import type {
   CompanySummary,
 } from "./company.ts";
 import type {
+  BackfillCandidateRow,
   ClearanceLevel,
   ClefEnrichmentPatch,
   ExistingJobState,
   ExportControl,
   ExtractedJob,
-  ExtractionProvenance,
   JobDetailRecord,
   ListJobsResult,
   NormalizedLocation,
@@ -61,6 +61,7 @@ export interface CompanyRepo {
 export interface JobReadRepo {
   getCompanyJobsMap(slug: string): Promise<Map<string, ExistingJobState>>;
   listReparseCandidates(slug: string): Promise<ReparseCandidateRow[]>;
+  listBackfillCandidates(limit: number, promptVersion: number): Promise<BackfillCandidateRow[]>;
   search(filters: SearchFilters): Promise<SearchResult>;
   getFacets(
     filters?: Pick<SearchFilters, "roleTypes" | "allRoles" | "includeArchived">,
@@ -90,7 +91,9 @@ export interface EnrichmentDbPatch {
   clearanceLevel?: ClearanceLevel | undefined;
   exportControl?: ExportControl | undefined;
   usCitizenshipRequired?: boolean | undefined;
-  provenance: Record<string, ExtractionProvenance>;
+  extractionMeta: Record<string, unknown>;
+  companySlug?: string | undefined;
+  updatedAt?: string | undefined;
 }
 
 export interface UpsertJobResult {
@@ -148,7 +151,7 @@ export interface QueueProducers {
   hasScrapeQueue: boolean;
   hasEnrichQueue: boolean;
   sendScrapeBatch(messages: Array<ScrapeQueueMessage | ScrapeQueueDispatch>): Promise<void>;
-  sendEnrich(message: EnrichQueueMessage): Promise<void>;
+  sendEnrichBatch(messages: EnrichQueueMessage[]): Promise<void>;
 }
 
 export interface AtsClient {

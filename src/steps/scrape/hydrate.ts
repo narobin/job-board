@@ -31,7 +31,7 @@ interface PendingBatchUpsert {
 export interface HydrateCandidateDeps {
   jobsWrite: Pick<JobWriteRepo, "touchDetailMetadata" | "markDetailFetchFailure">;
   rawStore: Pick<RawPayloadStore, "put">;
-  queues: Pick<QueueProducers, "hasEnrichQueue" | "sendEnrich">;
+  queues: Pick<QueueProducers, "hasEnrichQueue" | "sendEnrichBatch">;
   ats: AtsClient;
   log: Logger;
 }

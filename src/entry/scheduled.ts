@@ -1,7 +1,8 @@
 import { createLogger } from "../adapters/runtime.ts";
 import { isD1QuotaError } from "../shared/errors.ts";
+import { enqueueClefBackfill } from "../workflows/backfill-enrich.ts";
 import { triggerAllScrapes } from "../workflows/trigger-scrapes.ts";
-import { createTriggerDeps, type WorkerEnv } from "./deps.ts";
+import { createBackfillDeps, createTriggerDeps, type WorkerEnv } from "./deps.ts";
 
 export function scheduled(
   controller: ScheduledController,
@@ -12,12 +13,11 @@ export function scheduled(
   log.info("scheduled scrape started");
 
   ctx.waitUntil(
-    triggerAllScrapes(createTriggerDeps(env), "cron", { inline: false })
-      .then((res) => {
+    (async () => {
+      try {
+        const res = await triggerAllScrapes(createTriggerDeps(env), "cron", { inline: false });
         log.info("scheduled scrape dispatched", { ...res });
-        return res;
-      })
-      .catch((err: unknown) => {
+      } catch (err: unknown) {
         const quotaKind = isD1QuotaError(err);
         if (quotaKind) {
           log.error("D1 daily quota exceeded; skipping scheduled dispatch", {
@@ -29,6 +29,24 @@ export function scheduled(
         log.error("scheduled scrape dispatch failed", {
           error: err instanceof Error ? err.message : String(err),
         });
-      })
+      }
+
+      try {
+        const backfill = await enqueueClefBackfill(createBackfillDeps(env));
+        log.info("scheduled clef backfill finished", { ...backfill });
+      } catch (err: unknown) {
+        const quotaKind = isD1QuotaError(err);
+        if (quotaKind) {
+          log.error("D1 daily quota exceeded; skipping clef backfill", {
+            quotaKind,
+            error: err instanceof Error ? err.message : String(err),
+          });
+          return;
+        }
+        log.error("scheduled clef backfill failed", {
+          error: err instanceof Error ? err.message : String(err),
+        });
+      }
+    })()
   );
 }

@@ -58,7 +58,7 @@ export async function reparseCompanyFromR2(
       }
 
       const extracted = await extractJobDeterministically(detail, deps.config.defaultUiRoleFilter);
-      mergePreservedProvenance(extracted, row.extraction_meta_json);
+      mergePreservedProvenance(extracted, row.extraction_meta_json, row);
 
       const { locationIds } = await deps.jobsWrite.upsertExtracted({
         companySlug: company.slug,

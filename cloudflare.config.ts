@@ -22,6 +22,7 @@ type EnvironmentName = "production" | "development" | "preview";
 interface EnvironmentProfile {
   readonly aiEnabled: boolean;
   readonly aiMaxJobsPerRun: number;
+  readonly aiBackfillPerTick: number;
   readonly maxJobsPerCompany: number;
   readonly maxDetailFetchesPerCompany: number;
   readonly maxConcurrencyPerCompany: number;
@@ -54,6 +55,7 @@ const ENV_PROFILES: Record<EnvironmentName, EnvironmentProfile> = {
   production: {
     aiEnabled: false,
     aiMaxJobsPerRun: 100,
+    aiBackfillPerTick: 250,
     maxJobsPerCompany: 5000,
     maxDetailFetchesPerCompany: 200,
     maxConcurrencyPerCompany: 4,
@@ -63,12 +65,14 @@ const ENV_PROFILES: Record<EnvironmentName, EnvironmentProfile> = {
   development: {
     aiEnabled: false,
     aiMaxJobsPerRun: 0,
+    aiBackfillPerTick: 0,
     ...LOW_SCRAPE_LIMITS,
     ...SHARED_PROD_RESOURCES,
   },
   preview: {
     aiEnabled: true,
     aiMaxJobsPerRun: 5,
+    aiBackfillPerTick: 0,
     ...LOW_SCRAPE_LIMITS,
     db: PREVIEW_DB,
     rawBucketName: PREVIEW_RAW_BUCKET,
@@ -177,6 +181,8 @@ export default defineConfig(({ isPreview, mode }) => {
         AI_MODEL: bindings.text("@cf/cloudflare/clef-flash"),
         AI_MIN_CONFIDENCE: bindings.json(0.7),
         AI_MAX_JOBS_PER_RUN: bindings.json(profile.aiMaxJobsPerRun),
+        AI_BACKFILL_PER_TICK: bindings.json(profile.aiBackfillPerTick),
+        AI_PROMPT_VERSION: bindings.json(1),
 
         INGEST_DEFAULT_UI_ROLE_FILTER: bindings.json(["internship", "coop", "fellowship"]),
         INGEST_MAX_JOBS_PER_COMPANY: bindings.json(profile.maxJobsPerCompany),
@@ -213,6 +219,7 @@ export default defineConfig(({ isPreview, mode }) => {
         }),
 
         AI: profile.aiEnabled ? bindings.ai() : undefined,
+        PREVIEW_ADMIN_TOKEN: environment === "preview" ? bindings.secret() : undefined,
 
         // Optional secrets for federal USAJobs adapter (configured via .dev.vars or Worker secrets)
         USAJOBS_API_KEY: bindings.secret(),

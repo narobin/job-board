@@ -10,6 +10,7 @@ import { createQueueProducers } from "../adapters/queues/producers.ts";
 import { createRawPayloadStore } from "../adapters/r2/raw-payloads.ts";
 import { createLogger, systemClock } from "../adapters/runtime.ts";
 import { resolveAppConfig } from "../shared/config.ts";
+import type { BackfillEnrichDeps } from "../workflows/backfill-enrich.ts";
 import type { EnrichJobDeps } from "../workflows/enrich-job.ts";
 import type { ReparseCompanyDeps } from "../workflows/reparse-company.ts";
 import type { ScrapeCompanyDeps } from "../workflows/scrape-company.ts";
@@ -17,9 +18,12 @@ import type { TriggerScrapesDeps } from "../workflows/trigger-scrapes.ts";
 
 /**
  * Generated `Env` comes from `.cloudflare/types/index.d.ts`.
- * `AI` stays optional until `bindings.ai()` is enabled in `cloudflare.config.ts`.
+ * `AI` and `PREVIEW_ADMIN_TOKEN` stay optional across environments.
  */
-export type WorkerEnv = Env & { AI?: Ai | undefined };
+export type WorkerEnv = Env & {
+  AI?: Ai | undefined;
+  PREVIEW_ADMIN_TOKEN?: string | undefined;
+};
 
 export function createQueryDeps(env: WorkerEnv) {
   const config = resolveAppConfig(env);
@@ -154,6 +158,7 @@ export function createEnrichDeps(env: WorkerEnv): EnrichJobDeps {
     config: {
       enabled: config.ai.enabled,
       minConfidence: config.ai.minConfidence,
+      promptVersion: config.ai.promptVersion,
     },
     jobsRead: createJobReadRepo(env.DB, {
       defaultPageSize: config.db.defaultPageSize,
@@ -165,5 +170,24 @@ export function createEnrichDeps(env: WorkerEnv): EnrichJobDeps {
       defaultUiRoleFilter: config.ingest.defaultUiRoleFilter,
     }),
     ai: createAiEnricher(env.AI, config.ai),
+    clock: systemClock,
+  };
+}
+
+export function createBackfillDeps(env: WorkerEnv): BackfillEnrichDeps {
+  const config = resolveAppConfig(env);
+  return {
+    config: {
+      enabled: config.ai.enabled,
+      backfillPerTick: config.ai.backfillPerTick,
+      promptVersion: config.ai.promptVersion,
+    },
+    jobsRead: createJobReadRepo(env.DB, {
+      defaultPageSize: config.db.defaultPageSize,
+      maxPageSize: config.db.maxPageSize,
+      defaultUiRoleFilter: config.ingest.defaultUiRoleFilter,
+    }),
+    queues: createQueueProducers(env.SCRAPE_QUEUE, env.ENRICH_QUEUE, config.queues),
+    clock: systemClock,
   };
 }
