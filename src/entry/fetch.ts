@@ -4,12 +4,21 @@ import { createLogger } from "../adapters/runtime.ts";
 import { apiRoutes } from "../routes/api.ts";
 import { devRoutes } from "../routes/dev.ts";
 import { feedRoutes } from "../routes/feeds.ts";
+import { mcpRoutes } from "../routes/mcp.ts";
 import { pageRoutes } from "../routes/pages.tsx";
 import { resolveAppConfig } from "../shared/config.ts";
 import { isD1QuotaError, secondsUntilNextUtcMidnight } from "../shared/errors.ts";
+import { CONTENT_SIGNAL_POLICY, POLICY_LINK_HEADER } from "../shared/schemas/api.ts";
 import type { WorkerEnv } from "./deps.ts";
 
 const app = new Hono<{ Bindings: WorkerEnv }>();
+
+app.use("*", async (c, next) => {
+  await next();
+  c.res.headers.set("Content-Signal", CONTENT_SIGNAL_POLICY);
+  c.res.headers.set("X-Robots-Tag", "noai, noimageai");
+  c.res.headers.set("Link", POLICY_LINK_HEADER);
+});
 
 app.use("*", async (c, next) => {
   if (c.env.ENVIRONMENT === "development") {
@@ -58,6 +67,7 @@ app.use("*", async (c, next) => {
 app.get("/health", (c) => c.json({ ok: true, env: c.env.ENVIRONMENT }));
 
 app.route("/api", apiRoutes);
+app.route("/mcp", mcpRoutes);
 app.route("/__dev", devRoutes);
 app.route("/", feedRoutes);
 app.route("/", pageRoutes);

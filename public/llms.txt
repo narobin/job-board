@@ -1,0 +1,56 @@
+# AeroSearch OH
+
+> Aerospace internship and early-career job search engine focused on Ohio, indexing all US roles across curated employers with direct links to official postings.
+
+## Usage Policy
+
+- **Content-Signal:** `search=yes, ai-input=yes, ai-train=no`
+- **Allowed:** Personal job-search assistants acting on an individual's behalf (searching, filtering, summarizing, tracking feeds, helping candidates apply on employer sites).
+- **Disallowed:** Bulk scraping, mirroring/redistribution, or collecting data for AI/ML model training or evaluation datasets.
+- **Full policy:** `/policy`
+- **Contact:** contact@narobin.com
+
+## Preferred Machine Interfaces
+
+- **MCP (Streamable HTTP, stateless read-only):** `POST /mcp`
+  - Tools: `search_jobs`, `get_job`, `list_companies`, `get_company_locations`, `get_facets`
+- **OpenAPI 3.1 spec:** `/openapi.json`
+- **JSON API (read-only, CORS enabled):**
+  - `GET /api/jobs` — search/filter postings (`limit` clamped to `1..100`, default `25`)
+  - `GET /api/jobs/{id}` — full job detail including description, qualifications, locations, pay, citizenship/ITAR/clearance
+  - `GET /api/facets` — aggregate counts by state, Ohio metro, company, term, degree, major, and role type
+  - `GET /api/companies` — curated employer directory (`?q=`, `?sector=`)
+  - `GET /api/companies/{slug}/locations` — canonical office locations (`?state=OH`)
+  - `GET /api/status` — scraper health and recent runs
+- **Syndication feeds:**
+  - `GET /jobs.atom` and `GET /jobs.rss` — support the same filter query parameters as `/api/jobs`
+  - `GET /companies/{slug}/feed.xml` — per-company Atom feed (`?tab=all|intern|ohio`)
+
+## Common Query Parameters
+
+- `q` — full-text search
+- `role` — comma-separated role types (`internship`, `coop`, `fellowship`, `rotational`, `new_grad`, `full_time`, `part_time`, `contract`, `other`) or `all` (default)
+- `state` — two-letter US state code (e.g. `OH`; default: all US states)
+- `metro` — Ohio metro filter when `state=OH`
+- `company` — company slug
+- `term` — `summer`, `fall`, `spring`, `winter`, `year_round`
+- `year` — term year
+- `degree` — `associate`, `bachelors`, `masters`, `phd`
+- `major` — `aerospace`, `mechanical`, `electrical`, `computer_science`, `software`, `systems`, `materials`, `manufacturing`, `industrial`, `chemical`, `physics`, `math`, `robotics`, `civil`, `other`
+- `work_mode` — `onsite`, `hybrid`, `remote`, `unspecified`
+- `clearance` — `none`, `public_trust`, `secret`, `top_secret`, `ts_sci`, `eligible`, `unspecified`
+- `citizenship` — `required`, `not_required`, `unspecified`
+- `export` — `none`, `itar`, `ear`, `us_person`, `unspecified`
+- `has_pay` — `1` or `true`
+- `days` — posted/seen within last N days
+- `archived` — `1` to include archived postings
+- `sort` — `relevance`, `newest`, `pay`
+- `page` — 1-based page number
+- `limit` — results per page (`1..100`)
+
+## Important Semantics for Assistants
+
+- Default searches return **all US roles** (`role=all`, no state restriction). Add `state=OH` or `role=internship,coop,fellowship` explicitly when narrowing.
+- Always check `status === "active"` vs `"archived"` before recommending a posting.
+- Always link candidates directly to `apply_url ?? source_url` on the official employer site.
+- Honor `Cache-Control` headers and `503 Retry-After` if the daily database quota is reached.

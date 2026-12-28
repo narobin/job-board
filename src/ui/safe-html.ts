@@ -9,3 +9,7 @@ import { sanitizeFtsSnippet } from "./format.ts";
 export function renderFtsSnippet(snippet: string): HtmlEscapedString | Promise<HtmlEscapedString> {
   return raw(sanitizeFtsSnippet(snippet));
 }
+
+export function renderJsonLd(data: unknown): HtmlEscapedString | Promise<HtmlEscapedString> {
+  return raw(JSON.stringify(data).replaceAll("<", "\\u003c"));
+}

@@ -22,9 +22,19 @@ export function resolveCompanyTab(tabParam: string | null | undefined): CompanyT
   return "all";
 }
 
+function resolveBoundedPageSize(url: URL, defaultSize: number, maxSize: number): number {
+  const raw = url.searchParams.get("limit");
+  if (!raw) return defaultSize;
+  const parsed = Number.parseInt(raw, 10);
+  if (!Number.isFinite(parsed) || parsed <= 0) return defaultSize;
+  return Math.min(maxSize, parsed);
+}
+
 export function parseSearchFiltersFromParams(
   url: URL,
-  config: Pick<QueryFilterConfig, "defaultPageSize">
+  config: Pick<QueryFilterConfig, "defaultPageSize"> &
+    Partial<Pick<QueryFilterConfig, "maxPageSize">>,
+  options?: { allowLimit?: boolean }
 ): SearchFilters {
   const sp = url.searchParams;
   const roleParam = sp.get("role");
@@ -81,7 +91,10 @@ export function parseSearchFiltersFromParams(
     includeArchived: sp.get("archived") === "1",
     sort: isOneOf(SORT_OPTIONS, sortRaw) ? sortRaw : undefined,
     page: Number.isFinite(page) && page > 0 ? page : 1,
-    pageSize: config.defaultPageSize,
+    pageSize:
+      options?.allowLimit && config.maxPageSize !== undefined
+        ? resolveBoundedPageSize(url, config.defaultPageSize, config.maxPageSize)
+        : config.defaultPageSize,
   };
 }
 
@@ -89,11 +102,7 @@ function resolveFeedPageSize(
   url: URL,
   config: Pick<QueryFilterConfig, "feedPageSize" | "maxPageSize">
 ): number {
-  const raw = url.searchParams.get("limit");
-  if (!raw) return config.feedPageSize;
-  const parsed = Number.parseInt(raw, 10);
-  if (!Number.isFinite(parsed) || parsed <= 0) return config.feedPageSize;
-  return Math.min(config.maxPageSize, parsed);
+  return resolveBoundedPageSize(url, config.feedPageSize, config.maxPageSize);
 }
 
 export function buildSearchFeedFilters(url: URL, config: QueryFilterConfig): SearchFilters {

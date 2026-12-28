@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { createQueryDeps, type WorkerEnv } from "../entry/deps.ts";
 import { CompaniesDirectoryPage, CompanyProfilePage } from "../ui/pages/companies.tsx";
 import { JobDetailPage } from "../ui/pages/job-detail.tsx";
+import { PolicyPage } from "../ui/pages/policy.tsx";
 import { SearchPage } from "../ui/pages/search.tsx";
 import { StatusPage } from "../ui/pages/status.tsx";
 import { getCompanyProfile } from "../workflows/get-company-profile.ts";
@@ -97,4 +98,10 @@ pageRoutes.get("/status", async (c) => {
   return c.html(
     <StatusPage site={deps.config} url={new URL(c.req.url)} companies={companies} runs={runs} />
   );
+});
+
+pageRoutes.get("/policy", (c) => {
+  const deps = createQueryDeps(c.env);
+  setCacheControl(c, deps.config.cache.detailControl);
+  return c.html(<PolicyPage site={deps.config} />);
 });

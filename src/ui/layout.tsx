@@ -86,6 +86,8 @@ export const Layout: FC<PropsWithChildren<LayoutProps>> = ({
           crossorigin=""
         />
         <link rel="stylesheet" href={`/styles.css?v=${STYLES_VERSION}`} />
+        <link rel="describedby" href="/llms.txt" />
+        <link rel="terms-of-service" href="/policy" />
         {alternateFeeds?.map((feed) => (
           <link rel="alternate" type={feed.type} title={feed.title} href={feed.href} />
         ))}
@@ -135,7 +137,8 @@ export const Layout: FC<PropsWithChildren<LayoutProps>> = ({
             <span>{site.appName} · Direct links to official employer postings.</span>
             <span>
               Scheduled {formatCronUtcSummary(site.scrapeCron)} · <a href="/jobs.atom">Atom</a> ·{" "}
-              <a href="/jobs.rss">RSS</a> · <a href="/status">scrape status</a>
+              <a href="/jobs.rss">RSS</a> · <a href="/status">scrape status</a> ·{" "}
+              <a href="/policy">Policy</a>
             </span>
           </div>
         </footer>
