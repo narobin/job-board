@@ -1,0 +1,73 @@
+# AeroSearch OH — Agent & Crawler Policy
+#
+# Personal job-search assistants acting on an individual's behalf are welcome
+# to use /api/*, /mcp, /jobs.atom, /jobs.rss, and HTML pages.
+# Bulk scraping, redistribution, and AI/ML model training are disallowed.
+#
+# Policy:  /policy
+# Guide:   /llms.txt
+# OpenAPI: /openapi.json
+# MCP:     /mcp
+# Contact: contact@narobin.com
+
+User-agent: *
+Content-Signal: search=yes, ai-input=yes, ai-train=no
+Allow: /
+Disallow: /__dev/
+
+# User-triggered assistant & search agents
+User-agent: OAI-SearchBot
+Allow: /
+Disallow: /__dev/
+
+User-agent: ChatGPT-User
+Allow: /
+Disallow: /__dev/
+
+User-agent: Claude-User
+Allow: /
+Disallow: /__dev/
+
+User-agent: Claude-SearchBot
+Allow: /
+Disallow: /__dev/
+
+User-agent: PerplexityBot
+Allow: /
+Disallow: /__dev/
+
+User-agent: Perplexity-User
+Allow: /
+Disallow: /__dev/
+
+User-agent: DuckAssistBot
+Allow: /
+Disallow: /__dev/
+
+# Disallow bulk AI/ML model training crawlers
+User-agent: GPTBot
+Disallow: /
+
+User-agent: ClaudeBot
+Disallow: /
+
+User-agent: Google-Extended
+Disallow: /
+
+User-agent: CCBot
+Disallow: /
+
+User-agent: Bytespider
+Disallow: /
+
+User-agent: Meta-ExternalAgent
+Disallow: /
+
+User-agent: Amazonbot
+Disallow: /
+
+User-agent: Applebot-Extended
+Disallow: /
+
+User-agent: cohere-training-data-crawler
+Disallow: /

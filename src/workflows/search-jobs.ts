@@ -12,7 +12,7 @@ export async function searchJobsWithFilters(
   deps: SearchJobsDeps,
   url: URL
 ): Promise<{ result: SearchResult; filters: SearchFilters }> {
-  const filters = parseSearchFiltersFromParams(url, deps.config.db);
+  const filters = parseSearchFiltersFromParams(url, deps.config.db, { allowLimit: true });
   const result = await deps.jobsRead.search(filters);
   return { result, filters };
 }

@@ -52,6 +52,7 @@ enrich 123                           # single-job Clef test
 check                                # CI check: typegen, fmt, tsc, lint, arch, knip, migrations, tests, build
 devenv test                          # git hooks + full check
 typegen                              # regenerate .cloudflare/types/index.d.ts via cf workers types
+npm run openapi:generate             # regenerate public/openapi.json from Zod v4 schemas
 db-seed --dry-run                    # validate companies.json + research-backlog.json & print diff
 db-shell                             # open local D1 SQLite in sqlite3 (accepts optional SQL arg)
 format                               # format with oxfmt

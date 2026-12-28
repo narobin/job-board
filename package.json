@@ -5,8 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "cf dev",
-    "build": "cf build",
+    "build": "npm run openapi:generate && cf build",
     "deploy": "cf deploy",
+    "openapi:generate": "node scripts/generate-openapi.mjs",
+    "openapi:check": "node scripts/generate-openapi.mjs --check",
     "typegen": "cf workers types",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint --type-aware --type-check",
@@ -21,7 +23,7 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "test:migrations": "node scripts/test-migrations.mjs",
-    "check": "npm run typegen && npm run fmt:check && npm run typecheck && npm run lint && npm run arch && npm run knip && npm run test:migrations && npm test && npm run build"
+    "check": "npm run typegen && npm run openapi:check && npm run fmt:check && npm run typecheck && npm run lint && npm run arch && npm run knip && npm run test:migrations && npm test && npm run build"
   },
   "dependencies": {
     "hono": "^4.12.0",

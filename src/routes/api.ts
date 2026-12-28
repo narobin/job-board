@@ -9,6 +9,16 @@ import { setCacheControl } from "./cache.ts";
 
 export const apiRoutes = new Hono<{ Bindings: WorkerEnv }>();
 
+apiRoutes.use("*", async (c, next) => {
+  await next();
+  c.header("Access-Control-Allow-Origin", "*");
+  c.header("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS");
+  c.header("Access-Control-Allow-Headers", "Accept, Content-Type");
+  c.header("Access-Control-Max-Age", "86400");
+});
+
+apiRoutes.options("*", (c) => c.body(null, 204));
+
 apiRoutes.get("/jobs", async (c) => {
   const deps = createQueryDeps(c.env);
   const { result, filters } = await searchJobsWithFilters(deps, new URL(c.req.url));
