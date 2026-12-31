@@ -159,6 +159,7 @@ export function createEnrichDeps(env: WorkerEnv): EnrichJobDeps {
       enabled: config.ai.enabled,
       minConfidence: config.ai.minConfidence,
       promptVersion: config.ai.promptVersion,
+      studentRoleTypes: config.ingest.defaultUiRoleFilter,
     },
     jobsRead: createJobReadRepo(env.DB, {
       defaultPageSize: config.db.defaultPageSize,
@@ -169,7 +170,7 @@ export function createEnrichDeps(env: WorkerEnv): EnrichJobDeps {
       inClauseChunkSize: config.db.inClauseChunkSize,
       defaultUiRoleFilter: config.ingest.defaultUiRoleFilter,
     }),
-    ai: createAiEnricher(env.AI, config.ai),
+    ai: createAiEnricher(env.AI, config.ai, config.ingest.defaultUiRoleFilter),
     clock: systemClock,
   };
 }

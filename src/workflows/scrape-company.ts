@@ -139,7 +139,7 @@ export async function scrapeCompany(
           !state.subrequestLimitHit &&
           deps.config.ai.enabled &&
           state.budget.aiEnrichBudget > 0 &&
-          needsClefEnrichment(pending.extracted)
+          needsClefEnrichment(pending.extracted, deps.config.ingest.defaultUiRoleFilter)
         ) {
           if (options?.enrichInline) {
             state.budget.aiEnrichBudget--;

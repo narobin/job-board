@@ -1,5 +1,22 @@
-import { CLEARANCE_LEVELS, EXPORT_CONTROLS, ROLE_TYPES, WORK_MODES } from "../../shared/enums.ts";
-import { asRecord, isOneOf, isRecord, parseJsonRecord } from "../../shared/json.ts";
+import {
+  CLASS_YEARS,
+  CLEARANCE_LEVELS,
+  DEGREE_LEVELS,
+  EXPORT_CONTROLS,
+  MAJOR_SLUGS,
+  ROLE_TYPES,
+  WORK_MODES,
+  type ClassYear,
+  type DegreeLevel,
+  type MajorSlug,
+} from "../../shared/enums.ts";
+import {
+  asRecord,
+  isOneOf,
+  isRecord,
+  parseJsonRecord,
+  parseJsonStringArray,
+} from "../../shared/json.ts";
 import type { CompanyConfig } from "../../shared/types/company.ts";
 import type { AtsClient } from "../../shared/types/deps.ts";
 import type {
@@ -54,7 +71,14 @@ export function mergePreservedProvenance(
   previousMetaJson: string,
   previousRow?: Pick<
     ReparseCandidateRow,
-    "role_type" | "work_mode" | "clearance_level" | "export_control" | "us_citizenship_required"
+    | "role_type"
+    | "work_mode"
+    | "clearance_level"
+    | "export_control"
+    | "us_citizenship_required"
+    | "class_years_json"
+    | "degrees"
+    | "majors"
   >
 ): void {
   const meta = parseJsonRecord(previousMetaJson);
@@ -113,5 +137,32 @@ export function mergePreservedProvenance(
   ) {
     extracted.usCitizenshipRequired = previousRow.us_citizenship_required === 1;
     outMeta["usCitizenshipRequired"] = meta["usCitizenshipRequired"];
+  }
+  if (extracted.degreeLevels.length === 0 && isClefProvenance(meta["degreeLevels"])) {
+    const prevDegrees = previousRow.degrees.filter((d): d is DegreeLevel =>
+      isOneOf(DEGREE_LEVELS, d)
+    );
+    if (prevDegrees.length > 0) {
+      extracted.degreeLevels = prevDegrees;
+      outMeta["degreeLevels"] = meta["degreeLevels"];
+    }
+  }
+  if (extracted.classYears.length === 0 && isClefProvenance(meta["classYears"])) {
+    const prevClassYears = parseJsonStringArray(previousRow.class_years_json).filter(
+      (y): y is ClassYear => isOneOf(CLASS_YEARS, y)
+    );
+    if (prevClassYears.length > 0) {
+      extracted.classYears = prevClassYears;
+      outMeta["classYears"] = meta["classYears"];
+    }
+  }
+  if (extracted.majors.length === 0 && isClefProvenance(meta["majors"])) {
+    const prevMajors = previousRow.majors.filter(
+      (m): m is MajorSlug => isOneOf(MAJOR_SLUGS, m) && m !== "other"
+    );
+    if (prevMajors.length > 0) {
+      extracted.majors = prevMajors;
+      outMeta["majors"] = meta["majors"];
+    }
   }
 }

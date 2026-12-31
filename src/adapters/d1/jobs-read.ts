@@ -132,17 +132,87 @@ async function listReparseCandidates(
   companySlug: string,
   metrics?: D1MetricsAccumulator
 ): Promise<ReparseCandidateRow[]> {
-  const rows = await db
-    .prepare(
-      `SELECT id, external_id, title, department, source_url, apply_url, locations_text,
-              role_type, work_mode, clearance_level, export_control, us_citizenship_required,
-              r2_key, posted_at, expires_at, extraction_meta_json
-       FROM jobs WHERE company_slug = ? AND status = 'active' AND r2_key IS NOT NULL`
-    )
-    .bind(companySlug)
-    .all<ReparseCandidateRow>();
-  recordD1Meta(metrics, rows.meta);
-  return rows.results;
+  const [rows, degRes, majRes] = await db.batch<Record<string, unknown>>([
+    db
+      .prepare(
+        `SELECT id, external_id, title, department, source_url, apply_url, locations_text,
+                role_type, work_mode, clearance_level, export_control, us_citizenship_required,
+                class_years_json, r2_key, posted_at, expires_at, extraction_meta_json
+         FROM jobs WHERE company_slug = ? AND status = 'active' AND r2_key IS NOT NULL`
+      )
+      .bind(companySlug),
+    db
+      .prepare(
+        `SELECT jd.job_id, jd.degree_level
+         FROM job_degree_levels jd
+         JOIN jobs j ON j.id = jd.job_id
+         WHERE j.company_slug = ? AND j.status = 'active' AND j.r2_key IS NOT NULL`
+      )
+      .bind(companySlug),
+    db
+      .prepare(
+        `SELECT jm.job_id, jm.major
+         FROM job_majors jm
+         JOIN jobs j ON j.id = jm.job_id
+         WHERE j.company_slug = ? AND j.status = 'active' AND j.r2_key IS NOT NULL`
+      )
+      .bind(companySlug),
+  ]);
+  recordD1BatchMeta(metrics, [rows, degRes, majRes]);
+
+  const degreesByJob = new Map<number, string[]>();
+  for (const r of degRes?.results ?? []) {
+    const jobId = r["job_id"];
+    const deg = r["degree_level"];
+    if (typeof jobId === "number" && typeof deg === "string") {
+      let list = degreesByJob.get(jobId);
+      if (!list) {
+        list = [];
+        degreesByJob.set(jobId, list);
+      }
+      list.push(deg);
+    }
+  }
+
+  const majorsByJob = new Map<number, string[]>();
+  for (const r of majRes?.results ?? []) {
+    const jobId = r["job_id"];
+    const maj = r["major"];
+    if (typeof jobId === "number" && typeof maj === "string") {
+      let list = majorsByJob.get(jobId);
+      if (!list) {
+        list = [];
+        majorsByJob.set(jobId, list);
+      }
+      list.push(maj);
+    }
+  }
+
+  return (rows?.results ?? []).map((row) => {
+    const id = rowNumber(row, "id");
+    const cit = row["us_citizenship_required"];
+    return {
+      id,
+      external_id: rowString(row, "external_id"),
+      title: rowString(row, "title"),
+      department: rowOptString(row, "department"),
+      source_url: rowString(row, "source_url"),
+      apply_url: rowOptString(row, "apply_url"),
+      locations_text: rowString(row, "locations_text"),
+      role_type: rowString(row, "role_type"),
+      work_mode: rowString(row, "work_mode"),
+      clearance_level: rowString(row, "clearance_level"),
+      export_control: rowString(row, "export_control"),
+      us_citizenship_required: typeof cit === "number" ? cit : null,
+      class_years_json: rowString(row, "class_years_json") || "[]",
+      degrees: degreesByJob.get(id) ?? [],
+      majors: majorsByJob.get(id) ?? [],
+      r2_key: rowString(row, "r2_key"),
+      posted_at: rowOptString(row, "posted_at"),
+      expires_at: rowOptString(row, "expires_at"),
+      extraction_meta_json: rowString(row, "extraction_meta_json") || "{}",
+    };
+  });
 }
 
 async function listBackfillCandidates(
@@ -166,6 +236,12 @@ async function listBackfillCandidates(
            OR export_control = 'unspecified'
            OR us_citizenship_required IS NULL
            OR role_type = 'other'
+           OR NOT EXISTS (SELECT 1 FROM job_degree_levels jd WHERE jd.job_id = jobs.id)
+           OR NOT EXISTS (SELECT 1 FROM job_majors jm WHERE jm.job_id = jobs.id)
+           OR (
+             role_type IN (${rolePlaceholders}, 'other')
+             AND (NOT json_valid(class_years_json) OR json_array_length(class_years_json) = 0)
+           )
          )
          AND (
            CASE
@@ -185,7 +261,7 @@ async function listBackfillCandidates(
                 id DESC
        LIMIT ?`
     )
-    .bind(promptVersion, ...defaultUiRoleFilter, limit)
+    .bind(...defaultUiRoleFilter, promptVersion, ...defaultUiRoleFilter, limit)
     .all<BackfillCandidateRow>();
   recordD1Meta(metrics, rows.meta);
   return rows.results;

@@ -329,6 +329,47 @@ describe("deterministic job extraction", () => {
     expect(ft.majors).not.toContain("aerospace");
   });
 
+  it("keeps degree, class-year, and major regexes conservative against boilerplate false positives", async () => {
+    const intern = await extractJobDeterministically(
+      {
+        externalId: "FP1",
+        title: "Aerospace Supply Chain Intern",
+        sourceUrl: "https://example.com/jobs/FP1",
+        locationHints: ["Dayton, OH"],
+        descriptionText:
+          "Join our leading aerospace company working with composites, optics, propellants, and data science. You will collaborate with senior leadership and mentor junior engineers during this first-year program. We offer undergraduate internships and host graduate students. Our team supports a.s. and m.s. toolsets.",
+        raw: {},
+      },
+      STUDENT_ROLES
+    );
+    expect(intern.roleType).toBe("internship");
+    expect(intern.majors).toEqual([]);
+    expect(intern.degreeLevels).toEqual([]);
+    expect(intern.classYears).toEqual([]);
+    expect(intern.provenance["majors"]).toEqual({ source: "regex", confidence: 0 });
+    expect(intern.provenance["degreeLevels"]).toEqual({ source: "regex", confidence: 0 });
+    expect(intern.provenance["classYears"]).toEqual({ source: "regex", confidence: 0 });
+
+    const withQuals = await extractJobDeterministically(
+      {
+        externalId: "FP2",
+        title: "Propulsion Intern",
+        sourceUrl: "https://example.com/jobs/FP2",
+        locationHints: ["Evendale, OH"],
+        descriptionText:
+          "Help design mechanical assemblies and work alongside senior engineers in aerospace and defense.",
+        qualificationsText:
+          "Minimum Qualifications:\n- Currently pursuing a B.S. or M.S. in Mechanical Engineering or Aerospace Engineering.\n- Rising junior or senior standing.",
+        raw: {},
+      },
+      STUDENT_ROLES
+    );
+    expect(withQuals.degreeLevels).toEqual(expect.arrayContaining(["bachelors", "masters"]));
+    expect(withQuals.majors).toEqual(expect.arrayContaining(["mechanical", "aerospace"]));
+    expect(withQuals.classYears).toEqual(expect.arrayContaining(["junior", "senior"]));
+    expect(withQuals.provenance["degreeLevels"]).toEqual({ source: "regex", confidence: 0.85 });
+  });
+
   it("picks the newer valid date for Phenom postings with legacy postedDate", () => {
     expect(pickNewestDate("2018-04-22T17:57:54.000+0000", "2026-05-13T14:36:07.243+0000")).toBe(
       "2026-05-13T14:36:07.243+0000"

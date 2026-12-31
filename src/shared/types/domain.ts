@@ -235,6 +235,9 @@ export interface ReparseCandidateRow {
   clearance_level: string;
   export_control: string;
   us_citizenship_required: number | null;
+  class_years_json: string;
+  degrees: string[];
+  majors: string[];
   r2_key: string;
   posted_at: string | null;
   expires_at: string | null;
@@ -262,6 +265,9 @@ export interface ClefFieldConfidence {
   clearanceLevel?: number | undefined;
   exportControl?: number | undefined;
   usCitizenshipRequired?: number | undefined;
+  degreeLevels?: number | undefined;
+  classYears?: number | undefined;
+  majors?: number | undefined;
 }
 
 export interface ClefEnrichmentPatch {
@@ -270,6 +276,9 @@ export interface ClefEnrichmentPatch {
   clearanceLevel?: ClearanceLevel | undefined;
   exportControl?: ExportControl | undefined;
   usCitizenshipRequired?: boolean | undefined;
+  degreeLevels?: DegreeLevel[] | undefined;
+  classYears?: ClassYear[] | undefined;
+  majors?: MajorSlug[] | undefined;
   confidence?: ClefFieldConfidence | undefined;
   rawAnswers: Record<string, unknown>;
 }

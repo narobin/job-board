@@ -1,4 +1,5 @@
 import type { AppConfig } from "../shared/config.ts";
+import type { RoleType } from "../shared/enums.ts";
 import type { AiEnricher, Clock, JobReadRepo, JobWriteRepo } from "../shared/types/deps.ts";
 import {
   buildEnrichmentDbPatch,
@@ -8,7 +9,9 @@ import {
 } from "../steps/enrich/job.ts";
 
 export interface EnrichJobDeps {
-  config: Pick<AppConfig["ai"], "enabled" | "minConfidence" | "promptVersion">;
+  config: Pick<AppConfig["ai"], "enabled" | "minConfidence" | "promptVersion"> & {
+    readonly studentRoleTypes: readonly RoleType[];
+  };
   jobsRead: Pick<JobReadRepo, "getDetailById">;
   jobsWrite: Pick<JobWriteRepo, "applyEnrichmentPatch">;
   ai: AiEnricher;
@@ -54,7 +57,7 @@ export async function enrichJobById(
   }
 
   const job = reconstructExtractedJob(record);
-  if (!needsClefEnrichment(job)) {
+  if (!needsClefEnrichment(job, deps.config.studentRoleTypes)) {
     return { updated: false, updatedFields: [], reason: "no_ambiguous_fields" };
   }
 

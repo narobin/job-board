@@ -78,30 +78,7 @@ export function formatShortAge(iso: string | null | undefined): string {
   return new Date(ms).toISOString().slice(0, 7);
 }
 
-/**
- * Returns true when an extracted qualifications block already appears inside
- * the posting body text so detail pages avoid rendering verbatim duplicates.
- */
-function normalizeForComparison(s: string): string {
-  return s
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
-}
-
-export function isQualificationsDuplicate(
-  qualificationsText: string | null | undefined,
-  descriptionText: string | null | undefined
-): boolean {
-  if (!qualificationsText?.trim() || !descriptionText?.trim()) return false;
-  const normQuals = normalizeForComparison(qualificationsText);
-  const normDesc = normalizeForComparison(descriptionText);
-  if (normQuals.length < 24) return true;
-  if (normDesc.includes(normQuals)) return true;
-  // Also catch near-verbatim overlaps (e.g. minor trailing punctuation or section cutoff).
-  const probe = normQuals.slice(0, Math.min(normQuals.length, 160));
-  return probe.length >= 60 && normDesc.includes(probe);
-}
+export { isQualificationsDuplicate } from "../shared/extract/html.ts";
 
 /**
  * Truncates long posting text cleanly at a paragraph or word boundary.

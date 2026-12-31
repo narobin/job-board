@@ -19,6 +19,7 @@ import type {
   ExtractionProvenance,
   JobDetailRecord,
   MajorSlug,
+  RoleType,
   TermSeason,
 } from "../../shared/types/domain.ts";
 
@@ -45,15 +46,24 @@ function parseProvenance(raw: string): Record<string, ExtractionProvenance> {
 
 /**
  * Determines whether a posting would benefit from Clef decision-model
- * enrichment (i.e., deterministic extraction left key fields ambiguous).
+ * enrichment (i.e., deterministic extraction left key fields ambiguous or empty).
  */
-export function needsClefEnrichment(job: ExtractedJob): boolean {
+export function needsClefEnrichment(
+  job: ExtractedJob,
+  studentRoleTypes: readonly RoleType[]
+): boolean {
+  const needsClassYears =
+    job.classYears.length === 0 &&
+    (job.roleType === "other" || studentRoleTypes.includes(job.roleType));
   return (
     job.workMode === "unspecified" ||
     job.clearanceLevel === "unspecified" ||
     job.exportControl === "unspecified" ||
     job.usCitizenshipRequired === null ||
-    job.roleType === "other"
+    job.roleType === "other" ||
+    job.degreeLevels.length === 0 ||
+    job.majors.length === 0 ||
+    needsClassYears
   );
 }
 
@@ -188,6 +198,30 @@ export function buildEnrichmentDbPatch(
       confidence: patch.confidence?.usCitizenshipRequired ?? options.minConfidence,
     };
     updatedFields.push("usCitizenshipRequired");
+  }
+  if (patch.degreeLevels && patch.degreeLevels.length > 0 && job.degreeLevels.length === 0) {
+    dbPatch.degreeLevels = patch.degreeLevels;
+    extractionMeta["degreeLevels"] = {
+      source: "clef-flash",
+      confidence: patch.confidence?.degreeLevels ?? options.minConfidence,
+    };
+    updatedFields.push("degreeLevels");
+  }
+  if (patch.classYears && patch.classYears.length > 0 && job.classYears.length === 0) {
+    dbPatch.classYears = patch.classYears;
+    extractionMeta["classYears"] = {
+      source: "clef-flash",
+      confidence: patch.confidence?.classYears ?? options.minConfidence,
+    };
+    updatedFields.push("classYears");
+  }
+  if (patch.majors && patch.majors.length > 0 && job.majors.length === 0) {
+    dbPatch.majors = patch.majors;
+    extractionMeta["majors"] = {
+      source: "clef-flash",
+      confidence: patch.confidence?.majors ?? options.minConfidence,
+    };
+    updatedFields.push("majors");
   }
 
   return { dbPatch, updatedFields };

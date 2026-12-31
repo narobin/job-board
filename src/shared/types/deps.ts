@@ -6,13 +6,16 @@ import type {
 } from "./company.ts";
 import type {
   BackfillCandidateRow,
+  ClassYear,
   ClearanceLevel,
   ClefEnrichmentPatch,
+  DegreeLevel,
   ExistingJobState,
   ExportControl,
   ExtractedJob,
   JobDetailRecord,
   ListJobsResult,
+  MajorSlug,
   NormalizedLocation,
   RawJobDetail,
   RawJobSummary,
@@ -91,6 +94,9 @@ export interface EnrichmentDbPatch {
   clearanceLevel?: ClearanceLevel | undefined;
   exportControl?: ExportControl | undefined;
   usCitizenshipRequired?: boolean | undefined;
+  degreeLevels?: DegreeLevel[] | undefined;
+  classYears?: ClassYear[] | undefined;
+  majors?: MajorSlug[] | undefined;
   extractionMeta: Record<string, unknown>;
   companySlug?: string | undefined;
   updatedAt?: string | undefined;

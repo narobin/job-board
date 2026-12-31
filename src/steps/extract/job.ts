@@ -22,58 +22,66 @@ const MAJOR_PATTERNS: Array<{ slug: MajorSlug; regex: RegExp }> = [
   {
     slug: "aerospace",
     regex:
-      /\b(aerospace\s+(?:eng(?:ineer(?:ing)?)?|sci(?:ences?)?|degree|major|studies|program|or\s+(?:mechanical|electrical|civil|industrial|materials)|and\s+(?:mechanical|electrical)|related)|degree\s+in\s+(?:[\w,\s/]{0,120})?aerospace|aeronautical|astronautical|aero\/astro|flight\s+sciences?)\b/i,
+      /\b(?:aerospace\s+(?:eng(?:ineer(?:ing)?)?|sci(?:ences?)?|studies|degree|major|program|or\s+(?:mechanical|electrical|civil|industrial|materials)|and\s+(?:mechanical|electrical))|aeronautical\s+eng(?:ineer(?:ing)?)?|astronautical\s+eng(?:ineer(?:ing)?)?|aero\/astro)\b/i,
   },
   {
     slug: "mechanical",
-    regex: /\b(mechanical(?:\s+eng(?:ineer(?:ing)?)?)?|mech\s*e)\b/i,
+    regex: /\b(?:mechanical\s+eng(?:ineer(?:ing)?)?|mech\s*e)\b/i,
   },
   {
     slug: "electrical",
-    regex: /\b(electrical(?:\s+eng(?:ineer(?:ing)?)?)?|ece|avionics|electronics?\s+eng)\b/i,
+    regex:
+      /\b(?:electrical\s+eng(?:ineer(?:ing)?)?|electronics?\s+eng(?:ineer(?:ing)?)?|electrical\s+and\s+computer\s+eng(?:ineer(?:ing)?)?|ece)\b/i,
   },
   {
     slug: "computer_science",
-    regex: /\b(computer\s+science|computer\s+eng(?:ineer(?:ing)?)?|cs\/ce)\b/i,
+    regex: /\b(?:computer\s+science|computer\s+eng(?:ineer(?:ing)?)?|cs\/ce)\b/i,
   },
   {
     slug: "software",
-    regex: /\b(software\s+eng(?:ineer(?:ing)?)?|embedded\s+software|flight\s+software)\b/i,
+    regex:
+      /\b(?:software\s+eng(?:ineer(?:ing)?)?|embedded\s+software\s+eng(?:ineer(?:ing)?)?|flight\s+software\s+eng(?:ineer(?:ing)?)?)\b/i,
   },
   {
     slug: "systems",
-    regex: /\b(systems?\s+eng(?:ineer(?:ing)?)?|model[- ]based\s+systems|mbse)\b/i,
+    regex:
+      /\b(?:systems?\s+eng(?:ineer(?:ing)?)?|model[- ]based\s+systems\s+eng(?:ineer(?:ing)?)?)\b/i,
   },
   {
     slug: "materials",
-    regex: /\b(materials?\s+(?:science|eng(?:ineer(?:ing)?)?)|metallurg(?:y|ical)|composites?)\b/i,
+    regex: /\bmaterials?\s+(?:science|eng(?:ineer(?:ing)?)?)\b/i,
   },
   {
     slug: "manufacturing",
-    regex: /\b(manufacturing\s+eng(?:ineer(?:ing)?)?|production\s+eng|weld(?:ing)?\s+eng)\b/i,
+    regex:
+      /\b(?:manufacturing\s+eng(?:ineer(?:ing)?)?|production\s+eng(?:ineer(?:ing)?)?|weld(?:ing)?\s+eng(?:ineer(?:ing)?)?)\b/i,
   },
   {
     slug: "industrial",
-    regex: /\b(industrial\s+eng(?:ineer(?:ing)?)?|operations?\s+research|supply\s+chain)\b/i,
+    regex: /\bindustrial\s+eng(?:ineer(?:ing)?)?\b/i,
   },
   {
     slug: "chemical",
-    regex: /\b(chemical\s+eng(?:ineer(?:ing)?)?|propellants?)\b/i,
+    regex: /\bchemical\s+eng(?:ineer(?:ing)?)?\b/i,
   },
-  { slug: "physics", regex: /\b(physics|applied\s+physics|optics|photonics)\b/i },
+  { slug: "physics", regex: /\b(?:applied\s+)?physics\b/i },
   {
     slug: "math",
-    regex: /\b(mathematics|applied\s+math|statistics|data\s+science)\b/i,
+    regex: /\b(?:applied\s+)?math(?:ematics)?\b/i,
   },
   {
     slug: "robotics",
-    regex: /\b(robotics|mechatronics|autonomous\s+systems?|controls?\s+eng)\b/i,
+    regex:
+      /\b(?:mechatronics|controls?\s+eng(?:ineer(?:ing)?)?|robotics\s+eng(?:ineer(?:ing)?)?)\b/i,
   },
   {
     slug: "civil",
-    regex: /\b(civil\s+eng(?:ineer(?:ing)?)?|structural\s+eng(?:ineer(?:ing)?)?)\b/i,
+    regex: /\b(?:civil\s+eng(?:ineer(?:ing)?)?|structural\s+eng(?:ineer(?:ing)?)?)\b/i,
   },
 ];
+
+const ACADEMIC_LINE_RE =
+  /\b(?:degree|major|pursuing|enrolled|field\s+of\s+study|discipline|studying|bachelor'?s?|master'?s?|ph\.?d\.?(?=\W|$)|b\.s\.(?=\W|$)|m\.s\.(?=\W|$)|graduate\s+program|academic)\b/i;
 
 const SKILL_PATTERNS: Array<{ label: string; regex: RegExp }> = [
   { label: "CAD", regex: /\bCAD\b/ },
@@ -422,28 +430,44 @@ function extractExportAndCitizenship(
   return { usCitizenshipRequired, exportControl, clearanceLevel };
 }
 
-function extractDegrees(title: string, body: string): DegreeLevel[] {
-  const combined = `${title}\n${body}`;
+function filterAcademicLines(text: string): string {
+  return text
+    .split(/\n+/)
+    .filter((line) => ACADEMIC_LINE_RE.test(line))
+    .join("\n");
+}
+
+function extractDegrees(title: string, body: string, qualificationsText?: string): DegreeLevel[] {
+  const quals = qualificationsText?.trim() ?? "";
+  const source =
+    quals.length >= 40 ? `${title}\n${quals}` : `${title}\n${filterAcademicLines(body)}`;
   const degrees = new Set<DegreeLevel>();
 
-  if (/\b(associate'?s?\s+degree|A\.S\.|A\.A\.)\b/i.test(combined)) {
+  if (/\bassociate'?s?\s+degree\b/i.test(source) || /\b(?:A\.S\.|A\.A\.)(?=\W|$)/.test(source)) {
     degrees.add("associate");
   }
   if (
-    /\b(bachelor'?s?|B\.S\.|B\.A\.|BS\/MS|undergraduate|pursuing\s+a\s+BS|four[- ]year\s+degree)\b/i.test(
-      combined
-    )
+    /\b(?:bachelor'?s?(?:\s+degree|\s+or\s+master'?s?|\s+in)?|four[- ]year\s+degree|undergraduate\s+degree|pursuing\s+a\s+(?:bachelor'?s?|BS|BA))\b/i.test(
+      source
+    ) ||
+    /\b(?:B\.S\.|B\.A\.|BS\/MS)(?=\W|$)/.test(source)
   ) {
     degrees.add("bachelors");
   }
   if (
-    /\b(master'?s?|M\.S\.|M\.Eng\.?|BS\/MS|MS\/PhD|graduate\s+degree|graduate\s+student)\b/i.test(
-      combined
-    )
+    /\b(?:master'?s?(?:\s+degree|\s+or\s+ph\.?d\.?|\s+in)?|graduate\s+degree|pursuing\s+a\s+(?:master'?s?|MS|M\.Eng\.?))\b/i.test(
+      source
+    ) ||
+    /\b(?:M\.S\.|M\.Eng\.?|BS\/MS|MS\/PhD)(?=\W|$)/.test(source)
   ) {
     degrees.add("masters");
   }
-  if (/\b(Ph\.?D\.?|doctorate|doctoral|MS\/PhD)\b/i.test(combined)) {
+  if (
+    /\b(?:ph\.?d\.?(?:\s+degree|\s+candidate|\s+program|\s+in)?|doctorate|doctoral\s+degree)(?=\W|$)/i.test(
+      source
+    ) ||
+    /\bMS\/PhD\b/.test(source)
+  ) {
     degrees.add("phd");
   }
 
@@ -452,81 +476,72 @@ function extractDegrees(title: string, body: string): DegreeLevel[] {
 
 function extractMajors(title: string, body: string, qualificationsText?: string): MajorSlug[] {
   const quals = qualificationsText?.trim() ?? "";
-  const primary = quals.length >= 40 ? `${title}\n${quals}` : `${title}\n${body}`;
+  // Prefer qualifications directly; when absent, scan only academic-context lines
+  // so company boilerplate or job-duty keywords do not pollute majors.
+  const source =
+    quals.length >= 40 ? `${title}\n${quals}` : `${title}\n${filterAcademicLines(body)}`;
   const found: MajorSlug[] = [];
   const seen = new Set<MajorSlug>();
 
-  const scan = (text: string, allowBareTitleAero: boolean) => {
-    for (const entry of MAJOR_PATTERNS) {
-      if (seen.has(entry.slug)) continue;
-      if (entry.regex.test(text)) {
-        seen.add(entry.slug);
-        found.push(entry.slug);
-      } else if (allowBareTitleAero && entry.slug === "aerospace" && /\baerospace\b/i.test(title)) {
-        seen.add(entry.slug);
-        found.push(entry.slug);
-      }
+  for (const entry of MAJOR_PATTERNS) {
+    if (seen.has(entry.slug)) continue;
+    if (entry.regex.test(source)) {
+      seen.add(entry.slug);
+      found.push(entry.slug);
     }
-  };
-
-  scan(primary, true);
-  // If qualifications section had no major mentions, fall back to full body
-  if (found.length === 0 && quals.length >= 40) {
-    scan(`${title}\n${body}`, true);
   }
   return found;
 }
 
 function extractGradAndClassYears(
   body: string,
-  studentRoleTypes: ReadonlySet<RoleType>,
-  roleType?: RoleType
+  qualificationsText?: string
 ): {
   gradYearMin: number | null;
   gradYearMax: number | null;
   classYears: ClassYear[];
 } {
+  const quals = qualificationsText?.trim() ?? "";
+  const classSource = quals.length >= 40 ? quals : body;
   const classYears = new Set<ClassYear>();
-  const isStudentRole = roleType ? studentRoleTypes.has(roleType) : false;
 
-  if (isStudentRole) {
-    if (/\bfreshm[ae]n|first[- ]year\b/i.test(body)) classYears.add("freshman");
-    if (/\bsophomores?|second[- ]year\b/i.test(body)) classYears.add("sophomore");
-    if (/\bjuniors?|rising\s+junior|third[- ]year\b/i.test(body)) classYears.add("junior");
-    if (/\bseniors?|rising\s+senior|fourth[- ]year\b/i.test(body)) classYears.add("senior");
-  } else {
-    // On non-student or unknown roles, require explicit academic/student phrasing
-    // so "Senior Engineer" or "mentor junior engineers" never false-positive.
-    if (
-      /\b(?:rising|college|undergrad(?:uate)?|current(?:ly\s+a)?)\s+freshm[ae]n|\bfreshm[ae]n\s+(?:standing|year|student|or\s+sophomore)\b/i.test(
-        body
-      )
-    ) {
-      classYears.add("freshman");
-    }
-    if (
-      /\b(?:rising|college|undergrad(?:uate)?|current(?:ly\s+a)?)\s+sophomore|\bsophomore\s+(?:standing|year|student|or\s+junior|,\s*junior)\b/i.test(
-        body
-      )
-    ) {
-      classYears.add("sophomore");
-    }
-    if (
-      /\b(?:rising|college|undergrad(?:uate)?|current(?:ly\s+a)?)\s+junior|\bjunior\s+(?:standing|year|student|or\s+senior)\b/i.test(
-        body
-      )
-    ) {
-      classYears.add("junior");
-    }
-    if (
-      /\b(?:rising|college|undergrad(?:uate)?|current(?:ly\s+a)?)\s+senior|\bsenior\s+(?:standing|year|student)\b/i.test(
-        body
-      )
-    ) {
-      classYears.add("senior");
-    }
+  // Always require explicit academic/standing phrasing even on student roles so
+  // "mentor junior engineers", "senior leadership", or "first-year program" never false-positive.
+  const hasAcademicList = (pattern: RegExp) => pattern.test(classSource);
+
+  if (
+    hasAcademicList(
+      /\b(?:must\s+be|currently|rising|college|undergrad(?:uate)?|enrolled)\s+(?:a\s+)?freshm[ae]n\b|\bfreshm[ae]n\s+(?:standing|year|student|or\s+sophomore|,\s*sophomore)\b|\b1st[- ]year\s+(?:student|undergrad(?:uate)?)\b/i
+    )
+  ) {
+    classYears.add("freshman");
   }
-  if (/\bgraduate\s+students?|master'?s\s+students?|Ph\.?D\.?\s+candidates?\b/i.test(body)) {
+  if (
+    hasAcademicList(
+      /\b(?:must\s+be|currently|rising|college|undergrad(?:uate)?|enrolled)\s+(?:a\s+)?sophomore\b|\bsophomore\s+(?:standing|year|student|or\s+junior|,\s*junior)\b|\b2nd[- ]year\s+(?:student|undergrad(?:uate)?)\b/i
+    )
+  ) {
+    classYears.add("sophomore");
+  }
+  if (
+    hasAcademicList(
+      /\b(?:must\s+be|currently|rising|college|undergrad(?:uate)?|enrolled)\s+(?:a\s+)?junior\b|\bjunior\s+(?:standing|year|student|or\s+senior|,\s*senior)\b|\bsophomore,?\s+junior,?\s+(?:or|and)\s+senior\b|\b3rd[- ]year\s+(?:student|undergrad(?:uate)?)\b/i
+    )
+  ) {
+    classYears.add("junior");
+  }
+  if (
+    hasAcademicList(
+      /\b(?:must\s+be|currently|rising|college|undergrad(?:uate)?|enrolled)\s+(?:a\s+)?senior\b|\bsenior\s+(?:standing|year|student)\b|\b(?:junior|sophomore,?\s+junior),?\s+(?:or|and)\s+senior\b|\b4th[- ]year\s+(?:student|undergrad(?:uate)?)\b/i
+    )
+  ) {
+    classYears.add("senior");
+  }
+  if (
+    hasAcademicList(
+      /\b(?:currently\s+enrolled\s+in|pursuing)\s+(?:a\s+|an\s+)?(?:graduate|master'?s|ph\.?d\.?|doctoral)(?:\s+level)?\s+(?:degree|program)\b|\b(?:must\s+be|open\s+to|seeking)\s+(?:a\s+)?(?:graduate|master'?s)\s+student\b|\bph\.?d\.?\s+candidates?\b/i
+    )
+  ) {
     classYears.add("grad");
   }
 
@@ -648,7 +663,7 @@ function buildSummarySnippet(descriptionText: string, maxLen = 240): string {
 
 export async function extractJobDeterministically(
   detail: RawJobDetail,
-  studentRoleTypes: readonly RoleType[]
+  _studentRoleTypes: readonly RoleType[]
 ): Promise<ExtractedJob> {
   const descriptionText = detail.descriptionText?.trim() || htmlToText(detail.descriptionHtml);
   const explicitQuals = detail.qualificationsText?.trim() || htmlToText(detail.qualificationsHtml);
@@ -677,13 +692,12 @@ export async function extractJobDeterministically(
     fullText,
     detail.title
   );
-  const degreeLevels = extractDegrees(detail.title, fullText);
+  const degreeLevels = extractDegrees(detail.title, fullText, qualificationsText);
   const majors = extractMajors(detail.title, descriptionText, qualificationsText);
   const terms = extractTerms(detail.title, fullText);
   const { gradYearMin, gradYearMax, classYears } = extractGradAndClassYears(
     fullText,
-    new Set(studentRoleTypes),
-    roleResult.value
+    qualificationsText
   );
   const skills = extractSkills(fullText);
 
@@ -715,6 +729,9 @@ export async function extractJobDeterministically(
     },
     exportControl: { source: "regex", confidence: exportControl === "unspecified" ? 0 : 0.85 },
     clearanceLevel: { source: "regex", confidence: clearanceLevel === "unspecified" ? 0 : 0.85 },
+    degreeLevels: { source: "regex", confidence: degreeLevels.length > 0 ? 0.85 : 0 },
+    classYears: { source: "regex", confidence: classYears.length > 0 ? 0.85 : 0 },
+    majors: { source: "regex", confidence: majors.length > 0 ? 0.85 : 0 },
   };
 
   return {
