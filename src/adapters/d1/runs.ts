@@ -4,7 +4,7 @@ import type { FinishScrapeRunInput, ScrapeRunRow, ScrapeTrigger } from "../../sh
 import { recordD1Meta, type D1MetricsAccumulator } from "./metrics.ts";
 
 async function createScrapeRun(
-  db: D1Database,
+  db: D1Database | D1DatabaseSession,
   companySlug: string,
   trigger: ScrapeTrigger,
   startedAt: string,
@@ -22,7 +22,7 @@ async function createScrapeRun(
 }
 
 async function finishScrapeRun(
-  db: D1Database,
+  db: D1Database | D1DatabaseSession,
   runId: number,
   payload: FinishScrapeRunInput,
   finishedAt: string,
@@ -77,7 +77,7 @@ async function finishScrapeRun(
 }
 
 async function reapStaleScrapeRuns(
-  db: D1Database,
+  db: D1Database | D1DatabaseSession,
   maxAgeMinutes: number,
   nowMs: number,
   nowIso: string
@@ -96,7 +96,10 @@ async function reapStaleScrapeRuns(
   return res.meta.changes;
 }
 
-async function getRecentScrapeRuns(db: D1Database, limit: number): Promise<ScrapeRunRow[]> {
+async function getRecentScrapeRuns(
+  db: D1Database | D1DatabaseSession,
+  limit: number
+): Promise<ScrapeRunRow[]> {
   const res = await db
     .prepare(`SELECT * FROM scrape_runs ORDER BY started_at DESC, id DESC LIMIT ?`)
     .bind(limit)
@@ -104,7 +107,10 @@ async function getRecentScrapeRuns(db: D1Database, limit: number): Promise<Scrap
   return res.results;
 }
 
-export function createRunRepo(db: D1Database, metrics?: D1MetricsAccumulator): RunRepo {
+export function createRunRepo(
+  db: D1Database | D1DatabaseSession,
+  metrics?: D1MetricsAccumulator
+): RunRepo {
   return {
     create: (slug, trigger, startedAt) => createScrapeRun(db, slug, trigger, startedAt, metrics),
     finish: (runId, summary, finishedAt) =>

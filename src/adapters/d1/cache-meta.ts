@@ -1,7 +1,7 @@
 let cachedVersion: { value: number; expiresAtMs: number } | null = null;
 
 export async function getDataVersion(
-  db: D1Database,
+  db: D1Database | D1DatabaseSession,
   versionTtlMs: number,
   nowMs = Date.now()
 ): Promise<number> {

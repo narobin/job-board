@@ -13,6 +13,7 @@ import { TEST_CONFIG_ENV } from "./helpers/config.ts";
 
 const TEST_ENV = {
   ...TEST_CONFIG_ENV,
+  DB: { withSession: () => ({}) },
   ENVIRONMENT: "development",
 } as unknown as WorkerEnv;
 

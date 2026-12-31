@@ -129,7 +129,7 @@ export default defineConfig(({ isPreview, mode }) => {
             }),
             triggers.queue({
               name: ENRICH_QUEUE_NAME,
-              maxBatchSize: 5,
+              maxBatchSize: 25,
               maxBatchTimeout: 10,
               maxRetries: 2,
             }),

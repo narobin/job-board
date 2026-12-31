@@ -11,7 +11,6 @@ import { createRawPayloadStore } from "../adapters/r2/raw-payloads.ts";
 import { createLogger, systemClock } from "../adapters/runtime.ts";
 import { resolveAppConfig } from "../shared/config.ts";
 import type { BackfillEnrichDeps } from "../workflows/backfill-enrich.ts";
-import type { EnrichJobDeps } from "../workflows/enrich-job.ts";
 import type { ReparseCompanyDeps } from "../workflows/reparse-company.ts";
 import type { ScrapeCompanyDeps } from "../workflows/scrape-company.ts";
 import type { TriggerScrapesDeps } from "../workflows/trigger-scrapes.ts";
@@ -27,15 +26,17 @@ export type WorkerEnv = Env & {
 
 export function createQueryDeps(env: WorkerEnv) {
   const config = resolveAppConfig(env);
+  const readDb = env.DB.withSession("first-unconstrained");
   return {
     config,
-    companies: createCompanyRepo(env.DB, config.db.inClauseChunkSize),
-    jobsRead: createJobReadRepo(env.DB, {
+    companies: createCompanyRepo(readDb, config.db.inClauseChunkSize),
+    jobsRead: createJobReadRepo(readDb, {
       defaultPageSize: config.db.defaultPageSize,
       maxPageSize: config.db.maxPageSize,
       defaultUiRoleFilter: config.ingest.defaultUiRoleFilter,
+      facetCacheTtlMs: config.cache.versionTtlMs,
     }),
-    runs: createRunRepo(env.DB),
+    runs: createRunRepo(readDb),
   };
 }
 
@@ -152,7 +153,7 @@ export function createReparseDeps(env: WorkerEnv, companySlug: string): ReparseC
   };
 }
 
-export function createEnrichDeps(env: WorkerEnv): EnrichJobDeps {
+export function createEnrichDeps(env: WorkerEnv) {
   const config = resolveAppConfig(env);
   return {
     config: {

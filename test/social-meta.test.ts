@@ -149,7 +149,7 @@ function createMockDb() {
     },
   });
 
-  return {
+  const db = {
     prepare(sql: string) {
       return makeStmt(sql);
     },
@@ -159,7 +159,11 @@ function createMockDb() {
       }
       return Promise.resolve(stmts.map(() => ({ results: [] })));
     },
-  } as unknown as D1Database;
+    withSession() {
+      return db;
+    },
+  };
+  return db as unknown as D1Database;
 }
 
 describe("social meta builders", () => {

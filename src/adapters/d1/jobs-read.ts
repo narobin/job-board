@@ -2,6 +2,7 @@ import type { AppConfig } from "../../shared/config.ts";
 import type { JobReadRepo } from "../../shared/types/deps.ts";
 import type {
   BackfillCandidateRow,
+  EnrichmentCandidateRecord,
   ExistingJobState,
   JobDetailRecord,
   JobListItem,
@@ -9,15 +10,20 @@ import type {
   SearchFacets,
   SearchFilters,
 } from "../../shared/types/domain.ts";
+import { getDataVersion } from "./cache-meta.ts";
 import { recordD1BatchMeta, recordD1Meta, type D1MetricsAccumulator } from "./metrics.ts";
 
 type RollupScope = "all" | "student";
+type RollupFacetDimension = "state" | "ohio_metro" | "term" | "degree" | "major";
 
 interface JobReadConfig {
   readonly defaultPageSize: number;
   readonly maxPageSize: number;
   readonly defaultUiRoleFilter: AppConfig["ingest"]["defaultUiRoleFilter"];
+  readonly facetCacheTtlMs?: number | undefined;
 }
+
+const rollupFacetsCache = new Map<string, { version: number; facets: SearchFacets }>();
 
 function resolveRollupScope(
   studentRoleSet: ReadonlySet<string>,
@@ -36,64 +42,84 @@ function resolveRollupScope(
   return "student";
 }
 
+interface RollupTotalSpec {
+  scope: RollupScope;
+  dimension?: RollupFacetDimension | undefined;
+  key?: string | undefined;
+}
+
 function canUseRollupTotal(
   filters: SearchFilters,
   studentRoleSet: ReadonlySet<string>
-): RollupScope | null {
+): RollupTotalSpec | null {
   const scope = resolveRollupScope(studentRoleSet, filters);
   if (!scope) return null;
   if (
     filters.q?.trim() ||
-    filters.metro ||
-    filters.term ||
-    filters.degree ||
-    filters.major ||
     filters.workMode ||
     filters.clearance ||
     filters.citizenship ||
     filters.exportControl ||
     filters.hasPay ||
-    (filters.postedDays && filters.postedDays > 0)
+    (filters.postedDays && filters.postedDays > 0) ||
+    (filters.termYear && filters.termYear > 0)
   ) {
     return null;
   }
-  return scope;
+
+  const state = filters.state ? filters.state.toUpperCase() : undefined;
+  const activeDims: Array<{ dimension: RollupFacetDimension; key: string }> = [];
+  if (filters.metro) {
+    if (state && state !== "OH") return null;
+    activeDims.push({ dimension: "ohio_metro", key: filters.metro });
+  } else if (state) {
+    activeDims.push({ dimension: "state", key: state });
+  }
+  if (filters.term) activeDims.push({ dimension: "term", key: filters.term });
+  if (filters.degree) activeDims.push({ dimension: "degree", key: filters.degree });
+  if (filters.major) activeDims.push({ dimension: "major", key: filters.major });
+
+  if (activeDims.length === 0) return { scope };
+  if (activeDims.length === 1) {
+    const dim = activeDims[0];
+    if (dim) return { scope, dimension: dim.dimension, key: dim.key };
+  }
+  return null;
 }
 
 function prepareRollupTotalQuery(
-  db: D1Database,
+  db: D1Database | D1DatabaseSession,
   filters: SearchFilters,
-  scope: RollupScope
+  spec: RollupTotalSpec
 ): D1PreparedStatement {
-  if (filters.state) {
-    const state = filters.state.toUpperCase();
-    if (filters.company) {
-      if (state === "OH" && scope === "all") {
+  if (spec.dimension && spec.key) {
+    if (spec.dimension === "state" && spec.key === "OH" && spec.scope === "all") {
+      if (filters.company) {
         return db
           .prepare(
             `SELECT COALESCE(ohio_count, 0) AS cnt FROM company_stats WHERE company_slug = ?`
           )
           .bind(filters.company);
       }
+      return db.prepare(`SELECT COALESCE(SUM(ohio_count), 0) AS cnt FROM company_stats`);
+    }
+    if (filters.company) {
       return db
         .prepare(
           `SELECT COALESCE(count, 0) AS cnt FROM company_facet_counts
-           WHERE company_slug = ? AND scope = ? AND dimension = 'state' AND key = ?`
+           WHERE company_slug = ? AND scope = ? AND dimension = ? AND key = ?`
         )
-        .bind(filters.company, scope, state);
-    }
-    if (state === "OH" && scope === "all") {
-      return db.prepare(`SELECT COALESCE(SUM(ohio_count), 0) AS cnt FROM company_stats`);
+        .bind(filters.company, spec.scope, spec.dimension, spec.key);
     }
     return db
       .prepare(
         `SELECT COALESCE(SUM(count), 0) AS cnt FROM company_facet_counts
-         WHERE scope = ? AND dimension = 'state' AND key = ?`
+         WHERE scope = ? AND dimension = ? AND key = ?`
       )
-      .bind(scope, state);
+      .bind(spec.scope, spec.dimension, spec.key);
   }
 
-  const col = scope === "student" ? "intern_count" : "active_count";
+  const col = spec.scope === "student" ? "intern_count" : "active_count";
   if (filters.company) {
     return db
       .prepare(`SELECT COALESCE(${col}, 0) AS cnt FROM company_stats WHERE company_slug = ?`)
@@ -107,7 +133,7 @@ function prepareRollupTotalQuery(
  * looked up and reactivated via UNIQUE(company_slug, external_id) on upsert.
  */
 async function getCompanyJobsMap(
-  db: D1Database,
+  db: D1Database | D1DatabaseSession,
   companySlug: string,
   metrics?: D1MetricsAccumulator
 ): Promise<Map<string, ExistingJobState>> {
@@ -128,7 +154,7 @@ async function getCompanyJobsMap(
 }
 
 async function listReparseCandidates(
-  db: D1Database,
+  db: D1Database | D1DatabaseSession,
   companySlug: string,
   metrics?: D1MetricsAccumulator
 ): Promise<ReparseCandidateRow[]> {
@@ -146,7 +172,7 @@ async function listReparseCandidates(
 }
 
 async function listBackfillCandidates(
-  db: D1Database,
+  db: D1Database | D1DatabaseSession,
   limit: number,
   promptVersion: number,
   defaultUiRoleFilter: AppConfig["ingest"]["defaultUiRoleFilter"],
@@ -216,7 +242,7 @@ export function buildFtsQuery(raw: string): string | null {
 }
 
 async function searchJobs(
-  db: D1Database,
+  db: D1Database | D1DatabaseSession,
   filters: SearchFilters,
   config: JobReadConfig,
   studentRoleSet: ReadonlySet<string>
@@ -228,116 +254,133 @@ async function searchJobs(
   );
   const offset = (page - 1) * pageSize;
 
-  const where: string[] = [];
-  const params: unknown[] = [];
+  const dataWhere: string[] = [];
+  const dataParams: unknown[] = [];
+  const countWhere: string[] = [];
+  const countParams: unknown[] = [];
+
+  const pushBoth = (sql: string, ...values: unknown[]) => {
+    dataWhere.push(sql);
+    dataParams.push(...values);
+    countWhere.push(sql);
+    countParams.push(...values);
+  };
 
   const ftsQuery = filters.q ? buildFtsQuery(filters.q) : null;
   const usingFts = Boolean(ftsQuery);
 
   if (usingFts) {
-    where.push("jobs_fts MATCH ?");
-    params.push(ftsQuery);
+    pushBoth("jobs_fts MATCH ?", ftsQuery);
   }
 
   if (!filters.includeArchived) {
-    where.push("j.status = 'active'");
+    pushBoth("j.status = 'active'");
   }
 
   if (filters.company) {
-    where.push("j.company_slug = ?");
-    params.push(filters.company);
+    pushBoth("j.company_slug = ?", filters.company);
   }
 
   if (!filters.allRoles && filters.roleTypes && filters.roleTypes.length > 0) {
     const placeholders = filters.roleTypes.map(() => "?").join(", ");
-    where.push(`j.role_type IN (${placeholders})`);
-    params.push(...filters.roleTypes);
+    pushBoth(`j.role_type IN (${placeholders})`, ...filters.roleTypes);
   }
 
   if (filters.state) {
     const stateUpper = filters.state.toUpperCase();
     if (stateUpper === "OH") {
-      where.push("j.has_ohio = 1");
+      pushBoth("j.has_ohio = 1");
     } else {
-      where.push(
+      pushBoth(
         `j.id IN (
           SELECT jl.job_id FROM job_locations jl
           JOIN locations l ON l.id = jl.location_id
           WHERE l.state = ?
-        )`
+        )`,
+        stateUpper
       );
-      params.push(stateUpper);
     }
   }
 
   if (filters.metro) {
-    where.push(
+    pushBoth(
       `j.id IN (
         SELECT jl.job_id FROM job_locations jl
         JOIN locations l ON l.id = jl.location_id
         WHERE l.metro_area = ?
-      )`
+      )`,
+      filters.metro
     );
-    params.push(filters.metro);
   }
 
+  // Keep EXISTS for ordered LIMIT queries (early stop via idx_jobs_active_sort),
+  // but use j.id IN (...) for COUNT(*) so SQLite drives from the join-table index.
   if (filters.term) {
     if (filters.termYear && filters.termYear > 0) {
-      where.push(
+      dataWhere.push(
         `EXISTS (SELECT 1 FROM job_terms jt WHERE jt.job_id = j.id AND jt.term = ? AND (jt.year = ? OR jt.year = 0))`
       );
-      params.push(filters.term, filters.termYear);
+      dataParams.push(filters.term, filters.termYear);
+      countWhere.push(
+        `j.id IN (SELECT jt.job_id FROM job_terms jt WHERE jt.term = ? AND (jt.year = ? OR jt.year = 0))`
+      );
+      countParams.push(filters.term, filters.termYear);
     } else {
-      where.push(`EXISTS (SELECT 1 FROM job_terms jt WHERE jt.job_id = j.id AND jt.term = ?)`);
-      params.push(filters.term);
+      dataWhere.push(`EXISTS (SELECT 1 FROM job_terms jt WHERE jt.job_id = j.id AND jt.term = ?)`);
+      dataParams.push(filters.term);
+      countWhere.push(`j.id IN (SELECT jt.job_id FROM job_terms jt WHERE jt.term = ?)`);
+      countParams.push(filters.term);
     }
   }
 
   if (filters.degree) {
-    where.push(
+    dataWhere.push(
       `EXISTS (SELECT 1 FROM job_degree_levels jd WHERE jd.job_id = j.id AND jd.degree_level = ?)`
     );
-    params.push(filters.degree);
+    dataParams.push(filters.degree);
+    countWhere.push(
+      `j.id IN (SELECT jd.job_id FROM job_degree_levels jd WHERE jd.degree_level = ?)`
+    );
+    countParams.push(filters.degree);
   }
 
   if (filters.major) {
-    where.push(`EXISTS (SELECT 1 FROM job_majors jm WHERE jm.job_id = j.id AND jm.major = ?)`);
-    params.push(filters.major);
+    dataWhere.push(`EXISTS (SELECT 1 FROM job_majors jm WHERE jm.job_id = j.id AND jm.major = ?)`);
+    dataParams.push(filters.major);
+    countWhere.push(`j.id IN (SELECT jm.job_id FROM job_majors jm WHERE jm.major = ?)`);
+    countParams.push(filters.major);
   }
 
   if (filters.workMode) {
-    where.push("j.work_mode = ?");
-    params.push(filters.workMode);
+    pushBoth("j.work_mode = ?", filters.workMode);
   }
 
   if (filters.clearance) {
-    where.push("j.clearance_level = ?");
-    params.push(filters.clearance);
+    pushBoth("j.clearance_level = ?", filters.clearance);
   }
 
   if (filters.citizenship === "required") {
-    where.push("j.us_citizenship_required = 1");
+    pushBoth("j.us_citizenship_required = 1");
   } else if (filters.citizenship === "not_required") {
-    where.push("j.us_citizenship_required = 0");
+    pushBoth("j.us_citizenship_required = 0");
   }
 
   if (filters.exportControl) {
-    where.push("j.export_control = ?");
-    params.push(filters.exportControl);
+    pushBoth("j.export_control = ?", filters.exportControl);
   }
 
   if (filters.hasPay) {
-    where.push("(j.pay_min IS NOT NULL OR j.pay_max IS NOT NULL)");
+    pushBoth("(j.pay_min IS NOT NULL OR j.pay_max IS NOT NULL)");
   }
 
   if (filters.postedDays && filters.postedDays > 0) {
     const cutoff = new Date(Date.now() - filters.postedDays * 86_400_000).toISOString();
-    where.push("COALESCE(j.posted_at, j.first_seen_at) >= ?");
-    params.push(cutoff);
+    pushBoth("COALESCE(j.posted_at, j.first_seen_at) >= ?", cutoff);
   }
 
   const fromSql = usingFts ? "FROM jobs_fts JOIN jobs j ON j.id = jobs_fts.rowid" : "FROM jobs j";
-  const whereSql = where.length > 0 ? `WHERE ${where.join(" AND ")}` : "";
+  const dataWhereSql = dataWhere.length > 0 ? `WHERE ${dataWhere.join(" AND ")}` : "";
+  const countWhereSql = countWhere.length > 0 ? `WHERE ${countWhere.join(" AND ")}` : "";
 
   const sort = filters.sort ?? (usingFts ? "relevance" : "newest");
   const orderSql =
@@ -362,16 +405,16 @@ async function searchJobs(
       j.has_ohio,
       ${snippetSelect}
     ${fromSql}
-    ${whereSql}
+    ${dataWhereSql}
     ${orderSql}
     LIMIT ? OFFSET ?
   `;
 
-  const rollupScope = canUseRollupTotal(filters, studentRoleSet);
-  if (rollupScope) {
+  const rollupSpec = canUseRollupTotal(filters, studentRoleSet);
+  if (rollupSpec) {
     const [countRes, dataRes] = await db.batch<JobListItem & { cnt?: number }>([
-      prepareRollupTotalQuery(db, filters, rollupScope),
-      db.prepare(dataSql).bind(...params, pageSize, offset),
+      prepareRollupTotalQuery(db, filters, rollupSpec),
+      db.prepare(dataSql).bind(...dataParams, pageSize, offset),
     ]);
     return {
       items: dataRes?.results ?? [],
@@ -384,14 +427,14 @@ async function searchJobs(
   if (page === 1) {
     const dataRes = await db
       .prepare(dataSql)
-      .bind(...params, pageSize + 1, offset)
+      .bind(...dataParams, pageSize + 1, offset)
       .all<JobListItem>();
     if (dataRes.results.length <= pageSize) {
       return { items: dataRes.results, total: dataRes.results.length, page, pageSize };
     }
     const countRow = await db
-      .prepare(`SELECT COUNT(*) AS cnt ${fromSql} ${whereSql}`)
-      .bind(...params)
+      .prepare(`SELECT COUNT(*) AS cnt ${fromSql} ${countWhereSql}`)
+      .bind(...countParams)
       .first<{ cnt: number }>();
     return {
       items: dataRes.results.slice(0, pageSize),
@@ -402,8 +445,8 @@ async function searchJobs(
   }
 
   const [countRes, dataRes] = await db.batch<JobListItem & { cnt?: number }>([
-    db.prepare(`SELECT COUNT(*) AS cnt ${fromSql} ${whereSql}`).bind(...params),
-    db.prepare(dataSql).bind(...params, pageSize, offset),
+    db.prepare(`SELECT COUNT(*) AS cnt ${fromSql} ${countWhereSql}`).bind(...countParams),
+    db.prepare(dataSql).bind(...dataParams, pageSize, offset),
   ]);
 
   return {
@@ -430,8 +473,9 @@ function rowNumber(row: Record<string, unknown>, key: string): number {
 }
 
 async function getRollupFacets(
-  db: D1Database,
+  db: D1Database | D1DatabaseSession,
   scope: RollupScope,
+  facetCacheTtlMs: number,
   options?: {
     mode?: "all" | "ui" | undefined;
     includeOhioMetros?: boolean | undefined;
@@ -439,6 +483,15 @@ async function getRollupFacets(
 ): Promise<SearchFacets> {
   const mode = options?.mode ?? "all";
   const wantOhioMetros = mode === "all" || Boolean(options?.includeOhioMetros);
+  const cacheKey = `${scope}:${mode}:${wantOhioMetros ? 1 : 0}`;
+  let version: number | undefined;
+  if (facetCacheTtlMs > 0) {
+    version = await getDataVersion(db, facetCacheTtlMs);
+    const cached = rollupFacetsCache.get(cacheKey);
+    if (cached && cached.version === version) {
+      return cached.facets;
+    }
+  }
   const companyCountCol = scope === "student" ? "intern_count" : "active_count";
 
   const stmts: D1PreparedStatement[] = [
@@ -532,7 +585,7 @@ async function getRollupFacets(
   const rowsAt = (idx: number): Record<string, unknown>[] =>
     idx >= 0 ? (results[idx]?.results ?? []) : [];
 
-  return {
+  const facets: SearchFacets = {
     states: rowsAt(0).map((r) => ({ state: rowString(r, "state"), count: rowNumber(r, "count") })),
     companies: rowsAt(1).map((r) => ({
       slug: rowString(r, "slug"),
@@ -560,11 +613,16 @@ async function getRollupFacets(
       count: rowNumber(r, "count"),
     })),
   };
+  if (version !== undefined) {
+    rollupFacetsCache.set(cacheKey, { version, facets });
+  }
+  return facets;
 }
 
 async function getSearchFacets(
-  db: D1Database,
+  db: D1Database | D1DatabaseSession,
   studentRoleSet: ReadonlySet<string>,
+  facetCacheTtlMs: number,
   filters?: Pick<SearchFilters, "roleTypes" | "allRoles" | "includeArchived">,
   options?: {
     mode?: "all" | "ui" | undefined;
@@ -573,7 +631,7 @@ async function getSearchFacets(
 ): Promise<SearchFacets> {
   const rollupScope = resolveRollupScope(studentRoleSet, filters);
   if (rollupScope) {
-    return getRollupFacets(db, rollupScope, options);
+    return getRollupFacets(db, rollupScope, facetCacheTtlMs, options);
   }
 
   const statusCond = filters?.includeArchived ? "1=1" : "j.status = 'active'";
@@ -718,7 +776,10 @@ async function getSearchFacets(
   };
 }
 
-async function getJobDetailById(db: D1Database, id: number): Promise<JobDetailRecord | null> {
+async function getJobDetailById(
+  db: D1Database | D1DatabaseSession,
+  id: number
+): Promise<JobDetailRecord | null> {
   const row = await db
     .prepare(
       `SELECT j.*, c.last_scraped_at AS company_last_scraped_at
@@ -772,19 +833,43 @@ async function getJobDetailById(db: D1Database, id: number): Promise<JobDetailRe
   };
 }
 
+async function getEnrichmentRecordById(
+  db: D1Database | D1DatabaseSession,
+  id: number,
+  metrics?: D1MetricsAccumulator
+): Promise<EnrichmentCandidateRecord | null> {
+  const res = await db
+    .prepare(
+      `SELECT id, company_slug, external_id, title, department, source_url, apply_url,
+              role_type, work_mode, pay_min, pay_max, pay_currency, pay_period,
+              us_citizenship_required, export_control, clearance_level,
+              locations_text, description_text, qualifications_text, summary_snippet,
+              content_hash, posted_at, expires_at, extraction_meta_json
+       FROM jobs
+       WHERE id = ?`
+    )
+    .bind(id)
+    .all<EnrichmentCandidateRecord>();
+  recordD1Meta(metrics, res.meta);
+  return res.results[0] ?? null;
+}
+
 export function createJobReadRepo(
-  db: D1Database,
+  db: D1Database | D1DatabaseSession,
   config: JobReadConfig,
   metrics?: D1MetricsAccumulator
 ): JobReadRepo {
   const studentRoleSet = new Set<string>(config.defaultUiRoleFilter);
+  const facetCacheTtlMs = config.facetCacheTtlMs ?? 0;
   return {
     getCompanyJobsMap: (slug) => getCompanyJobsMap(db, slug, metrics),
     listReparseCandidates: (slug) => listReparseCandidates(db, slug, metrics),
     listBackfillCandidates: (limit, promptVersion) =>
       listBackfillCandidates(db, limit, promptVersion, config.defaultUiRoleFilter, metrics),
     search: (filters) => searchJobs(db, filters, config, studentRoleSet),
-    getFacets: (filters, options) => getSearchFacets(db, studentRoleSet, filters, options),
+    getFacets: (filters, options) =>
+      getSearchFacets(db, studentRoleSet, facetCacheTtlMs, filters, options),
     getDetailById: (id) => getJobDetailById(db, id),
+    getEnrichmentRecordById: (id) => getEnrichmentRecordById(db, id, metrics),
   };
 }

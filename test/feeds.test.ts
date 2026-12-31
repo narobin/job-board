@@ -87,6 +87,9 @@ function createMockDb(options?: {
       }
       return Promise.resolve(stmts.map(() => ({ results: [] })));
     },
+    withSession() {
+      return db;
+    },
   } as unknown as D1Database;
 
   return { db, recordedSql };

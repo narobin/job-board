@@ -8,6 +8,7 @@ import type {
   BackfillCandidateRow,
   ClearanceLevel,
   ClefEnrichmentPatch,
+  EnrichmentCandidateRecord,
   ExistingJobState,
   ExportControl,
   ExtractedJob,
@@ -68,6 +69,7 @@ export interface JobReadRepo {
     options?: { mode?: "all" | "ui" | undefined; includeOhioMetros?: boolean | undefined }
   ): Promise<SearchFacets>;
   getDetailById(id: number): Promise<JobDetailRecord | null>;
+  getEnrichmentRecordById(id: number): Promise<EnrichmentCandidateRecord | null>;
 }
 
 export interface UpsertJobInput {
@@ -94,6 +96,7 @@ export interface EnrichmentDbPatch {
   extractionMeta: Record<string, unknown>;
   companySlug?: string | undefined;
   updatedAt?: string | undefined;
+  deferRollup?: boolean | undefined;
 }
 
 export interface UpsertJobResult {
@@ -119,6 +122,7 @@ export interface JobWriteRepo {
     seenAt: string
   ): Promise<number>;
   refreshCompanyRollups(companySlug: string, nowIso: string): Promise<{ changed: boolean }>;
+  bumpDataVersion(nowIso: string): Promise<void>;
   applyMissedRuns(
     companySlug: string,
     seenExternalIds: Set<string>,

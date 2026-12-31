@@ -256,6 +256,33 @@ export interface BackfillCandidateRow {
   content_hash: string;
 }
 
+export interface EnrichmentCandidateRecord {
+  id: number;
+  company_slug: string;
+  external_id: string;
+  title: string;
+  department: string | null;
+  source_url: string;
+  apply_url: string | null;
+  role_type: string;
+  work_mode: string;
+  pay_min: number | null;
+  pay_max: number | null;
+  pay_currency: string | null;
+  pay_period: string | null;
+  us_citizenship_required: number | null;
+  export_control: string;
+  clearance_level: string;
+  locations_text: string;
+  description_text: string;
+  qualifications_text: string;
+  summary_snippet: string;
+  content_hash: string;
+  posted_at: string | null;
+  expires_at: string | null;
+  extraction_meta_json: string;
+}
+
 export interface ClefFieldConfidence {
   roleType?: number | undefined;
   workMode?: number | undefined;

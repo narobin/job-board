@@ -30,7 +30,11 @@ app.use("*", async (c, next) => {
   const { cache } = resolveAppConfig(c.env);
   let lookup = null;
   try {
-    lookup = await matchEdgeCache(c.req.raw, c.env.DB, cache.versionTtlMs);
+    lookup = await matchEdgeCache(
+      c.req.raw,
+      c.env.DB.withSession("first-unconstrained"),
+      cache.versionTtlMs
+    );
   } catch (err) {
     createLogger({ path: c.req.path, component: "edge-cache" }).warn("cache match failed", {
       error: err instanceof Error ? err.message : String(err),
