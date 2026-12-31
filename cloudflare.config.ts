@@ -182,7 +182,7 @@ export default defineConfig(({ isPreview, mode }) => {
         AI_MIN_CONFIDENCE: bindings.json(0.7),
         AI_MAX_JOBS_PER_RUN: bindings.json(profile.aiMaxJobsPerRun),
         AI_BACKFILL_PER_TICK: bindings.json(profile.aiBackfillPerTick),
-        AI_PROMPT_VERSION: bindings.json(1),
+        AI_PROMPT_VERSION: bindings.json(2),
 
         INGEST_DEFAULT_UI_ROLE_FILTER: bindings.json(["internship", "coop", "fellowship"]),
         INGEST_MAX_JOBS_PER_COMPANY: bindings.json(profile.maxJobsPerCompany),

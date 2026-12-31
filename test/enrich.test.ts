@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { describe, expect, it, vi } from "vitest";
 import { createAiEnricher } from "../src/adapters/ai/clef.ts";
+import { createJobWriteRepo } from "../src/adapters/d1/jobs-write.ts";
 import { previewRoutes } from "../src/routes/preview.ts";
 import {
   buildEnrichmentDbPatch,
@@ -89,7 +90,8 @@ function makeEnrichDeps(overrides: Partial<EnrichJobDeps> = {}): EnrichJobDeps {
     config: {
       enabled: true,
       minConfidence: 0.7,
-      promptVersion: 1,
+      promptVersion: 2,
+      studentRoleTypes: TEST_APP_CONFIG.ingest.defaultUiRoleFilter,
     },
     jobsRead: {
       getDetailById: () => Promise.resolve(makeJobDetail()),
@@ -112,16 +114,32 @@ function makeEnrichDeps(overrides: Partial<EnrichJobDeps> = {}): EnrichJobDeps {
 }
 
 describe("needsClefEnrichment & version marker", () => {
-  it("flags jobs with exportControl unspecified and skips fully specified rows", () => {
+  const studentRoles = TEST_APP_CONFIG.ingest.defaultUiRoleFilter;
+
+  it("flags missing scalar/array fields and scopes classYears to student or unknown roles", () => {
     const complete = makeExtractedJob({
       roleType: "internship",
       workMode: "onsite",
       clearanceLevel: "none",
       exportControl: "itar",
       usCitizenshipRequired: true,
+      degreeLevels: ["bachelors"],
+      classYears: ["junior"],
+      majors: ["aerospace"],
     });
-    expect(needsClefEnrichment(complete)).toBe(false);
-    expect(needsClefEnrichment({ ...complete, exportControl: "unspecified" })).toBe(true);
+    expect(needsClefEnrichment(complete, studentRoles)).toBe(false);
+    expect(needsClefEnrichment({ ...complete, exportControl: "unspecified" }, studentRoles)).toBe(
+      true
+    );
+    expect(needsClefEnrichment({ ...complete, degreeLevels: [] }, studentRoles)).toBe(true);
+    expect(needsClefEnrichment({ ...complete, majors: [] }, studentRoles)).toBe(true);
+    expect(needsClefEnrichment({ ...complete, classYears: [] }, studentRoles)).toBe(true);
+
+    const fullTimeComplete = { ...complete, roleType: "full_time" as const, classYears: [] };
+    expect(needsClefEnrichment(fullTimeComplete, studentRoles)).toBe(false);
+    expect(needsClefEnrichment({ ...fullTimeComplete, roleType: "other" }, studentRoles)).toBe(
+      true
+    );
   });
 
   it("checks both clefAttemptedHash and clefVersion", () => {
@@ -133,7 +151,9 @@ describe("needsClefEnrichment & version marker", () => {
 });
 
 describe("createAiEnricher", () => {
-  it("sends official model + choice criteria schema and parses choice/noul outputs", async () => {
+  const studentRoles = TEST_APP_CONFIG.ingest.defaultUiRoleFilter;
+
+  it("sends official model + choice/noul criteria (incl. qualificationsText) and parses outputs", async () => {
     let capturedInput: unknown;
     const fakeAi = {
       run: (_model: string, input: unknown) => {
@@ -166,52 +186,113 @@ describe("createAiEnricher", () => {
               confidence: 0.8,
             },
             us_citizenship_required: { type: "noul", noul: 0.12 },
+            degree_associate: { type: "noul", noul: 0.1 },
+            degree_bachelors: { type: "noul", noul: 0.94 },
+            degree_masters: { type: "noul", noul: 0.76 },
+            degree_phd: { type: "noul", noul: 0.3 },
+            class_year_junior: { type: "noul", noul: 0.82 },
+            class_year_senior: { type: "noul", noul: 0.65 },
+            major_aerospace: { type: "noul", noul: 0.9 },
+            major_mechanical: { type: "noul", noul: 0.73 },
+            major_civil: { type: "noul", noul: 0.05 },
           },
           usage: { input_tokens: 500, output_tokens: 0 },
         });
       },
     } as unknown as Ai;
 
-    const enricher = createAiEnricher(fakeAi, {
-      model: "@cf/cloudflare/clef-flash",
-      minConfidence: 0.7,
-    });
-    const patch = await enricher.enrich(makeExtractedJob());
+    const enricher = createAiEnricher(
+      fakeAi,
+      {
+        model: "@cf/cloudflare/clef-flash",
+        minConfidence: 0.7,
+      },
+      studentRoles
+    );
+    const patch = await enricher.enrich(
+      makeExtractedJob({
+        qualificationsText: "Must hold or be pursuing a B.S. or M.S. in Aerospace Engineering.",
+      })
+    );
 
     const body = capturedInput as {
       model: string;
+      state: string;
       questions: Record<string, { type: string; criteria?: Record<string, string> }>;
     };
     expect(body.model).toBe("clef-flash");
+    expect(body.state).toContain("Role Type: other");
+    expect(body.state).toContain("Qualifications:");
+    expect(body.state).toContain("B.S. or M.S. in Aerospace Engineering");
     expect(body.questions["role_type"]?.type).toBe("choice");
     expect(body.questions["role_type"]?.criteria).toHaveProperty("coop");
     expect(body.questions["work_mode"]?.criteria).toHaveProperty("unspecified");
     expect(body.questions["us_citizenship_required"]?.type).toBe("noul");
+    expect(body.questions["degree_bachelors"]?.type).toBe("noul");
+    expect(body.questions["class_year_junior"]?.type).toBe("noul");
+    expect(body.questions["major_aerospace"]?.type).toBe("noul");
+    expect(body.questions["major_other"]).toBeUndefined();
 
     expect(patch.roleType).toBe("coop");
     expect(patch.workMode).toBeUndefined();
     expect(patch.clearanceLevel).toBe("secret");
     expect(patch.exportControl).toBe("itar");
     expect(patch.usCitizenshipRequired).toBe(false);
+    expect(patch.degreeLevels).toEqual(["bachelors", "masters"]);
+    expect(patch.classYears).toEqual(["junior"]);
+    expect(patch.majors).toEqual(["aerospace", "mechanical"]);
     expect(patch.confidence).toEqual({
       roleType: 0.91,
       clearanceLevel: 0.84,
       exportControl: 0.88,
       usCitizenshipRequired: 0.88,
+      degreeLevels: 0.76,
+      classYears: 0.82,
+      majors: 0.73,
     });
+  });
+
+  it("skips class_year questions on non-student roles", async () => {
+    let capturedInput: unknown;
+    const fakeAi = {
+      run: (_model: string, input: unknown) => {
+        capturedInput = input;
+        return Promise.resolve({ model: "clef-flash", answers: {} });
+      },
+    } as unknown as Ai;
+
+    const enricher = createAiEnricher(
+      fakeAi,
+      { model: "@cf/cloudflare/clef-flash", minConfidence: 0.7 },
+      studentRoles
+    );
+    await enricher.enrich(makeExtractedJob({ roleType: "full_time" }));
+    const body = capturedInput as { questions: Record<string, unknown> };
+    expect(body.questions["class_year_junior"]).toBeUndefined();
+    expect(body.questions["degree_bachelors"]).toBeDefined();
+    expect(body.questions["major_aerospace"]).toBeDefined();
   });
 });
 
 describe("buildEnrichmentDbPatch", () => {
   it("records actual confidence scores, preserves prior meta, and always stamps version markers", () => {
-    const job = makeExtractedJob();
+    const job = makeExtractedJob({ majors: ["mechanical"] });
     const { dbPatch, updatedFields } = buildEnrichmentDbPatch(
       job,
       JSON.stringify({ detailFetchedAt: "2026-12-01T00:00:00.000Z" }),
       {
         roleType: "fellowship",
         workMode: "hybrid",
-        confidence: { roleType: 0.93, workMode: 0.78 },
+        degreeLevels: ["bachelors", "masters"],
+        classYears: ["junior", "senior"],
+        majors: ["aerospace"],
+        confidence: {
+          roleType: 0.93,
+          workMode: 0.78,
+          degreeLevels: 0.81,
+          classYears: 0.75,
+          majors: 0.9,
+        },
         rawAnswers: {},
       },
       {
@@ -222,20 +303,39 @@ describe("buildEnrichmentDbPatch", () => {
       }
     );
 
-    expect(updatedFields).toEqual(["roleType", "workMode"]);
+    expect(updatedFields).toEqual(["roleType", "workMode", "degreeLevels", "classYears"]);
     expect(dbPatch.roleType).toBe("fellowship");
+    expect(dbPatch.degreeLevels).toEqual(["bachelors", "masters"]);
+    expect(dbPatch.classYears).toEqual(["junior", "senior"]);
+    expect(dbPatch.majors).toBeUndefined();
     expect(dbPatch.extractionMeta["detailFetchedAt"]).toBe("2026-12-01T00:00:00.000Z");
     expect(dbPatch.extractionMeta["clefAttemptedHash"]).toBe("hash-abc");
     expect(dbPatch.extractionMeta["clefVersion"]).toBe(2);
     expect(dbPatch.extractionMeta["roleType"]).toEqual({ source: "clef-flash", confidence: 0.93 });
     expect(dbPatch.extractionMeta["workMode"]).toEqual({ source: "clef-flash", confidence: 0.78 });
+    expect(dbPatch.extractionMeta["degreeLevels"]).toEqual({
+      source: "clef-flash",
+      confidence: 0.81,
+    });
+    expect(dbPatch.extractionMeta["classYears"]).toEqual({
+      source: "clef-flash",
+      confidence: 0.75,
+    });
+    expect(dbPatch.extractionMeta["majors"]).toBeUndefined();
   });
 });
 
 describe("enrichJobById", () => {
   it("handles disabled, missing binding, hash mismatch, already attempted, and force override", async () => {
     const disabled = await enrichJobById(
-      makeEnrichDeps({ config: { enabled: false, minConfidence: 0.7, promptVersion: 1 } }),
+      makeEnrichDeps({
+        config: {
+          enabled: false,
+          minConfidence: 0.7,
+          promptVersion: 2,
+          studentRoleTypes: TEST_APP_CONFIG.ingest.defaultUiRoleFilter,
+        },
+      }),
       42
     );
     expect(disabled.reason).toBe("ai_disabled");
@@ -251,7 +351,7 @@ describe("enrichJobById", () => {
     const mismatch = await enrichJobById(makeEnrichDeps(), 42, "stale-hash");
     expect(mismatch.reason).toBe("content_hash_mismatch");
 
-    const attemptedMeta = JSON.stringify({ clefAttemptedHash: "hash-abc", clefVersion: 1 });
+    const attemptedMeta = JSON.stringify({ clefAttemptedHash: "hash-abc", clefVersion: 2 });
     const enrichSpy = vi.fn<EnrichJobDeps["ai"]["enrich"]>(() =>
       Promise.resolve({ workMode: "onsite", confidence: { workMode: 0.9 }, rawAnswers: {} })
     );
@@ -306,25 +406,34 @@ describe("enrichJobById", () => {
     expect(applySpy).toHaveBeenCalledOnce();
     const patchArg = applySpy.mock.calls[0]?.[1];
     expect(patchArg?.extractionMeta["clefAttemptedHash"]).toBe("hash-abc");
-    expect(patchArg?.extractionMeta["clefVersion"]).toBe(1);
+    expect(patchArg?.extractionMeta["clefVersion"]).toBe(2);
   });
 });
 
 describe("mergePreservedProvenance", () => {
-  it("keeps clef values when deterministic output is ambiguous and overrides when concrete", () => {
+  it("keeps clef values when deterministic output is ambiguous/empty and overrides when concrete", () => {
     const meta = JSON.stringify({
       clefAttemptedHash: "hash-abc",
-      clefVersion: 1,
+      clefVersion: 2,
       roleType: { source: "clef-flash", confidence: 0.9 },
       workMode: { source: "clef-flash", confidence: 0.85 },
       clearanceLevel: { source: "clef-flash", confidence: 0.8 },
+      degreeLevels: { source: "clef-flash", confidence: 0.88 },
+      classYears: { source: "clef-flash", confidence: 0.79 },
+      majors: { source: "clef-flash", confidence: 0.82 },
     });
     const extracted = makeExtractedJob({
       contentHash: "hash-abc",
       roleType: "other",
       workMode: "remote",
       clearanceLevel: "unspecified",
-      provenance: { workMode: { source: "regex", confidence: 0.95 } },
+      degreeLevels: [],
+      classYears: ["senior"],
+      majors: [],
+      provenance: {
+        workMode: { source: "regex", confidence: 0.95 },
+        classYears: { source: "regex", confidence: 0.85 },
+      },
     });
 
     mergePreservedProvenance(extracted, meta, {
@@ -333,15 +442,27 @@ describe("mergePreservedProvenance", () => {
       clearance_level: "secret",
       export_control: "unspecified",
       us_citizenship_required: null,
+      class_years_json: JSON.stringify(["junior"]),
+      degrees: ["bachelors"],
+      majors: ["aerospace", "other"],
     });
 
     expect(extracted.roleType).toBe("coop");
     expect(extracted.workMode).toBe("remote");
     expect(extracted.clearanceLevel).toBe("secret");
+    expect(extracted.degreeLevels).toEqual(["bachelors"]);
+    expect(extracted.classYears).toEqual(["senior"]);
+    expect(extracted.majors).toEqual(["aerospace"]);
     expect(extracted.provenance["roleType"]).toEqual({ source: "clef-flash", confidence: 0.9 });
     expect(extracted.provenance["workMode"]).toEqual({ source: "regex", confidence: 0.95 });
+    expect(extracted.provenance["degreeLevels"]).toEqual({
+      source: "clef-flash",
+      confidence: 0.88,
+    });
+    expect(extracted.provenance["classYears"]).toEqual({ source: "regex", confidence: 0.85 });
+    expect(extracted.provenance["majors"]).toEqual({ source: "clef-flash", confidence: 0.82 });
     expect((extracted.provenance as Record<string, unknown>)["clefAttemptedHash"]).toBe("hash-abc");
-    expect((extracted.provenance as Record<string, unknown>)["clefVersion"]).toBe(1);
+    expect((extracted.provenance as Record<string, unknown>)["clefVersion"]).toBe(2);
   });
 });
 
@@ -530,5 +651,47 @@ describe("previewRoutes guards", () => {
       { ENVIRONMENT: "preview", PREVIEW_ADMIN_TOKEN: "secret-123" }
     );
     expect(badIdRes.status).toBe(400);
+  });
+});
+
+describe("applyEnrichmentPatch persistence", () => {
+  it("writes class_years_json, majors_text, join tables, and triggers rollups on degree/major updates", async () => {
+    const executedSql: string[] = [];
+    const executedBindings: unknown[][] = [];
+    const fakeDb = {
+      prepare: (sql: string) => ({
+        bind: (...args: unknown[]) => ({ sql, args }),
+      }),
+      batch: (stmts: Array<{ sql: string; args: unknown[] }>) => {
+        for (const s of stmts) {
+          executedSql.push(s.sql);
+          executedBindings.push(s.args);
+        }
+        return Promise.resolve(stmts.map(() => ({ results: [], meta: {} })));
+      },
+    } as unknown as D1Database;
+
+    const repo = createJobWriteRepo(fakeDb, {
+      inClauseChunkSize: 90,
+      defaultUiRoleFilter: TEST_APP_CONFIG.ingest.defaultUiRoleFilter,
+    });
+    await repo.applyEnrichmentPatch(42, {
+      degreeLevels: ["bachelors", "masters"],
+      classYears: ["junior", "senior"],
+      majors: ["aerospace", "mechanical"],
+      extractionMeta: { clefVersion: 2 },
+      companySlug: "test-aero",
+      updatedAt: "2026-12-31T00:00:00.000Z",
+    });
+
+    expect(executedSql[0]).toContain("class_years_json = ?");
+    expect(executedSql[0]).toContain("majors_text = ?");
+    expect(executedBindings[0]).toContain('["junior","senior"]');
+    expect(executedBindings[0]).toContain("Aerospace, Mechanical");
+    expect(executedSql.some((s) => s.includes("INSERT OR IGNORE INTO job_degree_levels"))).toBe(
+      true
+    );
+    expect(executedSql.some((s) => s.includes("INSERT OR IGNORE INTO job_majors"))).toBe(true);
+    expect(executedSql.some((s) => s.includes("FROM company_stats"))).toBe(true);
   });
 });

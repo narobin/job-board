@@ -991,19 +991,52 @@ async function applyJobEnrichmentPatch(
     updates.push("us_citizenship_required = ?");
     params.push(patch.usCitizenshipRequired ? 1 : 0);
   }
+  if (patch.classYears !== undefined) {
+    updates.push("class_years_json = ?");
+    params.push(JSON.stringify(patch.classYears));
+  }
+  if (patch.majors !== undefined) {
+    updates.push("majors_text = ?");
+    params.push(patch.majors.map((m) => MAJOR_LABELS[m]).join(", "));
+  }
 
-  const fieldsChanged = updates.length > 0;
+  const hasDegreeUpdates = patch.degreeLevels !== undefined && patch.degreeLevels.length > 0;
+  const hasMajorUpdates = patch.majors !== undefined && patch.majors.length > 0;
+  const fieldsChanged = updates.length > 0 || hasDegreeUpdates || hasMajorUpdates;
+  const rollupsAffected = patch.roleType !== undefined || hasDegreeUpdates || hasMajorUpdates;
+
   updates.push("extraction_meta_json = ?");
   params.push(JSON.stringify(patch.extractionMeta));
   params.push(jobId);
 
-  const res = await db
-    .prepare(`UPDATE jobs SET ${updates.join(", ")} WHERE id = ?`)
-    .bind(...params)
-    .run();
-  recordD1Meta(metrics, res.meta);
+  const stmts: D1PreparedStatement[] = [
+    db.prepare(`UPDATE jobs SET ${updates.join(", ")} WHERE id = ?`).bind(...params),
+  ];
+  if (hasDegreeUpdates && patch.degreeLevels) {
+    for (const deg of patch.degreeLevels) {
+      stmts.push(
+        db
+          .prepare(`INSERT OR IGNORE INTO job_degree_levels (job_id, degree_level) VALUES (?, ?)`)
+          .bind(jobId, deg)
+      );
+    }
+  }
+  if (hasMajorUpdates && patch.majors) {
+    for (const maj of patch.majors) {
+      stmts.push(
+        db
+          .prepare(`INSERT OR IGNORE INTO job_majors (job_id, major) VALUES (?, ?)`)
+          .bind(jobId, maj)
+      );
+    }
+  }
 
-  if (patch.roleType !== undefined && patch.companySlug && patch.updatedAt) {
+  for (let i = 0; i < stmts.length; i += config.inClauseChunkSize) {
+    const batchRes = await db.batch(stmts.slice(i, i + config.inClauseChunkSize));
+    recordD1BatchMeta(metrics, batchRes);
+  }
+
+  if (rollupsAffected && patch.companySlug && patch.updatedAt) {
     await refreshCompanyRollups(db, patch.companySlug, patch.updatedAt, config, metrics);
   } else if (fieldsChanged && patch.updatedAt) {
     const bumpRes = await prepareBumpDataVersion(db, patch.updatedAt).run();

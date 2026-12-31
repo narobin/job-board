@@ -279,3 +279,28 @@ export function extractMainContentText(html: string, maxLen = 15_000): string {
     .replace(/<style[\s\S]*?<\/style>/gi, " ");
   return htmlToText(cleaned).slice(0, maxLen);
 }
+
+function normalizeForComparison(s: string): string {
+  return s
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+/**
+ * Returns true when an extracted qualifications block already appears inside
+ * the posting body text so UI and AI prompts avoid duplicating it verbatim.
+ */
+export function isQualificationsDuplicate(
+  qualificationsText: string | null | undefined,
+  descriptionText: string | null | undefined
+): boolean {
+  if (!qualificationsText?.trim() || !descriptionText?.trim()) return false;
+  const normQuals = normalizeForComparison(qualificationsText);
+  const normDesc = normalizeForComparison(descriptionText);
+  if (normQuals.length < 24) return true;
+  if (normDesc.includes(normQuals)) return true;
+  // Also catch near-verbatim overlaps (e.g. minor trailing punctuation or section cutoff).
+  const probe = normQuals.slice(0, Math.min(normQuals.length, 160));
+  return probe.length >= 60 && normDesc.includes(probe);
+}
