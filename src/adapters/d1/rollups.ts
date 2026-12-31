@@ -35,6 +35,28 @@ function toFacetRow(r: Record<string, unknown>): FacetCountRow {
   };
 }
 
+function addPairedFacetRows(
+  target: Map<string, FacetCountRow>,
+  rows: ReadonlyArray<Record<string, unknown>> | undefined
+): void {
+  if (!rows) return;
+  for (const r of rows) {
+    const dimension = typeof r["dimension"] === "string" ? r["dimension"] : "";
+    const key = typeof r["key"] === "string" ? r["key"] : "";
+    if (!dimension || !key) continue;
+    const allCount = readNum(r, "all_count");
+    if (allCount > 0) {
+      const row: FacetCountRow = { scope: "all", dimension, key, count: allCount };
+      target.set(facetKey(row), row);
+    }
+    const studentCount = readNum(r, "student_count");
+    if (studentCount > 0) {
+      const row: FacetCountRow = { scope: "student", dimension, key, count: studentCount };
+      target.set(facetKey(row), row);
+    }
+  }
+}
+
 export async function refreshCompanyRollups(
   db: D1Database,
   companySlug: string,
@@ -48,6 +70,9 @@ export async function refreshCompanyRollups(
   const roleFilter = config.defaultUiRoleFilter;
   const rolePlaceholders = roleFilter.map(() => "?").join(", ");
 
+  // CROSS JOIN forces driving from jobs -> join table -> locations so SQLite
+  // uses idx_jobs_company_status / idx_jobs_active_ohio instead of looping over
+  // every Ohio location row for each company job.
   const results = await db.batch<Record<string, unknown>>([
     db
       .prepare(
@@ -75,103 +100,62 @@ export async function refreshCompanyRollups(
       .bind(companySlug),
     db
       .prepare(
-        `SELECT 'all' AS scope, 'state' AS dimension, l.state AS key, COUNT(DISTINCT jl.job_id) AS count
-         FROM job_locations jl
-         JOIN locations l ON l.id = jl.location_id
-         JOIN jobs j ON j.id = jl.job_id
+        `SELECT 'state' AS dimension, l.state AS key,
+                COUNT(DISTINCT jl.job_id) AS all_count,
+                COUNT(DISTINCT CASE WHEN j.role_type IN (${rolePlaceholders}) THEN jl.job_id END) AS student_count
+         FROM jobs j
+         CROSS JOIN job_locations jl ON jl.job_id = j.id
+         CROSS JOIN locations l ON l.id = jl.location_id
          WHERE j.company_slug = ? AND j.status = 'active' AND l.state IS NOT NULL
          GROUP BY l.state`
       )
-      .bind(companySlug),
+      .bind(...roleFilter, companySlug),
     db
       .prepare(
-        `SELECT 'student' AS scope, 'state' AS dimension, l.state AS key, COUNT(DISTINCT jl.job_id) AS count
-         FROM job_locations jl
-         JOIN locations l ON l.id = jl.location_id
-         JOIN jobs j ON j.id = jl.job_id
-         WHERE j.company_slug = ? AND j.status = 'active' AND l.state IS NOT NULL
-           AND j.role_type IN (${rolePlaceholders})
-         GROUP BY l.state`
-      )
-      .bind(companySlug, ...roleFilter),
-    db
-      .prepare(
-        `SELECT 'all' AS scope, 'ohio_metro' AS dimension, l.metro_area AS key, COUNT(DISTINCT jl.job_id) AS count
-         FROM job_locations jl
-         JOIN locations l ON l.id = jl.location_id
-         JOIN jobs j ON j.id = jl.job_id
-         WHERE j.company_slug = ? AND j.status = 'active' AND l.state = 'OH' AND l.metro_area IS NOT NULL
+        `SELECT 'ohio_metro' AS dimension, l.metro_area AS key,
+                COUNT(DISTINCT jl.job_id) AS all_count,
+                COUNT(DISTINCT CASE WHEN j.role_type IN (${rolePlaceholders}) THEN jl.job_id END) AS student_count
+         FROM jobs j
+         CROSS JOIN job_locations jl ON jl.job_id = j.id
+         CROSS JOIN locations l ON l.id = jl.location_id
+         WHERE j.company_slug = ? AND j.status = 'active' AND j.has_ohio = 1
+           AND l.state = 'OH' AND l.metro_area IS NOT NULL
          GROUP BY l.metro_area`
       )
-      .bind(companySlug),
+      .bind(...roleFilter, companySlug),
     db
       .prepare(
-        `SELECT 'student' AS scope, 'ohio_metro' AS dimension, l.metro_area AS key, COUNT(DISTINCT jl.job_id) AS count
-         FROM job_locations jl
-         JOIN locations l ON l.id = jl.location_id
-         JOIN jobs j ON j.id = jl.job_id
-         WHERE j.company_slug = ? AND j.status = 'active' AND l.state = 'OH' AND l.metro_area IS NOT NULL
-           AND j.role_type IN (${rolePlaceholders})
-         GROUP BY l.metro_area`
-      )
-      .bind(companySlug, ...roleFilter),
-    db
-      .prepare(
-        `SELECT 'all' AS scope, 'term' AS dimension, jt.term AS key, COUNT(DISTINCT jt.job_id) AS count
-         FROM job_terms jt
-         JOIN jobs j ON j.id = jt.job_id
+        `SELECT 'term' AS dimension, jt.term AS key,
+                COUNT(DISTINCT jt.job_id) AS all_count,
+                COUNT(DISTINCT CASE WHEN j.role_type IN (${rolePlaceholders}) THEN jt.job_id END) AS student_count
+         FROM jobs j
+         CROSS JOIN job_terms jt ON jt.job_id = j.id
          WHERE j.company_slug = ? AND j.status = 'active'
          GROUP BY jt.term`
       )
-      .bind(companySlug),
+      .bind(...roleFilter, companySlug),
     db
       .prepare(
-        `SELECT 'student' AS scope, 'term' AS dimension, jt.term AS key, COUNT(DISTINCT jt.job_id) AS count
-         FROM job_terms jt
-         JOIN jobs j ON j.id = jt.job_id
-         WHERE j.company_slug = ? AND j.status = 'active'
-           AND j.role_type IN (${rolePlaceholders})
-         GROUP BY jt.term`
-      )
-      .bind(companySlug, ...roleFilter),
-    db
-      .prepare(
-        `SELECT 'all' AS scope, 'degree' AS dimension, jd.degree_level AS key, COUNT(DISTINCT jd.job_id) AS count
-         FROM job_degree_levels jd
-         JOIN jobs j ON j.id = jd.job_id
+        `SELECT 'degree' AS dimension, jd.degree_level AS key,
+                COUNT(DISTINCT jd.job_id) AS all_count,
+                COUNT(DISTINCT CASE WHEN j.role_type IN (${rolePlaceholders}) THEN jd.job_id END) AS student_count
+         FROM jobs j
+         CROSS JOIN job_degree_levels jd ON jd.job_id = j.id
          WHERE j.company_slug = ? AND j.status = 'active'
          GROUP BY jd.degree_level`
       )
-      .bind(companySlug),
+      .bind(...roleFilter, companySlug),
     db
       .prepare(
-        `SELECT 'student' AS scope, 'degree' AS dimension, jd.degree_level AS key, COUNT(DISTINCT jd.job_id) AS count
-         FROM job_degree_levels jd
-         JOIN jobs j ON j.id = jd.job_id
-         WHERE j.company_slug = ? AND j.status = 'active'
-           AND j.role_type IN (${rolePlaceholders})
-         GROUP BY jd.degree_level`
-      )
-      .bind(companySlug, ...roleFilter),
-    db
-      .prepare(
-        `SELECT 'all' AS scope, 'major' AS dimension, jm.major AS key, COUNT(DISTINCT jm.job_id) AS count
-         FROM job_majors jm
-         JOIN jobs j ON j.id = jm.job_id
+        `SELECT 'major' AS dimension, jm.major AS key,
+                COUNT(DISTINCT jm.job_id) AS all_count,
+                COUNT(DISTINCT CASE WHEN j.role_type IN (${rolePlaceholders}) THEN jm.job_id END) AS student_count
+         FROM jobs j
+         CROSS JOIN job_majors jm ON jm.job_id = j.id
          WHERE j.company_slug = ? AND j.status = 'active'
          GROUP BY jm.major`
       )
-      .bind(companySlug),
-    db
-      .prepare(
-        `SELECT 'student' AS scope, 'major' AS dimension, jm.major AS key, COUNT(DISTINCT jm.job_id) AS count
-         FROM job_majors jm
-         JOIN jobs j ON j.id = jm.job_id
-         WHERE j.company_slug = ? AND j.status = 'active'
-           AND j.role_type IN (${rolePlaceholders})
-         GROUP BY jm.major`
-      )
-      .bind(companySlug, ...roleFilter),
+      .bind(...roleFilter, companySlug),
     db
       .prepare(
         `SELECT 'all' AS scope, 'role_type' AS dimension, j.role_type AS key, COUNT(*) AS count
@@ -208,12 +192,13 @@ export async function refreshCompanyRollups(
   }
 
   const nextFacets = new Map<string, FacetCountRow>();
-  for (const res of results.slice(3)) {
-    for (const r of res.results) {
-      const row = toFacetRow(r);
-      if (row.key && row.count > 0) {
-        nextFacets.set(facetKey(row), row);
-      }
+  for (const res of results.slice(3, 8)) {
+    addPairedFacetRows(nextFacets, res.results);
+  }
+  for (const r of results[8]?.results ?? []) {
+    const row = toFacetRow(r);
+    if (row.key && row.count > 0) {
+      nextFacets.set(facetKey(row), row);
     }
   }
 

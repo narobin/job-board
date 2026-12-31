@@ -92,7 +92,7 @@ function makeEnrichDeps(overrides: Partial<EnrichJobDeps> = {}): EnrichJobDeps {
       promptVersion: 1,
     },
     jobsRead: {
-      getDetailById: () => Promise.resolve(makeJobDetail()),
+      getEnrichmentRecordById: () => Promise.resolve(makeJobDetail()),
     },
     jobsWrite: {
       applyEnrichmentPatch: vi.fn<EnrichJobDeps["jobsWrite"]["applyEnrichmentPatch"]>(() =>
@@ -258,7 +258,7 @@ describe("enrichJobById", () => {
     const skipped = await enrichJobById(
       makeEnrichDeps({
         jobsRead: {
-          getDetailById: () =>
+          getEnrichmentRecordById: () =>
             Promise.resolve(makeJobDetail({ extraction_meta_json: attemptedMeta })),
         },
         ai: { isAvailable: true, enrich: enrichSpy },
@@ -274,7 +274,7 @@ describe("enrichJobById", () => {
     const forced = await enrichJobById(
       makeEnrichDeps({
         jobsRead: {
-          getDetailById: () =>
+          getEnrichmentRecordById: () =>
             Promise.resolve(makeJobDetail({ extraction_meta_json: attemptedMeta })),
         },
         jobsWrite: { applyEnrichmentPatch: applySpy },

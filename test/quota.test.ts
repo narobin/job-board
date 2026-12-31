@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { getDataVersion } from "../src/adapters/d1/cache-meta.ts";
+import { createJobReadRepo } from "../src/adapters/d1/jobs-read.ts";
+import { createJobWriteRepo } from "../src/adapters/d1/jobs-write.ts";
 import { refreshCompanyRollups } from "../src/adapters/d1/rollups.ts";
 import { getSharedThrottle, resolveThrottleKey } from "../src/adapters/ats/client.ts";
 import { createHostThrottle, createScrapeContext, HttpError } from "../src/adapters/http/client.ts";
@@ -207,14 +209,10 @@ describe("D1 quota error handling", () => {
             },
             { results: [], meta: { rows_read: 0, rows_written: 0 } },
             {
-              results: [{ scope: "all", dimension: "state", key: "OH", count: 1 }],
+              results: [{ dimension: "state", key: "OH", all_count: 1, student_count: 1 }],
               meta: { rows_read: 1, rows_written: 0 },
             },
-            {
-              results: [{ scope: "student", dimension: "state", key: "OH", count: 1 }],
-              meta: { rows_read: 1, rows_written: 0 },
-            },
-            ...Array.from({ length: 9 }, () => ({
+            ...Array.from({ length: 5 }, () => ({
               results: [],
               meta: { rows_read: 0, rows_written: 0 },
             })),
@@ -231,7 +229,11 @@ describe("D1 quota error handling", () => {
       defaultUiRoleFilter: ["internship", "coop", "fellowship"],
     });
     expect(res.changed).toBe(true);
-    expect(capturedSql.length).toBe(14);
+    expect(capturedSql.length).toBe(9);
+    const ohioMetroSql = capturedSql[4] ?? "";
+    expect(ohioMetroSql).toContain("j.has_ohio = 1");
+    expect(ohioMetroSql).toContain("CROSS JOIN job_locations");
+    expect(ohioMetroSql).toContain("CROSS JOIN locations");
     for (const sql of capturedSql) {
       expect((sql.match(/\bUNION\b/gi) ?? []).length).toBeLessThanOrEqual(4);
     }
@@ -618,5 +620,150 @@ describe("D1 quota error handling", () => {
     expect(getSharedThrottle(wdA)).toBe(getSharedThrottle(wdB));
     expect(gh).toBe("spacex");
     expect(getSharedThrottle(gh)).not.toBe(getSharedThrottle(wdA));
+  });
+});
+
+describe("D1 query and batching optimizations", () => {
+  it("uses company_facet_counts for single-filter totals and IN-subquery counts with EXISTS data scans on multi-filter searches", async () => {
+    const batchSqls: string[][] = [];
+    const db = {
+      prepare(sql: string) {
+        return {
+          sql,
+          bind() {
+            return this;
+          },
+          all() {
+            return Promise.resolve({ results: [], meta: { rows_read: 0, rows_written: 0 } });
+          },
+          first() {
+            return Promise.resolve({ cnt: 0 });
+          },
+        };
+      },
+      batch(stmts: Array<{ sql: string }>) {
+        batchSqls.push(stmts.map((s) => s.sql));
+        return Promise.resolve([
+          { results: [{ cnt: 42 }], meta: { rows_read: 1, rows_written: 0 } },
+          { results: [], meta: { rows_read: 0, rows_written: 0 } },
+        ]);
+      },
+    } as unknown as D1Database;
+
+    const repo = createJobReadRepo(db, {
+      defaultPageSize: 25,
+      maxPageSize: 100,
+      defaultUiRoleFilter: ["internship", "coop", "fellowship"],
+    });
+
+    const singleMajor = await repo.search({ allRoles: true, major: "aerospace", page: 1 });
+    expect(singleMajor.total).toBe(42);
+    expect(batchSqls[0]?.[0]).toContain("company_facet_counts");
+
+    const singleTerm = await repo.search({ allRoles: true, term: "summer", page: 1 });
+    expect(singleTerm.total).toBe(42);
+    expect(batchSqls[1]?.[0]).toContain("company_facet_counts");
+
+    const singleMetro = await repo.search({
+      allRoles: true,
+      state: "OH",
+      metro: "Dayton",
+      page: 1,
+    });
+    expect(singleMetro.total).toBe(42);
+    expect(batchSqls[2]?.[0]).toContain("company_facet_counts");
+
+    await repo.search({
+      allRoles: true,
+      major: "aerospace",
+      hasPay: true,
+      page: 2,
+    });
+    const multiCountSql = batchSqls[3]?.[0] ?? "";
+    const multiDataSql = batchSqls[3]?.[1] ?? "";
+    expect(multiCountSql).toContain("j.id IN (SELECT jm.job_id FROM job_majors jm");
+    expect(multiDataSql).toContain("EXISTS (SELECT 1 FROM job_majors jm");
+  });
+
+  it("caches rollup facets per data_version and invalidates when version changes", async () => {
+    let dataVersion = 10;
+    let facetBatchCalls = 0;
+    const db = {
+      prepare(sql: string) {
+        return {
+          sql,
+          bind() {
+            return this;
+          },
+          first() {
+            if (sql.includes("cache_meta")) {
+              return Promise.resolve({ data_version: dataVersion });
+            }
+            return Promise.resolve(null);
+          },
+        };
+      },
+      batch(stmts: Array<{ sql: string }>) {
+        facetBatchCalls++;
+        return Promise.resolve(
+          stmts.map(() => ({ results: [], meta: { rows_read: 0, rows_written: 0 } }))
+        );
+      },
+    } as unknown as D1Database;
+
+    const repo = createJobReadRepo(db, {
+      defaultPageSize: 25,
+      maxPageSize: 100,
+      defaultUiRoleFilter: ["internship", "coop", "fellowship"],
+      facetCacheTtlMs: 10,
+    });
+
+    await repo.getFacets({ allRoles: true }, { mode: "ui", includeOhioMetros: false });
+    await repo.getFacets({ allRoles: true }, { mode: "ui", includeOhioMetros: false });
+    expect(facetBatchCalls).toBe(1);
+
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    dataVersion = 11;
+    await repo.getFacets({ allRoles: true }, { mode: "ui", includeOhioMetros: false });
+    expect(facetBatchCalls).toBe(2);
+  });
+
+  it("skips per-job rollup refresh and cache_meta bump when deferRollup is true", async () => {
+    const executedSql: string[] = [];
+    const db = {
+      prepare(sql: string) {
+        return {
+          sql,
+          bind() {
+            return this;
+          },
+          run() {
+            executedSql.push(sql);
+            return Promise.resolve({ meta: { rows_read: 1, rows_written: 1 } });
+          },
+        };
+      },
+      batch() {
+        executedSql.push("BATCH");
+        return Promise.resolve([]);
+      },
+    } as unknown as D1Database;
+
+    const writeRepo = createJobWriteRepo(db, {
+      inClauseChunkSize: 90,
+      defaultUiRoleFilter: ["internship", "coop", "fellowship"],
+    });
+
+    await writeRepo.applyEnrichmentPatch(42, {
+      roleType: "internship",
+      companySlug: "test-co",
+      updatedAt: "2026-12-31T00:00:00.000Z",
+      extractionMeta: { clefVersion: 1 },
+      deferRollup: true,
+    });
+
+    expect(executedSql).toHaveLength(1);
+    expect(executedSql[0]).toContain("UPDATE jobs SET");
+    expect(executedSql.some((s) => s.includes("cache_meta") || s === "BATCH")).toBe(false);
   });
 });

@@ -74,7 +74,7 @@ export interface EdgeCacheLookup {
 
 export async function matchEdgeCache(
   request: Request,
-  db: D1Database,
+  db: D1Database | D1DatabaseSession,
   versionTtlMs: number
 ): Promise<EdgeCacheLookup | null> {
   if (request.method !== "GET" && request.method !== "HEAD") return null;

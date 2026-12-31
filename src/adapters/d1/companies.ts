@@ -11,6 +11,8 @@ import type {
 import type { CompanyRepo } from "../../shared/types/deps.ts";
 import { recordD1Meta, type D1MetricsAccumulator } from "./metrics.ts";
 
+type D1Queryable = D1Database | D1DatabaseSession;
+
 function isAdapterConfig(value: unknown): value is AdapterConfig {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
   const type = "type" in value ? value.type : undefined;
@@ -81,7 +83,7 @@ const COMPANY_DIRECTORY_SELECT = `
 `;
 
 async function hydrateCompanyMeta(
-  db: D1Database,
+  db: D1Queryable,
   slugs: string[],
   inClauseChunkSize: number
 ): Promise<{ sectorsBySlug: Map<string, SectorTag[]>; locsBySlug: Map<string, string[]> }> {
@@ -138,7 +140,7 @@ async function hydrateCompanyMeta(
 }
 
 async function getCompanyConfigFromDb(
-  db: D1Database,
+  db: D1Queryable,
   slug: string,
   inClauseChunkSize: number
 ): Promise<CompanyConfig | null> {
@@ -159,7 +161,7 @@ async function getCompanyConfigFromDb(
 }
 
 async function listEnabledCompanyConfigsFromDb(
-  db: D1Database,
+  db: D1Queryable,
   inClauseChunkSize: number
 ): Promise<CompanyConfig[]> {
   const res = await db
@@ -191,7 +193,7 @@ async function listEnabledCompanyConfigsFromDb(
 }
 
 async function updateCompanyScrapeStatus(
-  db: D1Database,
+  db: D1Queryable,
   slug: string,
   status: "complete" | "failed" | "skipped_sanity",
   jobCount: number | null,
@@ -214,7 +216,7 @@ async function updateCompanyScrapeStatus(
   recordD1Meta(metrics, res.meta);
 }
 
-async function getCompanySummary(db: D1Database, slug: string): Promise<CompanySummary | null> {
+async function getCompanySummary(db: D1Queryable, slug: string): Promise<CompanySummary | null> {
   return db
     .prepare(`SELECT slug, name, enabled, careers_url FROM companies WHERE slug = ?`)
     .bind(slug)
@@ -222,7 +224,7 @@ async function getCompanySummary(db: D1Database, slug: string): Promise<CompanyS
 }
 
 async function listCompaniesDirectory(
-  db: D1Database,
+  db: D1Queryable,
   inClauseChunkSize: number,
   query?: { q?: string | undefined; sector?: string | undefined }
 ): Promise<CompanyDirectoryRow[]> {
@@ -278,7 +280,7 @@ async function listCompaniesDirectory(
 }
 
 async function getCompanyDirectoryRow(
-  db: D1Database,
+  db: D1Queryable,
   slug: string,
   inClauseChunkSize: number
 ): Promise<CompanyDirectoryRow | null> {
@@ -300,7 +302,7 @@ async function getCompanyDirectoryRow(
   };
 }
 
-async function listCompanyLocations(db: D1Database, slug: string): Promise<CompanyLocationRow[]> {
+async function listCompanyLocations(db: D1Queryable, slug: string): Promise<CompanyLocationRow[]> {
   const res = await db
     .prepare(
       `SELECT l.id AS location_id, l.canonical_key, l.city, l.state, l.country,
@@ -316,7 +318,7 @@ async function listCompanyLocations(db: D1Database, slug: string): Promise<Compa
   return res.results;
 }
 
-async function listAllCompanySectors(db: D1Database): Promise<string[]> {
+async function listAllCompanySectors(db: D1Queryable): Promise<string[]> {
   const res = await db
     .prepare(`SELECT DISTINCT sector FROM company_sectors ORDER BY sector ASC`)
     .all<{ sector: string }>();
@@ -324,7 +326,7 @@ async function listAllCompanySectors(db: D1Database): Promise<string[]> {
 }
 
 export function createCompanyRepo(
-  db: D1Database,
+  db: D1Queryable,
   inClauseChunkSize: number,
   metrics?: D1MetricsAccumulator
 ): CompanyRepo {

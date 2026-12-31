@@ -1,4 +1,4 @@
-import { createLogger } from "../adapters/runtime.ts";
+import { createLogger, systemClock } from "../adapters/runtime.ts";
 import { resolveAppConfig } from "../shared/config.ts";
 import { isD1QuotaError, isRateLimitError } from "../shared/errors.ts";
 import type { WorkerQueueMessage } from "../shared/types/queues.ts";
@@ -22,6 +22,12 @@ export async function queue(
     }
     return;
   }
+
+  const dirtyRollupCompanies = new Set<string>();
+  let nonRollupFieldsChanged = false;
+  const enrichDeps = batch.messages.some((m) => m.body.kind === "enrich_job")
+    ? createEnrichDeps(env)
+    : null;
 
   for (const message of batch.messages) {
     try {
@@ -62,7 +68,17 @@ export async function queue(
         }
         message.ack();
       } else {
-        await enrichJobById(createEnrichDeps(env), body.jobId, body.contentHash);
+        const deps = enrichDeps ?? createEnrichDeps(env);
+        const result = await enrichJobById(deps, body.jobId, body.contentHash, {
+          deferRollup: true,
+        });
+        if (result.updated) {
+          if (result.roleTypeChanged && result.companySlug) {
+            dirtyRollupCompanies.add(result.companySlug);
+          } else {
+            nonRollupFieldsChanged = true;
+          }
+        }
         message.ack();
       }
     } catch (err) {
@@ -91,6 +107,26 @@ export async function queue(
         error: err instanceof Error ? err.message : String(err),
       });
       message.retry();
+    }
+  }
+
+  if (enrichDeps && (dirtyRollupCompanies.size > 0 || nonRollupFieldsChanged)) {
+    const nowIso = systemClock.nowIso();
+    let versionBumped = false;
+    try {
+      for (const companySlug of dirtyRollupCompanies) {
+        const res = await enrichDeps.jobsWrite.refreshCompanyRollups(companySlug, nowIso);
+        if (res.changed) versionBumped = true;
+      }
+      if (nonRollupFieldsChanged && !versionBumped) {
+        await enrichDeps.jobsWrite.bumpDataVersion(nowIso);
+      }
+    } catch (err) {
+      log.error("failed to flush batched enrichment rollups", {
+        dirtyCompanies: [...dirtyRollupCompanies],
+        nonRollupFieldsChanged,
+        error: err instanceof Error ? err.message : String(err),
+      });
     }
   }
 }

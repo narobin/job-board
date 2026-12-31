@@ -15,6 +15,7 @@ import type {
   ClassYear,
   ClefEnrichmentPatch,
   DegreeLevel,
+  EnrichmentCandidateRecord,
   ExtractedJob,
   ExtractionProvenance,
   JobDetailRecord,
@@ -126,6 +127,62 @@ export interface BuiltEnrichmentPatch {
   updatedFields: string[];
 }
 
+export function reconstructEnrichmentJob(record: EnrichmentCandidateRecord): ExtractedJob {
+  const displayNames = record.locations_text
+    ? record.locations_text
+        .split(" • ")
+        .map((s) => s.trim())
+        .filter(Boolean)
+    : [];
+  return {
+    externalId: record.external_id,
+    title: record.title,
+    department: record.department,
+    sourceUrl: record.source_url,
+    applyUrl: record.apply_url,
+    roleType: isOneOf(ROLE_TYPES, record.role_type) ? record.role_type : "other",
+    workMode: isOneOf(WORK_MODES, record.work_mode) ? record.work_mode : "unspecified",
+    payMin: record.pay_min,
+    payMax: record.pay_max,
+    payCurrency: record.pay_currency,
+    payPeriod: isOneOf(PAY_PERIODS, record.pay_period) ? record.pay_period : "unspecified",
+    usCitizenshipRequired:
+      record.us_citizenship_required === null ? null : record.us_citizenship_required === 1,
+    exportControl: isOneOf(EXPORT_CONTROLS, record.export_control)
+      ? record.export_control
+      : "unspecified",
+    clearanceLevel: isOneOf(CLEARANCE_LEVELS, record.clearance_level)
+      ? record.clearance_level
+      : "unspecified",
+    gradYearMin: null,
+    gradYearMax: null,
+    classYears: [],
+    degreeLevels: [],
+    majors: [],
+    terms: [],
+    skills: [],
+    locations: displayNames.map((displayName) => ({
+      canonicalKey: displayName.toLowerCase(),
+      city: null,
+      state: null,
+      country: "US",
+      metroArea: null,
+      displayName,
+      isUs: true,
+      isRemote: false,
+      raw: displayName,
+    })),
+    isUs: true,
+    descriptionText: record.description_text,
+    qualificationsText: record.qualifications_text,
+    summarySnippet: record.summary_snippet,
+    postedAt: record.posted_at,
+    expiresAt: record.expires_at,
+    contentHash: record.content_hash,
+    provenance: parseProvenance(record.extraction_meta_json),
+  };
+}
+
 export function buildEnrichmentDbPatch(
   job: ExtractedJob,
   previousMetaJson: string,
@@ -135,6 +192,7 @@ export function buildEnrichmentDbPatch(
     promptVersion: number;
     companySlug: string;
     updatedAt: string;
+    deferRollup?: boolean | undefined;
   }
 ): BuiltEnrichmentPatch {
   const extractionMeta: Record<string, unknown> = {
@@ -146,6 +204,7 @@ export function buildEnrichmentDbPatch(
     extractionMeta,
     companySlug: options.companySlug,
     updatedAt: options.updatedAt,
+    ...(options.deferRollup ? { deferRollup: true } : {}),
   };
   const updatedFields: string[] = [];
 

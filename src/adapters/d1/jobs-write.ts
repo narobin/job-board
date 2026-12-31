@@ -1003,11 +1003,13 @@ async function applyJobEnrichmentPatch(
     .run();
   recordD1Meta(metrics, res.meta);
 
-  if (patch.roleType !== undefined && patch.companySlug && patch.updatedAt) {
-    await refreshCompanyRollups(db, patch.companySlug, patch.updatedAt, config, metrics);
-  } else if (fieldsChanged && patch.updatedAt) {
-    const bumpRes = await prepareBumpDataVersion(db, patch.updatedAt).run();
-    recordD1Meta(metrics, bumpRes.meta);
+  if (!patch.deferRollup) {
+    if (patch.roleType !== undefined && patch.companySlug && patch.updatedAt) {
+      await refreshCompanyRollups(db, patch.companySlug, patch.updatedAt, config, metrics);
+    } else if (fieldsChanged && patch.updatedAt) {
+      const bumpRes = await prepareBumpDataVersion(db, patch.updatedAt).run();
+      recordD1Meta(metrics, bumpRes.meta);
+    }
   }
 }
 
@@ -1047,6 +1049,10 @@ export function createJobWriteRepo(
       recordCompanyLocations(db, slug, locationIds, seenAt, config.inClauseChunkSize, metrics),
     refreshCompanyRollups: (slug, nowIso) =>
       refreshCompanyRollups(db, slug, nowIso, config, metrics),
+    bumpDataVersion: async (nowIso) => {
+      const res = await prepareBumpDataVersion(db, nowIso).run();
+      recordD1Meta(metrics, res.meta);
+    },
     applyMissedRuns: (slug, seenExternalIds, threshold, nowIso, existingJobs) =>
       applyMissedRunsAndArchive(
         db,

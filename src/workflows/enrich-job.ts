@@ -4,12 +4,12 @@ import {
   buildEnrichmentDbPatch,
   isClefAttemptedForVersion,
   needsClefEnrichment,
-  reconstructExtractedJob,
+  reconstructEnrichmentJob,
 } from "../steps/enrich/job.ts";
 
 export interface EnrichJobDeps {
   config: Pick<AppConfig["ai"], "enabled" | "minConfidence" | "promptVersion">;
-  jobsRead: Pick<JobReadRepo, "getDetailById">;
+  jobsRead: Pick<JobReadRepo, "getEnrichmentRecordById">;
   jobsWrite: Pick<JobWriteRepo, "applyEnrichmentPatch">;
   ai: AiEnricher;
   clock: Clock;
@@ -18,6 +18,8 @@ export interface EnrichJobDeps {
 export interface EnrichJobResult {
   updated: boolean;
   updatedFields: string[];
+  companySlug?: string;
+  roleTypeChanged?: boolean;
   reason?: string;
   rawAnswers?: Record<string, unknown>;
 }
@@ -26,7 +28,7 @@ export async function enrichJobById(
   deps: EnrichJobDeps,
   jobId: number,
   expectedContentHash?: string,
-  options?: { force?: boolean | undefined }
+  options?: { force?: boolean | undefined; deferRollup?: boolean | undefined }
 ): Promise<EnrichJobResult> {
   if (!deps.config.enabled) {
     return { updated: false, updatedFields: [], reason: "ai_disabled" };
@@ -35,7 +37,7 @@ export async function enrichJobById(
     return { updated: false, updatedFields: [], reason: "ai_binding_missing" };
   }
 
-  const record = await deps.jobsRead.getDetailById(jobId);
+  const record = await deps.jobsRead.getEnrichmentRecordById(jobId);
   if (!record) {
     return { updated: false, updatedFields: [], reason: "job_not_found" };
   }
@@ -53,7 +55,7 @@ export async function enrichJobById(
     return { updated: false, updatedFields: [], reason: "already_attempted" };
   }
 
-  const job = reconstructExtractedJob(record);
+  const job = reconstructEnrichmentJob(record);
   if (!needsClefEnrichment(job)) {
     return { updated: false, updatedFields: [], reason: "no_ambiguous_fields" };
   }
@@ -68,6 +70,7 @@ export async function enrichJobById(
       promptVersion: deps.config.promptVersion,
       companySlug: record.company_slug,
       updatedAt: deps.clock.nowIso(),
+      deferRollup: options?.deferRollup,
     }
   );
 
@@ -77,10 +80,18 @@ export async function enrichJobById(
     return {
       updated: false,
       updatedFields,
+      companySlug: record.company_slug,
+      roleTypeChanged: false,
       reason: "no_high_confidence_updates",
       rawAnswers: patch.rawAnswers,
     };
   }
 
-  return { updated: true, updatedFields, rawAnswers: patch.rawAnswers };
+  return {
+    updated: true,
+    updatedFields,
+    companySlug: record.company_slug,
+    roleTypeChanged: dbPatch.roleType !== undefined,
+    rawAnswers: patch.rawAnswers,
+  };
 }
